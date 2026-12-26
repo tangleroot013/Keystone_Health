@@ -115,12 +115,14 @@ def _candidate_src_dirs_for_caller() -> list[_Path]:
                         break
                     if (parent / "src").is_dir() and (parent / "src") not in dirs:
                         dirs.append(parent / "src")
+                if (_REPO_ROOT / "src").is_dir() and (_REPO_ROOT / "src") not in dirs:
+                    dirs.append(_REPO_ROOT / "src")
                 for d in (_PA_AUDIT_SRC, _PA_2026_SRC):
                     if d.is_dir() and d not in dirs:
                         dirs.append(d)
         frame = frame.f_back
 
-    for fallback in (_PA_AUDIT_SRC, _PA_2026_SRC, _REPO_ROOT / "src"):
+    for fallback in (_REPO_ROOT / "src", _PA_AUDIT_SRC, _PA_2026_SRC):
         if fallback.is_dir() and fallback not in dirs:
             dirs.append(fallback)
     return dirs
