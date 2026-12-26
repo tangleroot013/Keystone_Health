@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..models import AuditFinding, SanitizedClaim, ZERO
+from ..models import ZERO, AuditFinding, SanitizedClaim
 from ..registry import default_registry
 
 
@@ -19,8 +19,10 @@ def evaluate_fceua(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditF
     if claim.state != "PA":
         return []
 
-    citation = config.get("statutory_limits", {}).get("fceua", {}).get(
-        "statute_citation", "73 P.S. § 2270.4"
+    citation = (
+        config.get("statutory_limits", {})
+        .get("fceua", {})
+        .get("statute_citation", "73 P.S. § 2270.4")
     )
     findings: list[AuditFinding] = []
 

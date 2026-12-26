@@ -49,13 +49,21 @@ class NCCIPTPChecker:
         self.pairs: list[NCCIPTPPair] = list(pairs or [])
 
     @classmethod
-    def from_json_file(cls, path: Path) -> "NCCIPTPChecker":
+    def from_json_file(cls, path: Path) -> NCCIPTPChecker:
         raw = json.loads(path.read_text(encoding="utf-8"))
         items = raw.get("pairs", raw) if isinstance(raw, dict) else raw
         parsed: list[NCCIPTPPair] = []
         for item in items:
-            eff = date.fromisoformat(item["effective_date"]) if item.get("effective_date") else None
-            dele = date.fromisoformat(item["deletion_date"]) if item.get("deletion_date") else None
+            eff = (
+                date.fromisoformat(item["effective_date"])
+                if item.get("effective_date")
+                else None
+            )
+            dele = (
+                date.fromisoformat(item["deletion_date"])
+                if item.get("deletion_date")
+                else None
+            )
             parsed.append(
                 NCCIPTPPair(
                     col1_code=str(item["col1_code"]).strip(),
@@ -68,7 +76,7 @@ class NCCIPTPChecker:
         return cls(parsed)
 
     @classmethod
-    def from_delimited_file(cls, path: Path, delimiter: str = "\t") -> "NCCIPTPChecker":
+    def from_delimited_file(cls, path: Path, delimiter: str = "\t") -> NCCIPTPChecker:
         parsed: list[NCCIPTPPair] = []
         with path.open("r", encoding="utf-8", newline="") as handle:
             reader = csv.DictReader(handle, delimiter=delimiter)
@@ -83,16 +91,24 @@ class NCCIPTPChecker:
                     NCCIPTPPair(
                         col1_code=col1,
                         col2_code=col2,
-                        modifier_indicator=(row.get("modifier_indicator") or "0").strip(),
+                        modifier_indicator=(
+                            row.get("modifier_indicator") or "0"
+                        ).strip(),
                         effective_date=date.fromisoformat(eff_raw) if eff_raw else None,
                         deletion_date=date.fromisoformat(del_raw) if del_raw else None,
                     )
                 )
         return cls(parsed)
 
-    def evaluate_claim(self, claim: dict[str, Any], on_date: date) -> list[NCCIEditFinding]:
+    def evaluate_claim(
+        self, claim: dict[str, Any], on_date: date
+    ) -> list[NCCIEditFinding]:
         primary_cpt = str(claim.get("cpt_code", "")).strip()
-        secondary_codes = [str(c).strip() for c in claim.get("secondary_cpt_codes", []) if str(c).strip()]
+        secondary_codes = [
+            str(c).strip()
+            for c in claim.get("secondary_cpt_codes", [])
+            if str(c).strip()
+        ]
         all_codes = [c for c in [primary_cpt, *secondary_codes] if c]
         code_set = set(all_codes)
 

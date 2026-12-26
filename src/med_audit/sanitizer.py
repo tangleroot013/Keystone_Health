@@ -52,7 +52,7 @@ class PiiSanitizer:
         normalized = " ".join(value.strip().lower().split())
         if not normalized:
             return f"{namespace}-NONE"
-        payload = f"{namespace}:{normalized}".encode("utf-8")
+        payload = f"{namespace}:{normalized}".encode()
         digest = hmac.new(self._salt, payload, hashlib.sha256).hexdigest()
         return f"{namespace}-{digest[:16].upper()}"
 

@@ -356,11 +356,12 @@ import argparse
 import yaml
 from jsonschema import validate, ValidationError, SchemaError
 
+
 def run_validation(schema_path: str, data_path: str) -> bool:
     try:
-        with open(schema_path, 'r', encoding='utf-8') as sf:
+        with open(schema_path, "r", encoding="utf-8") as sf:
             schema_json = json.load(sf)
-        with open(data_path, 'r', encoding='utf-8') as df:
+        with open(data_path, "r", encoding="utf-8") as df:
             audit_yaml = yaml.safe_load(df)
 
         validate(instance=audit_yaml, schema=schema_json)
@@ -373,10 +374,19 @@ def run_validation(schema_path: str, data_path: str) -> bool:
         print(f"EXECUTION ERROR: {str(ex)}", file=sys.stderr)
         return False
 
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Validate Quarterly Audit YAML against JSON Schema.")
-    parser.add_argument("--schema", default="schema/quarterly_audit.schema.json", help="Path to JSON schema file")
-    parser.add_argument("--data", default="audit/quarterly_audit.yaml", help="Path to YAML audit file")
+    parser = argparse.ArgumentParser(
+        description="Validate Quarterly Audit YAML against JSON Schema."
+    )
+    parser.add_argument(
+        "--schema",
+        default="schema/quarterly_audit.schema.json",
+        help="Path to JSON schema file",
+    )
+    parser.add_argument(
+        "--data", default="audit/quarterly_audit.yaml", help="Path to YAML audit file"
+    )
     args = parser.parse_args()
 
     success = run_validation(args.schema, args.data)
@@ -456,30 +466,38 @@ import json
 import sys
 import argparse
 
+
 def verify_chain(records):
     previous_hash = "0" * 64
     for idx, record in enumerate(records):
         expected_prev = record.get("prev_hash")
         if expected_prev != previous_hash:
-            print(f"CHAIN CORRUPTION AT INDEX {idx}: Expected prev_hash {previous_hash}, got {expected_prev}")
+            print(
+                f"CHAIN CORRUPTION AT INDEX {idx}: Expected prev_hash {previous_hash}, got {expected_prev}"
+            )
             return False
 
         payload = json.dumps(record["data"], sort_keys=True)
         timestamp = record["timestamp"]
-        content = f"{previous_hash}{payload}{timestamp}".encode('utf-8')
+        content = f"{previous_hash}{payload}{timestamp}".encode("utf-8")
         computed_hash = hashlib.sha256(content).hexdigest()
 
         if computed_hash != record["current_hash"]:
-            print(f"HASH MISMATCH AT INDEX {idx}: Computed {computed_hash}, recorded {record['current_hash']}")
+            print(
+                f"HASH MISMATCH AT INDEX {idx}: Computed {computed_hash}, recorded {record['current_hash']}"
+            )
             return False
 
         previous_hash = computed_hash
     print("HASH CHAIN VERIFICATION SUCCESSFUL. All records unbroken.")
     return True
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--verify-tsa", action="store_true", help="Simulate TSA verification")
+    parser.add_argument(
+        "--verify-tsa", action="store_true", help="Simulate TSA verification"
+    )
     args = parser.parse_args()
 
     # Mock data for demonstration verification
@@ -488,7 +506,7 @@ if __name__ == "__main__":
             "prev_hash": "0" * 64,
             "data": {"event": "INIT_CHAIN"},
             "timestamp": "2026-11-01T00:00:00Z",
-            "current_hash": "7dbd54e42a9fb9cfed4c538a74e503023e107db6f0ed49fa171a8bc58d532bfa"
+            "current_hash": "7dbd54e42a9fb9cfed4c538a74e503023e107db6f0ed49fa171a8bc58d532bfa",
         }
     ]
 
@@ -509,12 +527,14 @@ WORM Storage Retention Migration Verification Tool.
 import sys
 import argparse
 
+
 def run_retention_check(mode):
     print(f"Running WORM Retention Migration Check in mode: {mode}")
     # Simulating retention enforcement check
     print("Retention Policy Rule: Minimum 6 years ePHI retention enforced.")
     print("Immutability Lock Status: ENABLED.")
     return True
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -538,6 +558,7 @@ Utility script to verify local file reference integrity across markdown files an
 import os
 import sys
 
+
 def check_file_references():
     required_paths = [
         "README.md",
@@ -549,7 +570,7 @@ def check_file_references():
         "runbook/COMMUNICATION_PLAN.md",
         "audit/quarterly_audit.yaml",
         "schema/quarterly_audit.schema.json",
-        "references/REFERENCES.csv"
+        "references/REFERENCES.csv",
     ]
     missing = []
     for path in required_paths:
@@ -557,11 +578,15 @@ def check_file_references():
             missing.append(path)
 
     if missing:
-        print(f"LINK CHECK ERROR: Missing required repository files: {missing}", file=sys.stderr)
+        print(
+            f"LINK CHECK ERROR: Missing required repository files: {missing}",
+            file=sys.stderr,
+        )
         return False
 
     print("LINK CHECK SUCCESS: All referenced files present in directory tree.")
     return True
+
 
 if __name__ == "__main__":
     success = check_file_references()
@@ -581,13 +606,15 @@ Compliance Report Generator for Keystone Health.
 import argparse
 import sys
 
+
 def generate_report(output_file):
     print(f"Generating Compliance Summary Report to '{output_file}'...")
-    with open(output_file, 'w', encoding='utf-8') as f:
+    with open(output_file, "w", encoding="utf-8") as f:
         f.write("# Keystone Health Statutory Compliance Audit Summary\n")
         f.write("Status: ALL ASSERTIONS PASS\n")
     print("Report generated successfully.")
     return True
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

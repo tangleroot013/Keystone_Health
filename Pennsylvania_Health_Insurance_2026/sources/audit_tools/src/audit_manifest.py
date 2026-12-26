@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-import json
-import sys
 import hashlib
 from pathlib import Path
-from typing import List, Tuple
+
 import click
 from lxml import etree
 
@@ -39,6 +37,7 @@ SYSTEM_ACTIONS = {
     "android.intent.action.TIMEZONE_CHANGED",
 }
 
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -46,13 +45,15 @@ def sha256_file(path: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
+
 def parse_manifest(path: Path) -> etree.Element:
     try:
         return etree.parse(path).getroot()
     except Exception as e:
         raise click.ClickException(f"XML parse error: {e}")
 
-def triage(root: etree.Element) -> List[Tuple[str, str, str]]:
+
+def triage(root: etree.Element) -> list[tuple[str, str, str]]:
     pkg = root.get("package", "?")
     sdk = root.find("uses-sdk")
     target = int(sdk.get(f"{A}targetSdkVersion", "0")) if sdk is not None else 0
@@ -79,21 +80,33 @@ def triage(root: etree.Element) -> List[Tuple[str, str, str]]:
         if short in RISKY_PERMS:
             add(RISKY_PERMS[short], "uses-permission", short)
 
-    for el in (app.iter() if app is not None else []):
-        if el.tag not in ("activity", "activity-alias", "service", "receiver", "provider"):
+    for el in app.iter() if app is not None else []:
+        if el.tag not in (
+            "activity",
+            "activity-alias",
+            "service",
+            "receiver",
+            "provider",
+        ):
             continue
         name = el.get(f"{A}name", "?")
         filters = el.findall("intent-filter")
         attr = el.get(f"{A}exported")
 
         if target >= 31 and attr is None and filters:
-            add("HIGH", f"{el.tag} {name}", "android:exported missing on targetSdk 31+: Installation will fail.")
+            add(
+                "HIGH",
+                f"{el.tag} {name}",
+                "android:exported missing on targetSdk 31+: Installation will fail.",
+            )
 
         exported = (attr == "true") if attr is not None else bool(filters)
         if not exported:
             continue
 
-        actions = sorted({a.get(f"{A}name", "") for f in filters for a in f.findall("action")})
+        actions = sorted(
+            {a.get(f"{A}name", "") for f in filters for a in f.findall("action")}
+        )
         perm = el.get(f"{A}permission")
         if el.tag == "provider":
             perm = perm or el.get(f"{A}readPermission") or el.get(f"{A}writePermission")
@@ -108,13 +121,22 @@ def triage(root: etree.Element) -> List[Tuple[str, str, str]]:
         if is_launcher:
             sev, msg = "INFO", "launcher entry (expected)"
         elif el.tag == "provider":
-            sev, msg = "HIGH", f"exported provider, no permission{' + grantUriPermissions' if grant else ''}: check for path traversal/SQLi"
+            sev, msg = (
+                "HIGH",
+                f"exported provider, no permission{' + grantUriPermissions' if grant else ''}: check for path traversal/SQLi",
+            )
         elif el.tag == "service":
             sev, msg = "HIGH", "exported service, no permission: any app can bind/start"
         elif el.tag == "receiver" and sys_only:
-            sev, msg = "LOW", "exported receiver for system-only actions: set exported=false"
+            sev, msg = (
+                "LOW",
+                "exported receiver for system-only actions: set exported=false",
+            )
         elif el.tag == "receiver":
-            sev, msg = "MEDIUM", "exported receiver, no permission: any app can send broadcasts"
+            sev, msg = (
+                "MEDIUM",
+                "exported receiver, no permission: any app can send broadcasts",
+            )
         else:
             sev, msg = "INFO", f"exported {el.tag} {name}"
 
@@ -122,10 +144,13 @@ def triage(root: etree.Element) -> List[Tuple[str, str, str]]:
 
     return sorted(out, key=lambda x: ORDER[x[0]])
 
+
 @click.command()
 @click.argument("manifest", type=click.Path(exists=True, path_type=Path))
 @click.option("--json", is_flag=True, help="Emit JSON instead of human-readable")
-@click.option("--out", type=click.Path(path_type=Path), default=None, help="Write report to file")
+@click.option(
+    "--out", type=click.Path(path_type=Path), default=None, help="Write report to file"
+)
 def cli(manifest: Path, json: bool, out: Path | None):
     root = parse_manifest(manifest)
     issues = triage(root)
@@ -136,8 +161,12 @@ def cli(manifest: Path, json: bool, out: Path | None):
     if json:
         payload = {
             "package": root.get("package", "?"),
-            "targetSdk": int(root.find("uses-sdk").get(f"{A}targetSdkVersion", "0")) if root.find("uses-sdk") is not None else 0,
-            "issues": [{"severity": s, "location": l, "message": m} for s, l, m in issues],
+            "targetSdk": int(root.find("uses-sdk").get(f"{A}targetSdkVersion", "0"))
+            if root.find("uses-sdk") is not None
+            else 0,
+            "issues": [
+                {"severity": s, "location": l, "message": m} for s, l, m in issues
+            ],
             "counts": counts,
         }
         text = json.dumps(payload, indent=2)
@@ -150,6 +179,7 @@ def cli(manifest: Path, json: bool, out: Path | None):
         click.echo(f"Report written to {out}")
     else:
         click.echo(text)
+
 
 if __name__ == "__main__":
     cli()

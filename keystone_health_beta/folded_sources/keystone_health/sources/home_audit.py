@@ -10,17 +10,15 @@ Key goals:
 """
 
 import argparse
-import hashlib
-import json
 import logging
 import os
 import shutil
 import sys
 from pathlib import Path
-from typing import List
 
 log = logging.getLogger("home_audit")
 log.setLevel(logging.INFO)
+
 
 # ----------------------------------------------------------------------
 # Helper: storage‑cap verification (shared with existing script)
@@ -30,6 +28,7 @@ def enough_space(dst: Path, max_mb: int) -> bool:
     usage = shutil.disk_usage(dst.parent)
     free_mb = usage.free // (1024 * 1024)
     return free_mb >= max_mb
+
 
 # ----------------------------------------------------------------------
 # Resilient staging function – the core of the patch
@@ -58,7 +57,7 @@ def stage_file(src: Path, dst: Path, max_mb: int) -> bool:
         # 1️⃣ Feature‑detect hard‑link capability
         if hasattr(os, "link"):
             try:
-                os.link(src, dst)          # Zero‑copy path
+                os.link(src, dst)  # Zero‑copy path
                 log.debug("Hard‑linked %s → %s", src, dst)
                 return True
             except OSError as e:
@@ -74,12 +73,15 @@ def stage_file(src: Path, dst: Path, max_mb: int) -> bool:
         log.error("Failed to stage %s → %s: %s", src, dst, exc)
         return False
 
+
 # ----------------------------------------------------------------------
 # Main orchestration (simplified example)
 # ----------------------------------------------------------------------
-def main(argv: List[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Stage files with hard‑link fallback.")
-    parser.add_argument("--src-dir", required=True, help="Directory containing source files")
+    parser.add_argument(
+        "--src-dir", required=True, help="Directory containing source files"
+    )
     parser.add_argument("--dst-dir", required=True, help="Target staging directory")
     parser.add_argument(
         "--max-mb",

@@ -1,11 +1,12 @@
 """Differential tests: real pipeline vs known-by-construction synthetic universe."""
+
 import sys
 from pathlib import Path
-from fractions import Fraction
-import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import schema_reconciliation as sr
 import synthetic_pa as sp
+
 
 class TestSyntheticPennsylvania:
     def test_area_exposure_matches_ground_truth(self):
@@ -14,8 +15,11 @@ class TestSyntheticPennsylvania:
         validated = sr.validate_filings(sp.synthetic_filings())
         exposure = sr.compute_rating_area_exposure(validated)
         for area, expected in truth.items():
-            assert abs(exposure[area]["weighted_rate_change"] - float(expected)) < 0.005, (
-                f"RA {area}: pipeline {exposure[area]['weighted_rate_change']} vs truth {float(expected)}")
+            assert (
+                abs(exposure[area]["weighted_rate_change"] - float(expected)) < 0.005
+            ), (
+                f"RA {area}: pipeline {exposure[area]['weighted_rate_change']} vs truth {float(expected)}"
+            )
         assert all(exposure[a]["basis"] == "covered_lives" for a in truth)
         assert all(exposure[a]["verified"] is True for a in range(1, 10))
 
@@ -31,6 +35,7 @@ class TestSyntheticPennsylvania:
         validated = sr.validate_filings(sp.synthetic_filings())
         real_load = sr.load_crosswalk
         import json as _json
+
         f = Path("/tmp") / "syn_crosswalk7.json"
         f.write_text(_json.dumps({"counties": entries}))
         sr.load_crosswalk = lambda: real_load(path=f)
@@ -50,6 +55,11 @@ class TestSyntheticPennsylvania:
         filings[0] = dict(filings[0], rate_change=filings[0]["rate_change"] + 99.0)
         validated = sr.validate_filings(filings)
         exposure = sr.compute_rating_area_exposure(validated)
-        diverged = [a for a, exp in truth.items()
-                    if abs(exposure[a]["weighted_rate_change"] - float(exp)) > 0.005]
-        assert diverged, "Harness failed to detect a corrupted filing — it cannot be trusted"
+        diverged = [
+            a
+            for a, exp in truth.items()
+            if abs(exposure[a]["weighted_rate_change"] - float(exp)) > 0.005
+        ]
+        assert diverged, (
+            "Harness failed to detect a corrupted filing — it cannot be trusted"
+        )

@@ -10,9 +10,13 @@ Usage:
 
 Loads all data files once (~5s), then processes every line in the EOB.
 """
-import json, sys, time, argparse
-from pathlib import Path
+
+import argparse
+import json
+import sys
+import time
 from datetime import date
+from pathlib import Path
 
 BASE = Path.home() / "pa_audit"
 PFS = BASE / "pfs" / "pfall26d.txt"
@@ -23,6 +27,7 @@ CF_2026 = 33.4009
 
 
 # ─── DATA LOADERS ───────────────────────────────────────────────────────
+
 
 def load_pfall(path):
     """Load PFALL into {(code, mod, pos, loc): allowed_dollar}."""
@@ -60,7 +65,9 @@ def load_ncci():
     try:
         from ncci_parse import load_ncci_ptp
     except ImportError:
-        print("WARNING: ncci_parse.py not found. NCCI checks disabled.", file=sys.stderr)
+        print(
+            "WARNING: ncci_parse.py not found. NCCI checks disabled.", file=sys.stderr
+        )
         return {}
     files = sorted(NCCI_DIR.glob("ccipra-v323r0-f*.TXT"))
     if not files:
@@ -80,6 +87,7 @@ def load_carc():
 
 # ─── AUDIT LOGIC ────────────────────────────────────────────────────────
 
+
 def audit_single_line(line, pfall, ncci, carc, locality):
     """Audit one EOB line. Returns dict with all findings."""
     cpt = line["cpt"].strip()
@@ -92,9 +100,13 @@ def audit_single_line(line, pfall, ncci, carc, locality):
     facility_in = line.get("facility_in_network", None)
 
     r = {
-        "cpt": cpt, "modifier": mod, "pos": pos,
-        "billed": billed, "allowed": allowed,
-        "patient_responsibility": patient_resp, "carc": carc_code,
+        "cpt": cpt,
+        "modifier": mod,
+        "pos": pos,
+        "billed": billed,
+        "allowed": allowed,
+        "patient_responsibility": patient_resp,
+        "carc": carc_code,
     }
 
     # ── Variance / NDF ──
@@ -115,7 +127,7 @@ def audit_single_line(line, pfall, ncci, carc, locality):
     write_off = billed - allowed
     r["write_off"] = write_off
 
-    if patient_resp > allowed and allowed > 0:
+    if patient_resp > allowed > 0:
         r["balance_billing"] = True
         r["overcharge"] = patient_resp - allowed
     elif patient_resp > 0 and write_off > 0:
@@ -197,30 +209,37 @@ def check_ncci_pairs(lines, ncci):
             has_mod = any(m in qualifying for m in mods_on_col2)
 
             if edit["ccmi"] == 0:
-                violations.append({
-                    "pair": f"{col1}/{col2}",
-                    "ccmi": 0,
-                    "status": "BUNDLED — never payable together",
-                    "denied": col2,
-                })
+                violations.append(
+                    {
+                        "pair": f"{col1}/{col2}",
+                        "ccmi": 0,
+                        "status": "BUNDLED — never payable together",
+                        "denied": col2,
+                    }
+                )
             elif edit["ccmi"] == 1 and not has_mod:
-                violations.append({
-                    "pair": f"{col1}/{col2}",
-                    "ccmi": 1,
-                    "status": "BUNDLED — modifier required",
-                    "denied": col2,
-                })
+                violations.append(
+                    {
+                        "pair": f"{col1}/{col2}",
+                        "ccmi": 1,
+                        "status": "BUNDLED — modifier required",
+                        "denied": col2,
+                    }
+                )
             elif edit["ccmi"] == 1 and has_mod:
-                violations.append({
-                    "pair": f"{col1}/{col2}",
-                    "ccmi": 1,
-                    "status": f"Edit triggered — modifier {mods_on_col2} applied",
-                    "denied": None,
-                })
+                violations.append(
+                    {
+                        "pair": f"{col1}/{col2}",
+                        "ccmi": 1,
+                        "status": f"Edit triggered — modifier {mods_on_col2} applied",
+                        "denied": None,
+                    }
+                )
     return violations
 
 
 # ─── MAIN ───────────────────────────────────────────────────────────────
+
 
 def main():
     ap = argparse.ArgumentParser(description="Full EOB audit")
@@ -235,8 +254,10 @@ def main():
     ncci = load_ncci()
     carc = load_carc()
     load_time = time.time() - t0
-    print(f"Data loaded in {load_time:.1f}s "
-          f"(PFALL: {len(pfall):,}, NCCI: {len(ncci):,}, CARC: {len(carc):,})")
+    print(
+        f"Data loaded in {load_time:.1f}s "
+        f"(PFALL: {len(pfall):,}, NCCI: {len(ncci):,}, CARC: {len(carc):,})"
+    )
 
     # Load EOB
     with open(args.input) as f:
@@ -265,20 +286,22 @@ def main():
     total_allowed = sum(r["allowed"] for r in results)
     total_patient = sum(r["patient_responsibility"] for r in results)
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  EOB AUDIT: {eob.get('payer', 'Unknown')}")
     print(f"  Member: {eob.get('member_id', 'N/A')}")
     print(f"  DOS:    {eob.get('date_of_service', 'N/A')}")
     print(f"  Lines:  {len(results)}")
-    print(f"  Billed: ${total_billed:,.2f}  Allowed: ${total_allowed:,.2f}  Patient: ${total_patient:,.2f}")
-    print(f"{'='*60}\n")
+    print(
+        f"  Billed: ${total_billed:,.2f}  Allowed: ${total_allowed:,.2f}  Patient: ${total_patient:,.2f}"
+    )
+    print(f"{'=' * 60}\n")
 
     for r in results:
         flag = r["flag"]
         v = r.get("variance_pct")
         v_str = f"V={v:.1f}%" if v is not None else "V=N/A"
         ndf = r.get("ndf")
-        ndf_str = f"NDF={ndf*100:.0f}%" if ndf else ""
+        ndf_str = f"NDF={ndf * 100:.0f}%" if ndf else ""
         bb = ""
         if r.get("balance_billing") is True:
             bb = f" ⚠ BALANCE BILLING +${r.get('overcharge', 0):.2f}"
@@ -289,8 +312,10 @@ def main():
         if r.get("bundling_harm"):
             bb += " ⚠ BUNDLING HARM"
 
-        print(f"  [{flag:25s}] {r['cpt']}-{r['modifier'] or '  '}  "
-              f"${r['billed']:>8.2f}→${r['allowed']:>8.2f}  {v_str:10s} {ndf_str}{bb}")
+        print(
+            f"  [{flag:25s}] {r['cpt']}-{r['modifier'] or '  '}  "
+            f"${r['billed']:>8.2f}→${r['allowed']:>8.2f}  {v_str:10s} {ndf_str}{bb}"
+        )
 
     # NCCI violations
     if ncci_violations:
@@ -299,29 +324,39 @@ def main():
             print(f"    [{v['status']}] {v['pair']}")
 
     # Summary
-    print(f"\n  SUMMARY: {len(flagged)} flagged | {len(balance)} balance billing | "
-          f"{len(nsa)} NSA | {len(dual)} dual-eligible | {len(bundling_harm)} bundling harm")
+    print(
+        f"\n  SUMMARY: {len(flagged)} flagged | {len(balance)} balance billing | "
+        f"{len(nsa)} NSA | {len(dual)} dual-eligible | {len(bundling_harm)} bundling harm"
+    )
 
     # Action items
     actions = []
     for r in flagged:
         if r["flag"] == "CRITICAL_OVERCHARGE":
-            actions.append(f"  • {r['cpt']}-{r['modifier']}: File claim dispute with payer")
+            actions.append(
+                f"  • {r['cpt']}-{r['modifier']}: File claim dispute with payer"
+            )
         elif r["flag"] == "POTENTIAL_AUDIT":
             actions.append(f"  • {r['cpt']}-{r['modifier']}: Request itemized bill")
         elif r["flag"] == "NSA_REVIEW_REQUIRED":
-            actions.append(f"  • {r['cpt']}-{r['modifier']}: Payer NSA line + CMS complaint")
+            actions.append(
+                f"  • {r['cpt']}-{r['modifier']}: Payer NSA line + CMS complaint"
+            )
     for r in balance:
-        actions.append(f"  • {r['cpt']}: Balance billing ${r.get('overcharge', 0):.2f} → demand letter")
+        actions.append(
+            f"  • {r['cpt']}: Balance billing ${r.get('overcharge', 0):.2f} → demand letter"
+        )
     for r in dual:
-        actions.append(f"  • {r['cpt']}: Dual-eligible billing error → CHC-MCO + PA DHS OIG")
+        actions.append(
+            f"  • {r['cpt']}: Dual-eligible billing error → CHC-MCO + PA DHS OIG"
+        )
 
     if actions:
-        print(f"\n  ACTION ITEMS:")
+        print("\n  ACTION ITEMS:")
         for a in actions:
             print(a)
     else:
-        print(f"\n  ✓ No action required. All lines within normal parameters.")
+        print("\n  ✓ No action required. All lines within normal parameters.")
 
     # Write full results
     if args.output:
@@ -355,49 +390,49 @@ if __name__ == "__main__":
 
 # ```json
 {
-  "payer": "Highmark",
-  "member_id": "HM123456789",
-  "date_of_service": "2026-10-15",
-  "provider_npi": "1234567890",
-  "provider_name": "Lehigh Valley Radiology Associates",
-  "facility_in_network": true,
-  "provider_in_network": true,
-  "dual_eligible": false,
-  "deductible_met": true,
-  "deductible_remaining": 0,
-  "coinsurance_rate": 0.20,
-  "oop_remaining": 3400,
-  "lines": [
-    {
-      "cpt": "99214",
-      "modifier": "",
-      "pos": "11",
-      "billed": 350.00,
-      "allowed": 185.00,
-      "patient_responsibility": 37.00,
-      "carc": "PR-1"
-    },
-    {
-      "cpt": "72148",
-      "modifier": "26",
-      "pos": "11",
-      "billed": 1200.00,
-      "allowed": 437.21,
-      "patient_responsibility": 850.00,
-      "carc": "OB-157",
-      "facility_in_network": true,
-      "provider_in_network": false
-    },
-    {
-      "cpt": "72148",
-      "modifier": "TC",
-      "pos": "22",
-      "billed": 2800.00,
-      "allowed": 1150.00,
-      "patient_responsibility": 0.00,
-      "carc": "OB-137"
-    }
-  ]
+    "payer": "Highmark",
+    "member_id": "HM123456789",
+    "date_of_service": "2026-10-15",
+    "provider_npi": "1234567890",
+    "provider_name": "Lehigh Valley Radiology Associates",
+    "facility_in_network": true,
+    "provider_in_network": true,
+    "dual_eligible": false,
+    "deductible_met": true,
+    "deductible_remaining": 0,
+    "coinsurance_rate": 0.20,
+    "oop_remaining": 3400,
+    "lines": [
+        {
+            "cpt": "99214",
+            "modifier": "",
+            "pos": "11",
+            "billed": 350.00,
+            "allowed": 185.00,
+            "patient_responsibility": 37.00,
+            "carc": "PR-1",
+        },
+        {
+            "cpt": "72148",
+            "modifier": "26",
+            "pos": "11",
+            "billed": 1200.00,
+            "allowed": 437.21,
+            "patient_responsibility": 850.00,
+            "carc": "OB-157",
+            "facility_in_network": true,
+            "provider_in_network": false,
+        },
+        {
+            "cpt": "72148",
+            "modifier": "TC",
+            "pos": "22",
+            "billed": 2800.00,
+            "allowed": 1150.00,
+            "patient_responsibility": 0.00,
+            "carc": "OB-137",
+        },
+    ],
 }
 # ```
 
@@ -458,12 +493,14 @@ if __name__ == "__main__":
 # **The deadline calculation:**
 
 # ```python
-from datetime import date, timedelta
+from datetime import timedelta
+
 
 def appeal_deadline(eob_date_str):
     """180 days from EOB date."""
     eob = date.fromisoformat(eob_date_str)
     return eob + timedelta(days=180)
+
 
 def external_review_deadline(denial_date_str):
     """4 calendar months from final internal denial."""
@@ -474,6 +511,8 @@ def external_review_deadline(denial_date_str):
     month = (month - 1) % 12 + 1
     day = min(denial.day, 28)  # Avoid month-length issues
     return date(year, month, day)
+
+
 # ```
 
 ## Legal Liability: Operating as an Unpaid Patient Advocate

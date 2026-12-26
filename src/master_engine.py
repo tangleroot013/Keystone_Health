@@ -24,9 +24,10 @@ import logging
 import os
 import signal
 import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Mapping, Protocol, Sequence
+from typing import Any, Protocol
 
 __version__ = "2.1"
 SCHEMA_VERSION = "2.1"
@@ -50,18 +51,22 @@ logger = logging.getLogger("HandoverEngine")
 class AppConfig:
     """Immutable runtime configuration sourced from env or defaults."""
 
-    handover_path: Path = field(default_factory=lambda: Path(DEFAULT_HANDOVER).expanduser())
+    handover_path: Path = field(
+        default_factory=lambda: Path(DEFAULT_HANDOVER).expanduser()
+    )
     poll_interval_seconds: float = 60.0
     single_cycle: bool = False
     debug_mode: bool = False
 
     @classmethod
-    def from_env(cls) -> "AppConfig":
+    def from_env(cls) -> AppConfig:
         raw_interval = os.getenv("POLL_INTERVAL", "60.0")
         try:
             interval = float(raw_interval)
         except ValueError:
-            raise ValueError(f"POLL_INTERVAL must be numeric, got {raw_interval!r}") from None
+            raise ValueError(
+                f"POLL_INTERVAL must be numeric, got {raw_interval!r}"
+            ) from None
         if interval <= 0:
             raise ValueError("POLL_INTERVAL must be greater than zero")
 
@@ -69,7 +74,9 @@ class AppConfig:
             return os.getenv(name, "false").strip().lower() in {"true", "1", "yes"}
 
         return cls(
-            handover_path=Path(os.getenv("HANDOVER_PATH", DEFAULT_HANDOVER)).expanduser(),
+            handover_path=Path(
+                os.getenv("HANDOVER_PATH", DEFAULT_HANDOVER)
+            ).expanduser(),
             poll_interval_seconds=interval,
             single_cycle=env_flag("SINGLE_CYCLE"),
             debug_mode=env_flag("DEBUG"),
@@ -104,7 +111,9 @@ def load_handover(path: Path) -> dict[str, Any]:
     except PermissionError as exc:
         raise HandoverStateError("handover file is unreadable (permission)") from exc
     except OSError as exc:
-        raise HandoverStateError(f"handover file could not be read: {exc.strerror or exc}") from exc
+        raise HandoverStateError(
+            f"handover file could not be read: {exc.strerror or exc}"
+        ) from exc
 
     try:
         data = json.loads(raw)
@@ -152,11 +161,17 @@ def storage_snapshot(mount: str) -> StorageSnapshot:
 
     total_bytes = stats.f_blocks * stats.f_frsize
     free_bytes = stats.f_bfree * stats.f_frsize
-    bytes_pct = 0.0 if total_bytes == 0 else (total_bytes - free_bytes) / total_bytes * 100.0
+    bytes_pct = (
+        0.0 if total_bytes == 0 else (total_bytes - free_bytes) / total_bytes * 100.0
+    )
 
     total_inodes = stats.f_files
     free_inodes = stats.f_ffree
-    inodes_pct = 0.0 if total_inodes == 0 else (total_inodes - free_inodes) / total_inodes * 100.0
+    inodes_pct = (
+        0.0
+        if total_inodes == 0
+        else (total_inodes - free_inodes) / total_inodes * 100.0
+    )
 
     return StorageSnapshot(mount, round(bytes_pct, 2), round(inodes_pct, 2))
 
@@ -190,18 +205,24 @@ class AuditProcessor:
             try:
                 snapshot = storage_snapshot(mount)
             except OSError as exc:
-                logger.warning("storage check unavailable for %s: %s", mount, exc.strerror or exc)
+                logger.warning(
+                    "storage check unavailable for %s: %s", mount, exc.strerror or exc
+                )
                 continue
             if snapshot.is_critical:
                 logger.critical(
                     "storage critical on %s: bytes=%.2f%% inodes=%.2f%%",
-                    snapshot.mount, snapshot.bytes_used_pct, snapshot.inodes_used_pct,
+                    snapshot.mount,
+                    snapshot.bytes_used_pct,
+                    snapshot.inodes_used_pct,
                 )
                 worst = EXIT_CRITICAL_FINDING
             else:
                 logger.info(
                     "storage ok on %s: bytes=%.2f%% inodes=%.2f%%",
-                    snapshot.mount, snapshot.bytes_used_pct, snapshot.inodes_used_pct,
+                    snapshot.mount,
+                    snapshot.bytes_used_pct,
+                    snapshot.inodes_used_pct,
                 )
 
         if worst == EXIT_OK and not blockers and not frontier:
@@ -243,7 +264,7 @@ class MasterEngine:
                 await asyncio.wait_for(
                     self._stop.wait(), timeout=self._config.poll_interval_seconds
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
         return worst
 
@@ -258,15 +279,23 @@ def build_parser() -> argparse.ArgumentParser:
         prog="master_engine.py",
         description="Master Automation & Handover Engine for the Keystone Health audit toolchain.",
     )
-    parser.add_argument("--once", action="store_true", help="run one audit cycle and exit")
+    parser.add_argument(
+        "--once", action="store_true", help="run one audit cycle and exit"
+    )
     parser.add_argument("--handover", type=Path, help="override the HANDOVER.json path")
-    parser.add_argument("--interval", type=float, help="override the poll interval in seconds")
+    parser.add_argument(
+        "--interval", type=float, help="override the poll interval in seconds"
+    )
     parser.add_argument("--debug", action="store_true", help="enable debug logging")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
     return parser
 
 
-def _install_signal_handlers(engine: MasterEngine, loop: asyncio.AbstractEventLoop) -> None:
+def _install_signal_handlers(
+    engine: MasterEngine, loop: asyncio.AbstractEventLoop
+) -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, engine.request_stop)

@@ -46,9 +46,7 @@ def _extract_src_imports(py_file: Path, known_modules: set[str]) -> set[str]:
 
 def analyze_src_dag(src_dir: Path = Path("src")) -> DagReport:
     """Build and validate the internal import DAG for ``src/`` modules."""
-    py_files = sorted(
-        p for p in src_dir.glob("*.py") if p.name != "__init__.py"
-    )
+    py_files = sorted(p for p in src_dir.glob("*.py") if p.name != "__init__.py")
     known = {f"src.{p.stem}" for p in py_files}
 
     adj: dict[str, list[str]] = defaultdict(list)
@@ -94,7 +92,7 @@ def render_mermaid(report: DagReport) -> str:
         safe_id = node.replace(".", "_")
         lines.append(f'    {safe_id}["{node}"]')
     for src_mod, dst_mod in report.edges:
-        lines.append(f'    {src_mod.replace(".", "_")} --> {dst_mod.replace(".", "_")}')
+        lines.append(f"    {src_mod.replace('.', '_')} --> {dst_mod.replace('.', '_')}")
     return "\n".join(lines) + "\n"
 
 
@@ -129,12 +127,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     write_atomic_bytes(
         render_mermaid(report).encode("utf-8"), mermaid_path, args.scratch_dir
     )
-    write_atomic_bytes(
-        render_dot(report).encode("utf-8"), dot_path, args.scratch_dir
-    )
+    write_atomic_bytes(render_dot(report).encode("utf-8"), dot_path, args.scratch_dir)
 
     if not report.is_acyclic:
-        print(f"ERROR: Cycle detected in monorepo DAG: {report.cycles}", file=sys.stderr)
+        print(
+            f"ERROR: Cycle detected in monorepo DAG: {report.cycles}", file=sys.stderr
+        )
         return 1
 
     print(

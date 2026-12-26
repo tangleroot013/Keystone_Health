@@ -34,7 +34,10 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
                 rc = cli_main(["--export-dir", str(export_dir), "verify"])
 
             self.assertEqual(rc, 1)
@@ -61,7 +64,10 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 with self.subTest(subcommand=subcommand_args[0]):
                     stdout_buf = io.StringIO()
                     stderr_buf = io.StringIO()
-                    with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                    with (
+                        contextlib.redirect_stdout(stdout_buf),
+                        contextlib.redirect_stderr(stderr_buf),
+                    ):
                         rc = cli_main(
                             ["--export-dir", str(export_dir), *subcommand_args],
                             permissions=MiniAppPermissions(local_read=False),
@@ -83,7 +89,10 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
                 rc_file_bytes = cli_main(
                     ["--export-dir", str(export_dir), "--max-file-bytes", "16", "list"]
                 )
@@ -93,9 +102,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             stdout_buf2 = io.StringIO()
             stderr_buf2 = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf2), contextlib.redirect_stderr(stderr_buf2):
+            with (
+                contextlib.redirect_stdout(stdout_buf2),
+                contextlib.redirect_stderr(stderr_buf2),
+            ):
                 rc_preview = cli_main(
-                    ["--export-dir", str(export_dir), "--max-file-bytes", "16", "preview", "--file", "big.txt"]
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "--max-file-bytes",
+                        "16",
+                        "preview",
+                        "--file",
+                        "big.txt",
+                    ]
                 )
             self.assertEqual(rc_preview, 3)
             self.assertEqual(stdout_buf2.getvalue(), "")
@@ -103,9 +123,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             stdout_buf3 = io.StringIO()
             stderr_buf3 = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf3), contextlib.redirect_stderr(stderr_buf3):
+            with (
+                contextlib.redirect_stdout(stdout_buf3),
+                contextlib.redirect_stderr(stderr_buf3),
+            ):
                 rc_rates = cli_main(
-                    ["--export-dir", str(export_dir), "--max-file-bytes", "16", "format-rates", "--file", "rates.html"]
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "--max-file-bytes",
+                        "16",
+                        "format-rates",
+                        "--file",
+                        "rates.html",
+                    ]
                 )
             self.assertEqual(rc_rates, 3)
             self.assertEqual(stdout_buf3.getvalue(), "")
@@ -116,7 +147,10 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             missing_dir = Path(tmp) / "does_not_exist"
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
                 rc = cli_main(["--export-dir", str(missing_dir), "list"])
 
             self.assertNotEqual(rc, 0)
@@ -127,11 +161,16 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
-            (export_dir / "corrupt.jsonl").write_text('{"ok":true}\n{invalid_json\n', encoding="utf-8")
+            (export_dir / "corrupt.jsonl").write_text(
+                '{"ok":true}\n{invalid_json\n', encoding="utf-8"
+            )
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
                 rc = cli_main(
                     [
                         "--export-dir",
@@ -146,6 +185,7 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             self.assertEqual(rc, 3)
             self.assertEqual(stdout_buf.getvalue(), "")
             self.assertNotEqual(stderr_buf.getvalue().strip(), "")
+
     def test_cli_format_rates_max_lines_zero_negative_and_oversized(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
@@ -166,9 +206,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 with self.subTest(max_lines=ceiling):
                     out_zero = io.StringIO()
                     err_zero = io.StringIO()
-                    with contextlib.redirect_stdout(out_zero), contextlib.redirect_stderr(err_zero):
+                    with (
+                        contextlib.redirect_stdout(out_zero),
+                        contextlib.redirect_stderr(err_zero),
+                    ):
                         rc_zero = cli_main(
-                            ["--export-dir", str(export_dir), "format-rates", "--file", "rates.html", "--max-lines", str(ceiling)]
+                            [
+                                "--export-dir",
+                                str(export_dir),
+                                "format-rates",
+                                "--file",
+                                "rates.html",
+                                "--max-lines",
+                                str(ceiling),
+                            ]
                         )
                     self.assertEqual(rc_zero, 0)
                     self.assertEqual(err_zero.getvalue(), "")
@@ -181,9 +232,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             ):
                 out_cap = io.StringIO()
                 err_cap = io.StringIO()
-                with contextlib.redirect_stdout(out_cap), contextlib.redirect_stderr(err_cap):
+                with (
+                    contextlib.redirect_stdout(out_cap),
+                    contextlib.redirect_stderr(err_cap),
+                ):
                     rc_cap = cli_main(
-                        ["--export-dir", str(export_dir), "format-rates", "--file", "rates.html", "--max-lines", str(max_lines)]
+                        [
+                            "--export-dir",
+                            str(export_dir),
+                            "format-rates",
+                            "--file",
+                            "rates.html",
+                            "--max-lines",
+                            str(max_lines),
+                        ]
                     )
                 self.assertEqual(rc_cap, 0)
                 self.assertEqual(err_cap.getvalue(), "")
@@ -192,9 +254,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             # Oversized --max-lines renders header plus all 3 rows (4 lines total) cleanly.
             out_over = io.StringIO()
             err_over = io.StringIO()
-            with contextlib.redirect_stdout(out_over), contextlib.redirect_stderr(err_over):
+            with (
+                contextlib.redirect_stdout(out_over),
+                contextlib.redirect_stderr(err_over),
+            ):
                 rc_over = cli_main(
-                    ["--export-dir", str(export_dir), "format-rates", "--file", "rates.html", "--max-lines", "10000"]
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "rates.html",
+                        "--max-lines",
+                        "10000",
+                    ]
                 )
             self.assertEqual(rc_over, 0)
             self.assertEqual(err_over.getvalue(), "")
@@ -207,6 +280,7 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                     "  RA-3 | $403.00",
                 ],
             )
+
     def test_cli_preview_max_line_chars_and_max_preview_lines(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
@@ -217,7 +291,10 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             err_chars_out = io.StringIO()
             err_chars_err = io.StringIO()
-            with contextlib.redirect_stdout(err_chars_out), contextlib.redirect_stderr(err_chars_err):
+            with (
+                contextlib.redirect_stdout(err_chars_out),
+                contextlib.redirect_stderr(err_chars_err),
+            ):
                 rc_chars = cli_main(
                     [
                         "--export-dir",
@@ -234,11 +311,16 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             self.assertNotEqual(err_chars_err.getvalue().strip(), "")
 
             multi_line_file = export_dir / "multi.txt"
-            multi_line_file.write_text("line-1\nline-2\nline-3\nline-4\n", encoding="utf-8")
+            multi_line_file.write_text(
+                "line-1\nline-2\nline-3\nline-4\n", encoding="utf-8"
+            )
 
             cap_out = io.StringIO()
             cap_err = io.StringIO()
-            with contextlib.redirect_stdout(cap_out), contextlib.redirect_stderr(cap_err):
+            with (
+                contextlib.redirect_stdout(cap_out),
+                contextlib.redirect_stderr(cap_err),
+            ):
                 rc_cap = cli_main(
                     [
                         "--export-dir",
@@ -254,22 +336,35 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             self.assertEqual(cap_err.getvalue(), "")
             self.assertEqual(cap_out.getvalue().splitlines(), ["line-1", "line-2"])
 
-    def test_cli_unknown_subcommand_and_missing_required_flags_exit_code_2(self) -> None:
+    def test_cli_unknown_subcommand_and_missing_required_flags_exit_code_2(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
 
             invalid_invocations = {
-                "unknown_subcommand": ["--export-dir", str(export_dir), "nonexistent-subcommand"],
+                "unknown_subcommand": [
+                    "--export-dir",
+                    str(export_dir),
+                    "nonexistent-subcommand",
+                ],
                 "preview_missing_file": ["--export-dir", str(export_dir), "preview"],
-                "format_audit_missing_file": ["--export-dir", str(export_dir), "format-audit"],
+                "format_audit_missing_file": [
+                    "--export-dir",
+                    str(export_dir),
+                    "format-audit",
+                ],
             }
 
             for case_name, argv in invalid_invocations.items():
                 with self.subTest(case=case_name):
                     out_buf = io.StringIO()
                     err_buf = io.StringIO()
-                    with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                    with (
+                        contextlib.redirect_stdout(out_buf),
+                        contextlib.redirect_stderr(err_buf),
+                    ):
                         try:
                             rc = cli_main(argv)
                         except SystemExit as exc:
@@ -277,6 +372,7 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                     self.assertEqual(rc, 2)
                     self.assertEqual(out_buf.getvalue(), "")
                     self.assertNotEqual(err_buf.getvalue().strip(), "")
+
     def _run_cli_raw(self, argv: list[str]) -> tuple[int, str, str]:
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
@@ -312,9 +408,13 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             input_path = tmp_path / "input.html"
             output_path = tmp_path / "rates.out"
             input_path.write_text(html_text, encoding="utf-8")
-            output_path.write_text("STALE_CONTENT_SHOULD_BE_REPLACED\n", encoding="utf-8")
+            output_path.write_text(
+                "STALE_CONTENT_SHOULD_BE_REPLACED\n", encoding="utf-8"
+            )
 
-            rc, out, err = self._run_format_rates_io([str(input_path), "--output", str(output_path)])
+            rc, out, err = self._run_format_rates_io(
+                [str(input_path), "--output", str(output_path)]
+            )
 
             self.assertEqual(rc, 0)
             self.assertEqual(err, "")
@@ -385,7 +485,9 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 return rc, stdout_buf.getvalue(), stderr_buf.getvalue()
 
             # Baseline stdout line count with --max-lines 2
-            rc_stdout, out_stdout, err_stdout = run([str(input_path), "--max-lines", "2"])
+            rc_stdout, out_stdout, err_stdout = run(
+                [str(input_path), "--max-lines", "2"]
+            )
             self.assertEqual(rc_stdout, 0)
             self.assertEqual(err_stdout, "")
             expected_lines = out_stdout.splitlines()
@@ -443,7 +545,13 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             def run_multi(max_lines: int) -> tuple[int, str, str]:
                 stdout_buf = io.StringIO()
                 stderr_buf = io.StringIO()
-                argv = ["format-rates", str(path_a), str(path_b), "--max-lines", str(max_lines)]
+                argv = [
+                    "format-rates",
+                    str(path_a),
+                    str(path_b),
+                    "--max-lines",
+                    str(max_lines),
+                ]
                 with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
                     try:
                         rc = cli_main(argv)
@@ -532,7 +640,14 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             prev_cwd = Path.cwd()
             try:
                 os.chdir(tmp_path)
-                rc_rel = cli_main(["format-rates", "rates.html", "--output", "out_dir/relative_rates.txt"])
+                rc_rel = cli_main(
+                    [
+                        "format-rates",
+                        "rates.html",
+                        "--output",
+                        "out_dir/relative_rates.txt",
+                    ]
+                )
             finally:
                 os.chdir(prev_cwd)
 
@@ -550,13 +665,17 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             except (NotImplementedError, OSError) as exc:
                 self.skipTest(f"Symlinks not supported in environment: {exc}")
 
-            rc_link = cli_main(["format-rates", str(input_file), "--output", str(link_output)])
+            rc_link = cli_main(
+                ["format-rates", str(input_file), "--output", str(link_output)]
+            )
             self.assertEqual(rc_link, 0)
             backing_text = backing_file.read_text(encoding="utf-8")
             self.assertNotIn("INITIAL_BACKING", backing_text)
             self.assertIn("$402.00", backing_text)
 
-    def test_format_rates_dangling_symlink_and_trailing_slash_output_errors(self) -> None:
+    def test_format_rates_dangling_symlink_and_trailing_slash_output_errors(
+        self,
+    ) -> None:
         html_text = """
         <table><tr><th>Plan</th></tr><tr><td>Silver Select</td></tr></table>
         """
@@ -582,12 +701,16 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             except (NotImplementedError, OSError) as exc:
                 self.skipTest(f"Symlinks not supported in environment: {exc}")
 
-            rc_dangle = cli_main(["format-rates", str(input_file), "--output", str(dangling_link)])
+            rc_dangle = cli_main(
+                ["format-rates", str(input_file), "--output", str(dangling_link)]
+            )
             self.assertEqual(rc_dangle, 0)
             self.assertTrue(dangling_link.exists())
             self.assertIn("Silver Select", dangling_link.read_text(encoding="utf-8"))
 
-    def test_format_rates_failed_write_preserves_existing_and_cleans_new_target(self) -> None:
+    def test_format_rates_failed_write_preserves_existing_and_cleans_new_target(
+        self,
+    ) -> None:
         html_text = """
         <table>
           <thead><tr><th>Plan</th><th>Rate</th></tr></thead>
@@ -638,7 +761,9 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 patch("sys.stdout", stdout_buf),
                 patch("sys.stderr", stderr_buf),
             ):
-                rc = cli_main(["format-rates", str(input_path), "--output", str(output_path)])
+                rc = cli_main(
+                    ["format-rates", str(input_path), "--output", str(output_path)]
+                )
             return rc, stdout_buf.getvalue(), stderr_buf.getvalue()
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -648,7 +773,9 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             existing_out = tmp_path / "existing_rates.txt"
             existing_out.write_text(sentinel, encoding="utf-8")
-            rc_exist, out_exist, err_exist = run_with_failing_write(input_path, existing_out)
+            rc_exist, out_exist, err_exist = run_with_failing_write(
+                input_path, existing_out
+            )
             self.assertNotEqual(rc_exist, 0)
             self.assertEqual(out_exist, "")
             self.assertTrue(len(err_exist.strip()) > 0)
@@ -659,7 +786,9 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             self.assertNotEqual(rc_new, 0)
             self.assertEqual(out_new, "")
             self.assertTrue(len(err_new.strip()) > 0)
-            self.assertFalse(new_out.exists(), "no partial file may remain at a new target path")
+            self.assertFalse(
+                new_out.exists(), "no partial file may remain at a new target path"
+            )
 
     def test_format_rates_help_and_short_help_exit_zero(self) -> None:
         for flag in ("--help", "-h"):
@@ -706,7 +835,11 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         stderr_buf = io.StringIO()
         stdin_buf = io.StringIO(html_text)
         out, err = "", ""
-        with patch("sys.stdin", stdin_buf), patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+        with (
+            patch("sys.stdin", stdin_buf),
+            patch("sys.stdout", stdout_buf),
+            patch("sys.stderr", stderr_buf),
+        ):
             try:
                 rc = cli_main(["format-rates"])
             except SystemExit as exc:
@@ -750,7 +883,11 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                     rc = exc.code if isinstance(exc.code, int) else 1
                     out, err = stdout_buf.getvalue(), stderr_buf.getvalue()
                 except (OSError, ValueError) as exc:
-                    rc, out, err = 2, stdout_buf.getvalue(), f"{stderr_buf.getvalue()}{exc}"
+                    rc, out, err = (
+                        2,
+                        stdout_buf.getvalue(),
+                        f"{stderr_buf.getvalue()}{exc}",
+                    )
                 else:
                     out, err = stdout_buf.getvalue(), stderr_buf.getvalue()
 
@@ -779,7 +916,10 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 with self.subTest(flag=flag):
                     stdout_buf = io.StringIO()
                     stderr_buf = io.StringIO()
-                    with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+                    with (
+                        patch("sys.stdout", stdout_buf),
+                        patch("sys.stderr", stderr_buf),
+                    ):
                         try:
                             rc = cli_main(["format-rates", str(html_path), flag])
                         except SystemExit as exc:
@@ -831,14 +971,27 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 with self.subTest(max_lines=bad_val):
                     stdout_buf = io.StringIO()
                     stderr_buf = io.StringIO()
-                    with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+                    with (
+                        patch("sys.stdout", stdout_buf),
+                        patch("sys.stderr", stderr_buf),
+                    ):
                         try:
-                            rc = cli_main(["format-rates", str(html_path), "--max-lines", bad_val])
+                            rc = cli_main(
+                                ["format-rates", str(html_path), "--max-lines", bad_val]
+                            )
                         except SystemExit as exc:
                             code = exc.code if isinstance(exc.code, int) else 1
-                            rc, out, err = code, stdout_buf.getvalue(), stderr_buf.getvalue()
+                            rc, out, err = (
+                                code,
+                                stdout_buf.getvalue(),
+                                stderr_buf.getvalue(),
+                            )
                         except ValueError as exc:
-                            rc, out, err = 2, stdout_buf.getvalue(), f"{stderr_buf.getvalue()}{exc}"
+                            rc, out, err = (
+                                2,
+                                stdout_buf.getvalue(),
+                                f"{stderr_buf.getvalue()}{exc}",
+                            )
                         else:
                             out, err = stdout_buf.getvalue(), stderr_buf.getvalue()
 
@@ -859,13 +1012,21 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
         stdin_buf = io.StringIO(html_text)
-        with patch("sys.stdin", stdin_buf), patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+        with (
+            patch("sys.stdin", stdin_buf),
+            patch("sys.stdout", stdout_buf),
+            patch("sys.stderr", stderr_buf),
+        ):
             rc = cli_main(["format-rates", "-"])
             if rc != 0:
                 stdin_buf.seek(0)
                 stdout_buf = io.StringIO()
                 stderr_buf = io.StringIO()
-                with patch("sys.stdin", stdin_buf), patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
+                with (
+                    patch("sys.stdin", stdin_buf),
+                    patch("sys.stdout", stdout_buf),
+                    patch("sys.stderr", stderr_buf),
+                ):
                     rc = cli_main(["format-rates"])
 
         self.assertEqual(rc, 0)
@@ -893,7 +1054,9 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
             with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
-                rc = cli_main(["format-rates", str(input_path), "--output", str(output_path)])
+                rc = cli_main(
+                    ["format-rates", str(input_path), "--output", str(output_path)]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(stderr_buf.getvalue(), "")
@@ -909,7 +1072,13 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             export_dir = Path(tmpdir) / "export"
             export_dir.mkdir()
             rc, out, err = self._run_cli_raw(
-                ["--export-dir", str(export_dir), "format-rates", "--file", "does_not_exist.html"]
+                [
+                    "--export-dir",
+                    str(export_dir),
+                    "format-rates",
+                    "--file",
+                    "does_not_exist.html",
+                ]
             )
             self.assertNotEqual(rc, 0)
             self.assertEqual(out, "")
@@ -921,7 +1090,13 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             export_dir.mkdir()
             (export_dir / "empty.html").write_text("", encoding="utf-8")
             rc, out, err = self._run_cli_raw(
-                ["--export-dir", str(export_dir), "format-rates", "--file", "empty.html"]
+                [
+                    "--export-dir",
+                    str(export_dir),
+                    "format-rates",
+                    "--file",
+                    "empty.html",
+                ]
             )
             self.assertIn(rc, (0, 1, 2))
             if rc != 0:
@@ -937,7 +1112,13 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
                 b"<table><tr><td>\xff\xfeBadUTF8</td></tr></table>"
             )
             rc, out, err = self._run_cli_raw(
-                ["--export-dir", str(export_dir), "format-rates", "--file", "invalid_utf8.html"]
+                [
+                    "--export-dir",
+                    str(export_dir),
+                    "format-rates",
+                    "--file",
+                    "invalid_utf8.html",
+                ]
             )
             self.assertNotEqual(rc, 0)
             self.assertEqual(out, "")
@@ -973,12 +1154,25 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
-            (export_dir / "entities_whitespace.html").write_text(html_text, encoding="utf-8")
+            (export_dir / "entities_whitespace.html").write_text(
+                html_text, encoding="utf-8"
+            )
 
             out_buf = io.StringIO()
             err_buf = io.StringIO()
-            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-                rc = cli_main(["--export-dir", str(export_dir), "format-rates", "--file", "entities_whitespace.html"])
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "entities_whitespace.html",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(err_buf.getvalue(), "")
@@ -988,8 +1182,15 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             joined = "\n".join(lines)
             for expected in (
-                "Catastrophic", "PPO", "$312.50", "Age 21",
-                "Bucks & Lehigh", "<Core>", '"Tier"', "'A'", "\u2014",
+                "Catastrophic",
+                "PPO",
+                "$312.50",
+                "Age 21",
+                "Bucks & Lehigh",
+                "<Core>",
+                '"Tier"',
+                "'A'",
+                "\u2014",
             ):
                 self.assertIn(expected, joined)
             for raw_entity in ("&amp;", "&lt;", "&gt;", "&quot;", "&#39;", "&mdash;"):
@@ -1027,12 +1228,25 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
-            (export_dir / "nested_rate_cell.html").write_text(html_text, encoding="utf-8")
+            (export_dir / "nested_rate_cell.html").write_text(
+                html_text, encoding="utf-8"
+            )
 
             out_buf = io.StringIO()
             err_buf = io.StringIO()
-            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-                rc = cli_main(["--export-dir", str(export_dir), "format-rates", "--file", "nested_rate_cell.html"])
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "nested_rate_cell.html",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(err_buf.getvalue(), "")
@@ -1041,7 +1255,15 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             self.assertGreaterEqual(len(lines), 3)
 
             joined = "\n".join(lines)
-            for expected in ("Platinum HMO", "$430.00", "$615.00", "Bucks", "Silver EPO", "$390.00", "Lehigh"):
+            for expected in (
+                "Platinum HMO",
+                "$430.00",
+                "$615.00",
+                "Bucks",
+                "Silver EPO",
+                "$390.00",
+                "Lehigh",
+            ):
                 self.assertIn(expected, joined)
 
     def test_format_rates_malformed_colspan_and_rowspan_attributes(self) -> None:
@@ -1071,12 +1293,25 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
-            (export_dir / "malformed_spans.html").write_text(html_text, encoding="utf-8")
+            (export_dir / "malformed_spans.html").write_text(
+                html_text, encoding="utf-8"
+            )
 
             out_buf = io.StringIO()
             err_buf = io.StringIO()
-            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-                rc = cli_main(["--export-dir", str(export_dir), "format-rates", "--file", "malformed_spans.html"])
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "malformed_spans.html",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(err_buf.getvalue(), "")
@@ -1085,7 +1320,17 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             self.assertGreaterEqual(len(lines), 2)
 
             joined = "\n".join(lines)
-            for expected in ("Plan", "Rate", "County", "Silver Edge", "$405.00", "Bucks", "Gold Edge", "$485.00", "Lehigh"):
+            for expected in (
+                "Plan",
+                "Rate",
+                "County",
+                "Silver Edge",
+                "$405.00",
+                "Bucks",
+                "Gold Edge",
+                "$485.00",
+                "Lehigh",
+            ):
                 self.assertIn(expected, joined)
 
     def test_empty_and_whitespace_rows_do_not_skew_max_lines(self) -> None:
@@ -1109,9 +1354,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             def run(max_lines: int) -> tuple[int, str, str]:
                 out_buf = io.StringIO()
                 err_buf = io.StringIO()
-                with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                with (
+                    contextlib.redirect_stdout(out_buf),
+                    contextlib.redirect_stderr(err_buf),
+                ):
                     rc = cli_main(
-                        ["--export-dir", str(export_dir), "format-rates", "--file", "empty_rows.html", "--max-lines", str(max_lines)]
+                        [
+                            "--export-dir",
+                            str(export_dir),
+                            "format-rates",
+                            "--file",
+                            "empty_rows.html",
+                            "--max-lines",
+                            str(max_lines),
+                        ]
                     )
                 return rc, out_buf.getvalue(), err_buf.getvalue()
 
@@ -1159,7 +1415,15 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
             with patch("sys.stdout", stdout_buf), patch("sys.stderr", stderr_buf):
-                rc = cli_main(["--export-dir", str(export_dir), "format-rates", "--file", "ragged.html"])
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "ragged.html",
+                    ]
+                )
 
         self.assertEqual(rc, 0)
         self.assertEqual(stderr_buf.getvalue(), "")
@@ -1172,7 +1436,9 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
         # The renderer prefixes the table index; columns follow in header order.
         self.assertTrue(header_line.startswith("[Table 0] "))
         header_cols = [
-            c.strip() for c in header_line.removeprefix("[Table 0] ").split("|") if c.strip()
+            c.strip()
+            for c in header_line.removeprefix("[Table 0] ").split("|")
+            if c.strip()
         ]
         self.assertEqual(header_cols[:3], ["Plan", "Rate", "County"])
 
@@ -1209,8 +1475,19 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             out_buf = io.StringIO()
             err_buf = io.StringIO()
-            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-                rc = cli_main(["--export-dir", str(export_dir), "format-rates", "--file", "ragged.html"])
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "ragged.html",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(err_buf.getvalue(), "")
@@ -1249,9 +1526,20 @@ class CliPermissionsAndErrorsTests(unittest.TestCase):
 
             out_buf = io.StringIO()
             err_buf = io.StringIO()
-            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
                 rc = cli_main(
-                    ["--export-dir", str(export_dir), "format-rates", "--file", "malformed.html", "--max-lines", "100"]
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "malformed.html",
+                        "--max-lines",
+                        "100",
+                    ]
                 )
 
             self.assertEqual(rc, 0)

@@ -21,11 +21,16 @@ LEGAL = SCRIPTS_DIR / "legal_language.py"
 DISCLOSURE = SCRIPTS_DIR / "disclosure_control.py"
 
 
-def run_linter(script: Path, target: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+def run_linter(
+    script: Path, target: Path, *extra: str
+) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     return subprocess.run(
         [sys.executable, str(script), str(target), *extra],
-        capture_output=True, text=True, env=env, check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
 
 
@@ -44,12 +49,16 @@ class LinterFixtureTest(unittest.TestCase):
     # --- legal_language -------------------------------------------------
 
     def test_legal_clean_tree_passes(self) -> None:
-        (self.root / "doc.md").write_text("The plan may cover this service.\n", encoding="utf-8")
+        (self.root / "doc.md").write_text(
+            "The plan may cover this service.\n", encoding="utf-8"
+        )
         proc = run_linter(LEGAL, self.root)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_legal_true_positive_flags(self) -> None:
-        (self.root / "bad.md").write_text("We guarantee approval and we are your attorney.\n", encoding="utf-8")
+        (self.root / "bad.md").write_text(
+            "We guarantee approval and we are your attorney.\n", encoding="utf-8"
+        )
         proc = run_linter(LEGAL, self.root)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("legal-absolute-guarantee", proc.stdout)
@@ -117,7 +126,9 @@ class LinterFixtureTest(unittest.TestCase):
     # --- disclosure_control ---------------------------------------------
 
     def test_disclosure_missing_disclaimer_flagged(self) -> None:
-        (self.root / "appeal.md").write_text("# Appeal guide\nAn appeal can help.\n", encoding="utf-8")
+        (self.root / "appeal.md").write_text(
+            "# Appeal guide\nAn appeal can help.\n", encoding="utf-8"
+        )
         proc = run_linter(DISCLOSURE, self.root)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("disclosure-missing-disclaimer", proc.stdout)
@@ -131,7 +142,8 @@ class LinterFixtureTest(unittest.TestCase):
 
     def test_disclosure_statute_citation_needs_verify_note(self) -> None:
         (self.root / "cite.md").write_text(
-            "Under 42 Pa.C.S. 5525 an appeal may apply. Not legal advice.\n", encoding="utf-8"
+            "Under 42 Pa.C.S. 5525 an appeal may apply. Not legal advice.\n",
+            encoding="utf-8",
         )
         proc = run_linter(DISCLOSURE, self.root)
         self.assertEqual(proc.returncode, 1)
@@ -145,7 +157,9 @@ class LinterFixtureTest(unittest.TestCase):
         self.assertEqual(run_linter(DISCLOSURE, self.root).returncode, 0)
 
     def test_disclosure_ssn_flagged_and_allowlisted(self):
-        (self.root / "fixture.json").write_text('{"ssn": "123-45-6789"}\n', encoding="utf-8")
+        (self.root / "fixture.json").write_text(
+            '{"ssn": "123-45-6789"}\n', encoding="utf-8"
+        )
         proc = run_linter(DISCLOSURE, self.root)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("disclosure-ssn", proc.stdout)
@@ -156,7 +170,9 @@ class LinterFixtureTest(unittest.TestCase):
         self.assertEqual(run_linter(DISCLOSURE, self.root).returncode, 0)
 
     def test_disclosure_jsonl_shape(self) -> None:
-        (self.root / "fixture.json").write_text('{"ssn": "123-45-6789"}\n', encoding="utf-8")
+        (self.root / "fixture.json").write_text(
+            '{"ssn": "123-45-6789"}\n', encoding="utf-8"
+        )
         proc = run_linter(DISCLOSURE, self.root, "--jsonl")
         self.assertEqual(proc.returncode, 1)
         findings = jsonl_findings(proc.stdout)
@@ -177,7 +193,9 @@ class LinterFixtureTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout)
 
     def test_disclosure_short_structured_ids_flagged(self) -> None:
-        (self.root / "export.txt").write_text("MRN-12345 and ACCT_9981\n", encoding="utf-8")
+        (self.root / "export.txt").write_text(
+            "MRN-12345 and ACCT_9981\n", encoding="utf-8"
+        )
         proc = run_linter(DISCLOSURE, self.root)
         self.assertEqual(proc.returncode, 1)
         self.assertEqual(proc.stdout.count("disclosure-identifier"), 2)
@@ -191,7 +209,9 @@ class LinterFixtureTest(unittest.TestCase):
         self.assertNotIn("disclosure-identifier", proc.stdout)
 
     def test_disclosure_preceding_line_marker_context(self) -> None:
-        (self.root / "ctx.txt").write_text("[DISCLOSURE:HASHED]\nPOLICY-99887766\n", encoding="utf-8")
+        (self.root / "ctx.txt").write_text(
+            "[DISCLOSURE:HASHED]\nPOLICY-99887766\n", encoding="utf-8"
+        )
         proc = run_linter(DISCLOSURE, self.root)
         self.assertEqual(proc.returncode, 0, proc.stdout)
 

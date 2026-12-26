@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """Pure-Python stdlib port of FPL subsidy, resilience, and claim variance formulas."""
+
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from decimal import Decimal, ROUND_HALF_UP
 import json
 import os
-from pathlib import Path
 import tempfile
-from typing import Any, Dict
+from dataclasses import asdict, dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from typing import Any
 
 TWO_PLACES = Decimal("0.01")
 FOUR_PLACES = Decimal("0.0001")
 
-FPL_2026_BASE = Decimal("15650")
-FPL_2026_STEP = Decimal("5500")
-CLIFF_THRESHOLD_PCT = Decimal("400")
+FPL_2026_BASE = Decimal(15650)
+FPL_2026_STEP = Decimal(5500)
+CLIFF_THRESHOLD_PCT = Decimal(400)
 ARPA_CAP_RATE = Decimal("0.085")
 
 PASS_VARIANCE_PCT = Decimal("15.00")
@@ -65,30 +66,44 @@ class ClaimVarianceResult:
     balance_billing_excess: Decimal
 
 
-def fpl_applicable_percentage(fpl_pct: Decimal, enhanced_credits_active: bool = False) -> Decimal:
+def fpl_applicable_percentage(
+    fpl_pct: Decimal, enhanced_credits_active: bool = False
+) -> Decimal:
     if enhanced_credits_active:
-        if fpl_pct <= Decimal("150"):
+        if fpl_pct <= Decimal(150):
             return Decimal("0.0000")
-        if fpl_pct <= Decimal("200"):
-            return ((fpl_pct - Decimal("150")) / Decimal("50")) * Decimal("0.0200")
-        if fpl_pct <= Decimal("250"):
-            return Decimal("0.0200") + ((fpl_pct - Decimal("200")) / Decimal("50")) * Decimal("0.0200")
-        if fpl_pct <= Decimal("300"):
-            return Decimal("0.0400") + ((fpl_pct - Decimal("250")) / Decimal("50")) * Decimal("0.0200")
-        if fpl_pct <= Decimal("400"):
-            return Decimal("0.0600") + ((fpl_pct - Decimal("300")) / Decimal("100")) * Decimal("0.0250")
+        if fpl_pct <= Decimal(200):
+            return ((fpl_pct - Decimal(150)) / Decimal(50)) * Decimal("0.0200")
+        if fpl_pct <= Decimal(250):
+            return Decimal("0.0200") + (
+                (fpl_pct - Decimal(200)) / Decimal(50)
+            ) * Decimal("0.0200")
+        if fpl_pct <= Decimal(300):
+            return Decimal("0.0400") + (
+                (fpl_pct - Decimal(250)) / Decimal(50)
+            ) * Decimal("0.0200")
+        if fpl_pct <= Decimal(400):
+            return Decimal("0.0600") + (
+                (fpl_pct - Decimal(300)) / Decimal(100)
+            ) * Decimal("0.0250")
         return ARPA_CAP_RATE
 
     if fpl_pct > CLIFF_THRESHOLD_PCT:
         return Decimal("1.0000")
-    if fpl_pct <= Decimal("150"):
+    if fpl_pct <= Decimal(150):
         return Decimal("0.0200")
-    if fpl_pct <= Decimal("200"):
-        return Decimal("0.0400") + ((fpl_pct - Decimal("150")) / Decimal("50")) * Decimal("0.0250")
-    if fpl_pct <= Decimal("250"):
-        return Decimal("0.0650") + ((fpl_pct - Decimal("200")) / Decimal("50")) * Decimal("0.0180")
-    if fpl_pct <= Decimal("300"):
-        return Decimal("0.0830") + ((fpl_pct - Decimal("250")) / Decimal("50")) * Decimal("0.0150")
+    if fpl_pct <= Decimal(200):
+        return Decimal("0.0400") + ((fpl_pct - Decimal(150)) / Decimal(50)) * Decimal(
+            "0.0250"
+        )
+    if fpl_pct <= Decimal(250):
+        return Decimal("0.0650") + ((fpl_pct - Decimal(200)) / Decimal(50)) * Decimal(
+            "0.0180"
+        )
+    if fpl_pct <= Decimal(300):
+        return Decimal("0.0830") + ((fpl_pct - Decimal(250)) / Decimal(50)) * Decimal(
+            "0.0150"
+        )
     return Decimal("0.0980")
 
 
@@ -106,17 +121,19 @@ def calculate_fpl_subsidy(
         raise ValueError("income and premium must be non-negative")
 
     fpl_thresh = FPL_2026_BASE + (Decimal(household_size - 1) * FPL_2026_STEP)
-    fpl_pct = (inc / fpl_thresh) * Decimal("100")
+    fpl_pct = (inc / fpl_thresh) * Decimal(100)
     above_cliff = fpl_pct > CLIFF_THRESHOLD_PCT
-    app_pct = fpl_applicable_percentage(fpl_pct, enhanced_credits_active=enhanced_credits_active)
+    app_pct = fpl_applicable_percentage(
+        fpl_pct, enhanced_credits_active=enhanced_credits_active
+    )
 
     if above_cliff and not enhanced_credits_active:
-        max_annual = bench * Decimal("12")
+        max_annual = bench * Decimal(12)
         monthly_cap = bench
         monthly_sub = Decimal("0.00")
     else:
         max_annual = inc * app_pct
-        monthly_cap = max_annual / Decimal("12")
+        monthly_cap = max_annual / Decimal(12)
         monthly_sub = max(Decimal("0.00"), bench - monthly_cap)
 
     return SubsidyAuditResult(
@@ -151,10 +168,14 @@ def check_allowed_amount_resilience(
         score = Decimal("100.00")
         status = "RESILIENT"
     elif ratio <= Decimal("2.00"):
-        score = Decimal("100") - ((ratio - Decimal("1.25")) / Decimal("0.75")) * Decimal("40")
+        score = Decimal(100) - ((ratio - Decimal("1.25")) / Decimal("0.75")) * Decimal(
+            40
+        )
         status = "MODERATE_MARKUP"
     elif ratio < Decimal("3.00"):
-        score = Decimal("60") - ((ratio - Decimal("2.00")) / Decimal("1.00")) * Decimal("60")
+        score = Decimal(60) - ((ratio - Decimal("2.00")) / Decimal("1.00")) * Decimal(
+            60
+        )
         status = "HIGH_EXPOSURE"
     else:
         score = Decimal("0.00")
@@ -190,7 +211,7 @@ def audit_claim_variance(
 
     fmv = base * mod
     var_amt = billed - fmv
-    var_pct = (var_amt / fmv) * Decimal("100")
+    var_pct = (var_amt / fmv) * Decimal(100)
 
     if var_pct < PASS_VARIANCE_PCT:
         risk = "PASS"
@@ -208,7 +229,11 @@ def audit_claim_variance(
     ded_applied = min(allowed, rem_ded)
     post_ded = max(Decimal("0.00"), allowed - ded_applied)
     expected_resp = ded_applied + (post_ded * coins) + cop
-    actual_resp = Decimal(str(actual_patient_resp)) if actual_patient_resp is not None else max(Decimal("0.00"), billed - paid)
+    actual_resp = (
+        Decimal(str(actual_patient_resp))
+        if actual_patient_resp is not None
+        else max(Decimal("0.00"), billed - paid)
+    )
     balance_excess = max(Decimal("0.00"), actual_resp - expected_resp)
 
     return ClaimVarianceResult(
@@ -235,25 +260,71 @@ def _serialize(obj: Any) -> Any:
     return obj
 
 
-def build_advocacy_forensic_summary(repo_root: Path | None = None) -> Dict[str, Any]:
+def build_advocacy_forensic_summary(repo_root: Path | None = None) -> dict[str, Any]:
     root = repo_root or Path(__file__).resolve().parents[1]
     fpl_hh2_400 = FPL_2026_BASE + FPL_2026_STEP
-    sample_income = (fpl_hh2_400 * Decimal("4.10")).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+    sample_income = (fpl_hh2_400 * Decimal("4.10")).quantize(
+        TWO_PLACES, rounding=ROUND_HALF_UP
+    )
 
-    summary: Dict[str, Any] = {
+    summary: dict[str, Any] = {
         "schema_version": "1.0",
         "fpl_subsidy_examples": {
-            "hh1_200pct_standard": _serialize(asdict(calculate_fpl_subsidy(FPL_2026_BASE * Decimal("2"), 1, "650.00", False))),
-            "hh2_410pct_standard_cliff": _serialize(asdict(calculate_fpl_subsidy(sample_income, 2, "1200.00", False))),
-            "hh2_410pct_enhanced_cap": _serialize(asdict(calculate_fpl_subsidy(sample_income, 2, "1200.00", True))),
+            "hh1_200pct_standard": _serialize(
+                asdict(
+                    calculate_fpl_subsidy(
+                        FPL_2026_BASE * Decimal(2), 1, "650.00", False
+                    )
+                )
+            ),
+            "hh2_410pct_standard_cliff": _serialize(
+                asdict(calculate_fpl_subsidy(sample_income, 2, "1200.00", False))
+            ),
+            "hh2_410pct_enhanced_cap": _serialize(
+                asdict(calculate_fpl_subsidy(sample_income, 2, "1200.00", True))
+            ),
         },
         "resilience_examples": {
-            "cpt_99214_moderate": _serialize(asdict(check_allowed_amount_resilience("99214", "210.00", "125.00", "1.00"))),
-            "cpt_72148_critical": _serialize(asdict(check_allowed_amount_resilience("72148", "1200.00", "350.00", "1.00"))),
+            "cpt_99214_moderate": _serialize(
+                asdict(
+                    check_allowed_amount_resilience("99214", "210.00", "125.00", "1.00")
+                )
+            ),
+            "cpt_72148_critical": _serialize(
+                asdict(
+                    check_allowed_amount_resilience(
+                        "72148", "1200.00", "350.00", "1.00"
+                    )
+                )
+            ),
         },
         "claim_variance_examples": {
-            "within_threshold": _serialize(asdict(audit_claim_variance("140.00", "100.00", "1.25", "125.00", "100.00", "0.20", actual_patient_resp="25.00"))),
-            "overcharge_with_balance_bill": _serialize(asdict(audit_claim_variance("450.00", "100.00", "1.25", "125.00", "100.00", "0.20", actual_patient_resp="350.00"))),
+            "within_threshold": _serialize(
+                asdict(
+                    audit_claim_variance(
+                        "140.00",
+                        "100.00",
+                        "1.25",
+                        "125.00",
+                        "100.00",
+                        "0.20",
+                        actual_patient_resp="25.00",
+                    )
+                )
+            ),
+            "overcharge_with_balance_bill": _serialize(
+                asdict(
+                    audit_claim_variance(
+                        "450.00",
+                        "100.00",
+                        "1.25",
+                        "125.00",
+                        "100.00",
+                        "0.20",
+                        actual_patient_resp="350.00",
+                    )
+                )
+            ),
         },
     }
 

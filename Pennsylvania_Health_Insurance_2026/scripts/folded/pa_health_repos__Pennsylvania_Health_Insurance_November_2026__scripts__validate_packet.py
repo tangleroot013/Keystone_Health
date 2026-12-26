@@ -4,6 +4,7 @@
 Exit 0 = all checks passed; exit 1 = at least one failure. This checks internal consistency
 and tiering discipline. It does NOT verify any figure against a primary source.
 """
+
 import csv
 import json
 import re
@@ -37,7 +38,9 @@ def check_crosswalk():
     if len(xw) != 9:
         fail(f"crosswalk has {len(xw)} areas, expected 9")
     if len(names) != 67 or len(set(names)) != 67:
-        fail(f"crosswalk has {len(names)} counties ({len(set(names))} unique), expected 67")
+        fail(
+            f"crosswalk has {len(names)} counties ({len(set(names))} unique), expected 67"
+        )
     if len(set(fips)) != 67 or not all(re.fullmatch(r"42\d{3}", x) for x in fips):
         fail("crosswalk FIPS codes are not 67 unique 42xxx values")
     csv_rows = rows(PUB / "rating_area_counties.csv")
@@ -60,7 +63,12 @@ def check_tiers_and_urls():
             if t not in TIERS:
                 fail(f"{p.name}:{i} invalid tier {t!r}")
             url_col = "source_url" if "source_url" in r else None
-            if t == "VERIFIED" and url_col and not r[url_col] and p.name != "claims_ledger.csv":
+            if (
+                t == "VERIFIED"
+                and url_col
+                and not r[url_col]
+                and p.name != "claims_ledger.csv"
+            ):
                 fail(f"{p.name}:{i} VERIFIED row without source_url")
 
 
@@ -73,7 +81,10 @@ def check_rates():
         D(r["approved_pct"])
         if r["tier"] != "VERIFIED":
             fail(f"rate row {r['carrier_pid_name']} is not VERIFIED")
-    st = {(r["market"], r["metric"]): D(r["value"]) for r in rows(PUB / "py2027_statewide_pid_2026-09-18.csv")}
+    st = {
+        (r["market"], r["metric"]): D(r["value"])
+        for r in rows(PUB / "py2027_statewide_pid_2026-09-18.csv")
+    }
     if st[("individual", "approved_weighted_avg")] != D("15.97"):
         fail("statewide individual approved != 15.97")
     if st[("individual", "requested_weighted_avg")] != D("17.14"):
@@ -86,19 +97,36 @@ def check_rates():
 
 
 def check_report_numbers():
-    rep = (ROOT / "report" / "PA_ACA_Forensic_Audit_PY2027_November_2026.md").read_text()
+    rep = (
+        ROOT / "report" / "PA_ACA_Forensic_Audit_PY2027_November_2026.md"
+    ).read_text()
     calc = json.loads((ROOT / "audit" / "calc_results.json").read_text())
     must = [
-        calc["C1_trend"]["low"]["compound_pct"] + "%", calc["C1_trend"]["high"]["compound_pct"] + "%",
-        calc["C2_attrition"]["A_draft"]["attrition_pct"] + "%", calc["C2_attrition"]["A_draft"]["K"],
+        calc["C1_trend"]["low"]["compound_pct"] + "%",
+        calc["C1_trend"]["high"]["compound_pct"] + "%",
+        calc["C2_attrition"]["A_draft"]["attrition_pct"] + "%",
+        calc["C2_attrition"]["A_draft"]["K"],
         calc["C2_attrition"]["B_peak2025_to_sep2026"]["attrition_pct"] + "%",
         calc["C2_attrition"]["C_oe_close_to_sep2026"]["attrition_pct"] + "%",
-        calc["C3_rate_review"]["statewide_individual"]["share_of_requested_increase_removed_pct"] + "%",
-        calc["C3_rate_review"]["cumulative_py2026_py2027_individual_pct_illustrative"] + "%",
-        calc["C5_oop"]["self_only_change_pct"] + "%", "$" + f"{int(calc['C5_oop']['bronze_cap_130pct_usd']):,}",
-        calc["C7_race_sum"]["sum_pct"], "15.97", "17.14", "1343", "$12,000", "$24,000",
-        calc["C4_decomposition"]["compound_low"] + "%", calc["C4_decomposition"]["compound_high"] + "%",
-        f"{D(calc['C9_csr']['product']):,}", "C8.", "C9.",
+        calc["C3_rate_review"]["statewide_individual"][
+            "share_of_requested_increase_removed_pct"
+        ]
+        + "%",
+        calc["C3_rate_review"]["cumulative_py2026_py2027_individual_pct_illustrative"]
+        + "%",
+        calc["C5_oop"]["self_only_change_pct"] + "%",
+        "$" + f"{int(calc['C5_oop']['bronze_cap_130pct_usd']):,}",
+        calc["C7_race_sum"]["sum_pct"],
+        "15.97",
+        "17.14",
+        "1343",
+        "$12,000",
+        "$24,000",
+        calc["C4_decomposition"]["compound_low"] + "%",
+        calc["C4_decomposition"]["compound_high"] + "%",
+        f"{D(calc['C9_csr']['product']):,}",
+        "C8.",
+        "C9.",
     ]
     for s in must:
         if s not in rep:
@@ -119,7 +147,11 @@ def check_report_numbers():
 
 def check_ssot_map():
     doc = (ROOT / "docs" / "SSOT.md").read_text()
-    for rel in sorted(set(re.findall(r"`((?:data|report|audit|docs|scripts|templates)/[^`\s]+)`", doc))):
+    for rel in sorted(
+        set(
+            re.findall(r"`((?:data|report|audit|docs|scripts|templates)/[^`\s]+)`", doc)
+        )
+    ):
         if not (ROOT / rel).exists():
             fail(f"docs/SSOT.md references missing file {rel}")
 
@@ -127,6 +159,7 @@ def check_ssot_map():
 def _files():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import generate_handover
+
     return generate_handover.managed_files(ROOT)
 
 
@@ -135,7 +168,7 @@ def check_version():
     for rel in ("README.md", "report/PA_ACA_Forensic_Audit_PY2027_November_2026.md"):
         if v not in (ROOT / rel).read_text():
             fail(f"{rel} does not mention version {v}")
-    m = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(), re.M)
+    m = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(), re.MULTILINE)
     if not m or m.group(1) != v:
         fail(f"CHANGELOG top heading {m.group(1) if m else None!r} != VERSION {v!r}")
     if json.loads((ROOT / "HANDOVER.json").read_text())["project"]["version"] != v:
@@ -143,7 +176,10 @@ def check_version():
 
 
 def check_ledger_and_inventory_ids():
-    for rel, prefix in (("data/claims_ledger.csv", "L"), ("data/public/source_inventory.csv", "S")):
+    for rel, prefix in (
+        ("data/claims_ledger.csv", "L"),
+        ("data/public/source_inventory.csv", "S"),
+    ):
         ids = [r["id"] for r in rows(ROOT / rel)]
         want = [f"{prefix}{i:02d}" for i in range(1, len(ids) + 1)]
         if ids != want:
@@ -156,31 +192,55 @@ def check_one_pagers_and_schedule():
         if not p.exists() or "Approved range across carriers" not in p.read_text():
             fail(f"one-pager for rating area {a} missing or incomplete")
     sched = rows(ROOT / "audit" / "calc_schedule.csv")
-    if len(sched) < 16 or not any(r["id"] == "C9" for r in sched) or any(not r["result"] for r in sched):
+    if (
+        len(sched) < 16
+        or not any(r["id"] == "C9" for r in sched)
+        or any(not r["result"] for r in sched)
+    ):
         fail("audit/calc_schedule.csv is incomplete (run scripts/calc_audit.py)")
-    hdr = (ROOT / "audit" / "crosswalk_test_log_template.csv").read_text().splitlines()[0]
-    for col in ("case_id", "source_plan_id", "expected_destination", "actual_destination", "rule_applied", "result"):
+    hdr = (
+        (ROOT / "audit" / "crosswalk_test_log_template.csv").read_text().splitlines()[0]
+    )
+    for col in (
+        "case_id",
+        "source_plan_id",
+        "expected_destination",
+        "actual_destination",
+        "rule_applied",
+        "result",
+    ):
         if col not in hdr:
             fail(f"crosswalk test-log template missing column {col}")
 
 
 def check_quarantine_and_handover():
     rel = (ROOT / "docs" / "source_reliability.md").read_text()
-    for name in ("Cross-Sectional Metadata Analysis", "Geographic Rating Area Summaries"):
+    for name in (
+        "Cross-Sectional Metadata Analysis",
+        "Geographic Rating Area Summaries",
+    ):
         if name not in rel:
             fail(f"docs/source_reliability.md does not quarantine {name!r}")
     h = json.loads((ROOT / "HANDOVER.json").read_text())
     if h["project"]["secrets_stored_in_file"] is not False:
         fail("HANDOVER.json must declare no secrets")
     if sorted(h["file_inventory"]) != _files():
-        fail("HANDOVER.json file_inventory is stale (run scripts/generate_handover.py, then scripts/hash_manifest.py)")
-    if h["current_state"]["claims_ledger_rows"] != len(rows(ROOT / "data" / "claims_ledger.csv")):
+        fail(
+            "HANDOVER.json file_inventory is stale (run scripts/generate_handover.py, then scripts/hash_manifest.py)"
+        )
+    if h["current_state"]["claims_ledger_rows"] != len(
+        rows(ROOT / "data" / "claims_ledger.csv")
+    ):
         fail("HANDOVER.json ledger count is stale")
 
 
 def check_json():
-    for p in (ROOT / "audit" / "monthly_audit_2026-11.json", ROOT / "data" / "statutes_2026.json",
-              PUB / "calc_inputs.json", ROOT / "audit" / "calc_results.json"):
+    for p in (
+        ROOT / "audit" / "monthly_audit_2026-11.json",
+        ROOT / "data" / "statutes_2026.json",
+        PUB / "calc_inputs.json",
+        ROOT / "audit" / "calc_results.json",
+    ):
         try:
             json.loads(p.read_text())
         except Exception as e:  # noqa: BLE001
@@ -188,7 +248,18 @@ def check_json():
 
 
 def main():
-    for fn in (check_crosswalk, check_tiers_and_urls, check_rates, check_report_numbers, check_ssot_map, check_version, check_ledger_and_inventory_ids, check_one_pagers_and_schedule, check_quarantine_and_handover, check_json):
+    for fn in (
+        check_crosswalk,
+        check_tiers_and_urls,
+        check_rates,
+        check_report_numbers,
+        check_ssot_map,
+        check_version,
+        check_ledger_and_inventory_ids,
+        check_one_pagers_and_schedule,
+        check_quarantine_and_handover,
+        check_json,
+    ):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
@@ -210,6 +281,7 @@ if __name__ == "__main__":
 # [advocacy_forensic_math hook]
 try:
     from advocacy_forensic_math import build_advocacy_forensic_summary
+
     build_advocacy_forensic_summary(Path(__file__).resolve().parents[1])
 except Exception as exc:
-    print(f'[WARN] advocacy_forensic_math summary skipped: {exc}')
+    print(f"[WARN] advocacy_forensic_math summary skipped: {exc}")

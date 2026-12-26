@@ -82,7 +82,9 @@ class ImportSurfaceTests(unittest.TestCase):
 
     def test_plugin_loader_all_matches_the_documented_exports(self) -> None:
         loader = importlib.import_module("src.plugin_loader")
-        self.assertEqual(set(CANONICAL_EXPORTS["src.plugin_loader"]), set(loader.__all__))
+        self.assertEqual(
+            set(CANONICAL_EXPORTS["src.plugin_loader"]), set(loader.__all__)
+        )
 
     def test_required_attributes_and_methods(self) -> None:
         from src.plugin_loader import ExtendedSolRule, Registry, YAMLPluginLoader
@@ -93,8 +95,8 @@ class ImportSurfaceTests(unittest.TestCase):
             self.assertTrue(callable(getattr(Registry, method)), method)
 
         rule = ExtendedSolRule()
-        self.assertTrue(callable(getattr(rule, "evaluate")))
-        self.assertTrue(callable(getattr(rule, "validate_invariants")))
+        self.assertTrue(callable(rule.evaluate))
+        self.assertTrue(callable(rule.validate_invariants))
         self.assertEqual("PA_SOL_CHECK", rule.rule_id)
         self.assertTrue(rule.statute_citation.startswith("42 Pa.C.S."))
         self.assertEqual(4, rule.sol_years)
@@ -132,9 +134,9 @@ class ImportSurfaceTests(unittest.TestCase):
 
     def test_pyyaml_is_only_imported_lazily(self) -> None:
         path = SRC_DIR / "plugin_loader.py"
-        self.assertEqual([], [
-            line for line in _top_level_disallowed_imports(path) if "yaml" in line
-        ])
+        self.assertEqual(
+            [], [line for line in _top_level_disallowed_imports(path) if "yaml" in line]
+        )
         self.assertIn("_parse_config_text", _function_level_imports(path, "yaml"))
 
 

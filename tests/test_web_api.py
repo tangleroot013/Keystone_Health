@@ -25,7 +25,9 @@ class TestWebApi(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls._tmpdir = tempfile.TemporaryDirectory()
         app = AuditWebApp(
-            telemetry=TelemetryStore(path=Path(cls._tmpdir.name) / "telemetry.json", min_k=2)
+            telemetry=TelemetryStore(
+                path=Path(cls._tmpdir.name) / "telemetry.json", min_k=2
+            )
         )
         cls.server = create_server(host="127.0.0.1", port=0, app=app)
         cls.port = cls.server.server_address[1]
@@ -42,7 +44,11 @@ class TestWebApi(unittest.TestCase):
 
     def _get(self, path: str) -> tuple[int, str, str]:
         with urlopen(f"{self.base_url}{path}") as resp:
-            return resp.status, resp.headers.get("Content-Type", ""), resp.read().decode("utf-8")
+            return (
+                resp.status,
+                resp.headers.get("Content-Type", ""),
+                resp.read().decode("utf-8"),
+            )
 
     def _post_json(self, path: str, payload: dict) -> tuple[int, dict]:
         data = json.dumps(payload).encode("utf-8")

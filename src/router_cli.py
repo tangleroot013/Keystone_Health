@@ -8,15 +8,15 @@ constant-time verification. Standard library only.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Mapping
-from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
 import os
-from pathlib import Path
 import sys
 import tempfile
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from src.appeal_router import AppealFacts, route_tracks
@@ -97,7 +97,7 @@ def build_audit_record(
     """Deterministic audit record: normalized facts, tracks and payload SHA-256."""
     facts = AppealFacts.from_mapping(raw_facts)
     tracks = route_tracks(facts)
-    timestamp = recorded_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    timestamp = recorded_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     core_payload = {
         "schemaVersion": SCHEMA_VERSION,
@@ -106,7 +106,9 @@ def build_audit_record(
         "facts": facts.to_dict(),
         "tracks": tracks,
     }
-    canonical_core = json.dumps(core_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    canonical_core = json.dumps(
+        core_payload, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
 
     return {**core_payload, "recordSha256": sha256_bytes(canonical_core)}
 
@@ -189,7 +191,9 @@ def verify_sha256_manifest(
             errors.append(f"Line {line_no}: malformed manifest entry")
             continue
         expected_digest, rel_path = line.split("  ", 1)
-        if len(expected_digest) != 64 or any(c not in "0123456789abcdefABCDEF" for c in expected_digest):
+        if len(expected_digest) != 64 or any(
+            c not in "0123456789abcdefABCDEF" for c in expected_digest
+        ):
             errors.append(f"Line {line_no}: invalid SHA-256 digest for {rel_path}")
             continue
 
@@ -228,7 +232,9 @@ def _load_json_input(source: str) -> Any:
 
 def _load_batch_inputs(source: str) -> list[dict[str, Any]]:
     """Load a JSON list of objects or newline-delimited JSON objects."""
-    raw_text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+    raw_text = (
+        sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+    )
     stripped = raw_text.strip()
     if not stripped:
         return []
@@ -251,25 +257,66 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_route = sub.add_parser("route", help="Route a single fact payload to JSONL/stdout.")
+    p_route = sub.add_parser(
+        "route", help="Route a single fact payload to JSONL/stdout."
+    )
     src_group = p_route.add_mutually_exclusive_group(required=True)
-    src_group.add_argument("--input", help="Path to JSON fact object (or '-' for stdin).")
+    src_group.add_argument(
+        "--input", help="Path to JSON fact object (or '-' for stdin)."
+    )
     src_group.add_argument("--json", help="Inline JSON fact object string.")
     p_route.add_argument("--case-id", default=None, help="Optional case identifier.")
-    p_route.add_argument("--recorded-at", default=None, help="Optional ISO-8601 UTC timestamp.")
-    p_route.add_argument("--ledger", type=Path, default=None, help="Optional JSONL output path.")
-    p_route.add_argument("--append", action="store_true", help="Append to --ledger instead of overwriting.")
-    p_route.add_argument("--manifest", type=Path, default=None, help="Optional MANIFEST.sha256 output path.")
+    p_route.add_argument(
+        "--recorded-at", default=None, help="Optional ISO-8601 UTC timestamp."
+    )
+    p_route.add_argument(
+        "--ledger", type=Path, default=None, help="Optional JSONL output path."
+    )
+    p_route.add_argument(
+        "--append",
+        action="store_true",
+        help="Append to --ledger instead of overwriting.",
+    )
+    p_route.add_argument(
+        "--manifest",
+        type=Path,
+        default=None,
+        help="Optional MANIFEST.sha256 output path.",
+    )
 
-    p_batch = sub.add_parser("batch", help="Route a JSON array or JSONL batch into an atomic JSONL ledger.")
-    p_batch.add_argument("--input", required=True, help="Path to JSON array or JSONL file (or '-' for stdin).")
-    p_batch.add_argument("--output", type=Path, required=True, help="Destination JSONL ledger path.")
-    p_batch.add_argument("--recorded-at", default=None, help="Optional fixed ISO-8601 UTC timestamp.")
-    p_batch.add_argument("--manifest", type=Path, default=None, help="Optional MANIFEST.sha256 output path.")
+    p_batch = sub.add_parser(
+        "batch", help="Route a JSON array or JSONL batch into an atomic JSONL ledger."
+    )
+    p_batch.add_argument(
+        "--input",
+        required=True,
+        help="Path to JSON array or JSONL file (or '-' for stdin).",
+    )
+    p_batch.add_argument(
+        "--output", type=Path, required=True, help="Destination JSONL ledger path."
+    )
+    p_batch.add_argument(
+        "--recorded-at", default=None, help="Optional fixed ISO-8601 UTC timestamp."
+    )
+    p_batch.add_argument(
+        "--manifest",
+        type=Path,
+        default=None,
+        help="Optional MANIFEST.sha256 output path.",
+    )
 
-    p_verify = sub.add_parser("manifest-verify", help="Verify files against a MANIFEST.sha256 file.")
-    p_verify.add_argument("--manifest", type=Path, required=True, help="Path to MANIFEST.sha256.")
-    p_verify.add_argument("--base-dir", type=Path, default=None, help="Base directory for relative manifest paths.")
+    p_verify = sub.add_parser(
+        "manifest-verify", help="Verify files against a MANIFEST.sha256 file."
+    )
+    p_verify.add_argument(
+        "--manifest", type=Path, required=True, help="Path to MANIFEST.sha256."
+    )
+    p_verify.add_argument(
+        "--base-dir",
+        type=Path,
+        default=None,
+        help="Base directory for relative manifest paths.",
+    )
 
     return parser
 
@@ -280,27 +327,39 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "route":
-        payload = json.loads(args.json) if args.json is not None else _load_json_input(args.input)
+        payload = (
+            json.loads(args.json)
+            if args.json is not None
+            else _load_json_input(args.input)
+        )
         if not isinstance(payload, Mapping):
             raise ValueError("Input JSON must be an object")
         case_id = args.case_id or payload.get("caseId")
-        record = build_audit_record(payload, case_id=case_id, recorded_at=args.recorded_at)
+        record = build_audit_record(
+            payload, case_id=case_id, recorded_at=args.recorded_at
+        )
         sys.stdout.write(serialize_jsonl_records([record]))
         if args.ledger is not None:
             write_jsonl_ledger(args.ledger, [record], append=args.append)
             if args.manifest is not None:
-                write_sha256_manifest(args.manifest, [args.ledger], base_dir=args.manifest.parent)
+                write_sha256_manifest(
+                    args.manifest, [args.ledger], base_dir=args.manifest.parent
+                )
         return 0
 
     if args.command == "batch":
         raw_items = _load_batch_inputs(args.input)
         records = [
-            build_audit_record(item, case_id=item.get("caseId"), recorded_at=args.recorded_at)
+            build_audit_record(
+                item, case_id=item.get("caseId"), recorded_at=args.recorded_at
+            )
             for item in raw_items
         ]
         write_jsonl_ledger(args.output, records, append=False)
         if args.manifest is not None:
-            write_sha256_manifest(args.manifest, [args.output], base_dir=args.manifest.parent)
+            write_sha256_manifest(
+                args.manifest, [args.output], base_dir=args.manifest.parent
+            )
         sys.stdout.write(f"Wrote {len(records)} record(s) to {args.output}\n")
         return 0
 

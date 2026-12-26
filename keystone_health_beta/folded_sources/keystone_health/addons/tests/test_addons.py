@@ -1,14 +1,22 @@
 """Test suite for the ten add-ons."""
 
+import json
 from datetime import date
 from pathlib import Path
-import json
 
 import pytest
-
-from pa_addons import addon_validator, cross_validator, deadlines, evidence_vault
-from pa_addons import export_bundle, glossary, pathways, provider_network
-from pa_addons import rtk_requests, scenario_router
+from pa_addons import (
+    addon_validator,
+    cross_validator,
+    deadlines,
+    evidence_vault,
+    export_bundle,
+    glossary,
+    pathways,
+    provider_network,
+    rtk_requests,
+    scenario_router,
+)
 
 
 def test_glossary_lookup_and_search():
@@ -48,26 +56,36 @@ def test_rtk_request_contains_agency_and_statute():
     letter = rtk_requests.build_request(
         "pa_insurance_department",
         ["All commercial rate filings for rating area 5, plan year 2027"],
-        "Test Requester", "test@example.com", "2026-11-24",
+        "Test Requester",
+        "test@example.com",
+        "2026-11-24",
     )
     assert "Pennsylvania Insurance Department" in letter
     assert "67.1106" in letter
 
 
 def test_provider_emergency_oon_flagged():
-    result = provider_network.classify_charge({
-        "charge_type": "professional", "is_emergency": True,
-        "facility_in_network": True, "provider_in_network": False,
-    })
+    result = provider_network.classify_charge(
+        {
+            "charge_type": "professional",
+            "is_emergency": True,
+            "facility_in_network": True,
+            "provider_in_network": False,
+        }
+    )
     assert result["nsa_protected"] is True
     assert "149" in result["reason"]
 
 
 def test_provider_in_network_not_flagged():
-    result = provider_network.classify_charge({
-        "charge_type": "facility", "is_emergency": False,
-        "facility_in_network": True, "provider_in_network": True,
-    })
+    result = provider_network.classify_charge(
+        {
+            "charge_type": "facility",
+            "is_emergency": False,
+            "facility_in_network": True,
+            "provider_in_network": True,
+        }
+    )
     assert result["nsa_protected"] is False
 
 
@@ -89,10 +107,22 @@ def test_scenario_router_er():
 
 
 def test_cross_validator_detects_drift():
-    report = cross_validator.check_all([
-        {"field": "fmv_99213", "derived_value": 125.0, "source_value": 100.0, "tolerance_pct": 2.0},
-        {"field": "ra5_premium", "derived_value": 505.0, "source_value": 500.0, "tolerance_pct": 2.0},
-    ])
+    report = cross_validator.check_all(
+        [
+            {
+                "field": "fmv_99213",
+                "derived_value": 125.0,
+                "source_value": 100.0,
+                "tolerance_pct": 2.0,
+            },
+            {
+                "field": "ra5_premium",
+                "derived_value": 505.0,
+                "source_value": 500.0,
+                "tolerance_pct": 2.0,
+            },
+        ]
+    )
     assert report["failed"] == 1
     assert report["passed"] == 1
 
@@ -110,11 +140,16 @@ def test_addon_validator_smoke(tmp_path: Path):
     addon.parent.mkdir(parents=True)
     addon.write_text("print('demo')\n")
     import hashlib
+
     digest = hashlib.sha256(addon.read_bytes()).hexdigest()
-    manifest = {"files": {"addons/demo.py": {"sha256": digest, "size": addon.stat().st_size}}}
+    manifest = {
+        "files": {"addons/demo.py": {"sha256": digest, "size": addon.stat().st_size}}
+    }
     data = json.dumps(manifest).encode("utf-8")
     (tmp_path / "FOLD_MANIFEST.json").write_bytes(data)
-    (tmp_path / "FOLD_MANIFEST.sha256").write_text(hashlib.sha256(data).hexdigest() + "  FOLD_MANIFEST.json\n")
+    (tmp_path / "FOLD_MANIFEST.sha256").write_text(
+        hashlib.sha256(data).hexdigest() + "  FOLD_MANIFEST.json\n"
+    )
     result = addon_validator.verify(tmp_path)
     assert result["manifest_digest_ok"] is True
     assert result["mismatched"] == []

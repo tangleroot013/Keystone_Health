@@ -29,14 +29,15 @@ import re
 from pathlib import Path
 from typing import Dict, List
 
+
 class RateFilingAnalyzer:
     def __init__(self):
         self.carriers = {
-            'Ambetter': {'filings': [], 'approved_rates': []},
-            'Highmark Benefits Group': {'filings': [], 'approved_rates': []},
-            'Geisinger Health Plan': {'filings': [], 'approved_rates': []},
-            'Independence Blue Cross': {'filings': [], 'approved_rates': []},
-            'UPMC Health Plan': {'filings': [], 'approved_rates': []}
+            "Ambetter": {"filings": [], "approved_rates": []},
+            "Highmark Benefits Group": {"filings": [], "approved_rates": []},
+            "Geisinger Health Plan": {"filings": [], "approved_rates": []},
+            "Independence Blue Cross": {"filings": [], "approved_rates": []},
+            "UPMC Health Plan": {"filings": [], "approved_rates": []},
         }
 
     def parse_filing(self, filepath: Path) -> dict:
@@ -48,25 +49,26 @@ class RateFilingAnalyzer:
             "requested_pct": 0.0,
             "approved_pct": 0.0,
             "metal_tier": "",
-            "filing_date": ""
+            "filing_date": "",
         }
 
     def flag_outliers(self, filings: List[dict], threshold: float = 20.0) -> List[dict]:
         """Flag filings where variance exceeds threshold."""
         outliers = []
         for f in filings:
-            variance = abs(f['requested_pct'] - f['approved_pct'])
+            variance = abs(f["requested_pct"] - f["approved_pct"])
             if variance > threshold:
-                f['outlier_variance'] = variance
+                f["outlier_variance"] = variance
                 outliers.append(f)
         return outliers
 
     def generate_report(self, filings: List[dict]) -> pd.DataFrame:
         """Create summary dataframe for carrier comparison."""
         df = pd.DataFrame(filings)
-        df['variance_pp'] = df['requested_pct'] - df['approved_pct']
-        df['approval_rate'] = (df['approved_pct'] / df['requested_pct']) * 100
-        return df.sort_values('approved_pct', ascending=False)
+        df["variance_pp"] = df["requested_pct"] - df["approved_pct"]
+        df["approval_rate"] = (df["approved_pct"] / df["requested_pct"]) * 100
+        return df.sort_values("approved_pct", ascending=False)
+
 
 if __name__ == "__main__":
     analyzer = RateFilingAnalyzer()
@@ -120,26 +122,35 @@ from datetime import datetime
 from pathlib import Path
 import argparse
 
+
 class ComplaintGenerator:
     def __init__(self):
         self.form_templates = {
             "balance_billing": self._load_template("balance_billing.json"),
             "external_review": self._load_template("external_review.json"),
-            "network_inaccuracy": self._load_template("network_inaccuracy.json")
+            "network_inaccuracy": self._load_template("network_inaccuracy.json"),
         }
 
     def _load_template(self, name: str) -> dict:
         return {
             "form_url": "https://www.pid.state.pa.us/ConsumerServices/Pages/ComplaintForm.aspx",
-            "required_fields": ["name", "address", "phone", "member_id", "date_of_service"],
+            "required_fields": [
+                "name",
+                "address",
+                "phone",
+                "member_id",
+                "date_of_service",
+            ],
             "statutory_basis": "",
-            "attachments_required": []
+            "attachments_required": [],
         }
 
     def validate_input(self, data: dict, complaint_type: str) -> tuple:
         """Check if all required fields present."""
         template = self.form_templates.get(complaint_type)
-        missing = [f for f in template['required_fields'] if f not in data or not data[f]]
+        missing = [
+            f for f in template["required_fields"] if f not in data or not data[f]
+        ]
         return (len(missing) == 0, missing)
 
     def generate_complaint(self, data: dict, complaint_type: str) -> str:
@@ -150,44 +161,44 @@ class ComplaintGenerator:
         statutory_map = {
             "balance_billing": "No Surprises Act (CAA 2021, Div. BB, Title I); PID administers",
             "external_review": "Act 146 of 2022 (SB 225), effective Jan 1, 2024",
-            "network_inaccuracy": "Article XXI, 40 P.S. § 991.2101-991.2193"
+            "network_inaccuracy": "Article XXI, 40 P.S. § 991.2101-991.2193",
         }
 
         complaint = f"""
 Pennsylvania Insurance Department
 Complaint Submission
 
-{ "=" * 50 }
+{"=" * 50}
 COMPLAINT TYPE: {complaint_type.upper()}
-{ "=" * 50 }
+{"=" * 50}
 
 Applicant Information:
-  Name: {data.get('name', '[REDACTED]')}
-  Address: {data.get('address', '[REDACTED]')}
-  Phone: {data.get('phone', '[REDACTED]')}
-  Email: {data.get('email', '[REDACTED]')}
+  Name: {data.get("name", "[REDACTED]")}
+  Address: {data.get("address", "[REDACTED]")}
+  Phone: {data.get("phone", "[REDACTED]")}
+  Email: {data.get("email", "[REDACTED]")}
 
 Insurance Information:
-  Member ID: {data.get('member_id', '[REDACTED]')}
-  Carrier: {data.get('carrier', '[UNKNOWN]')}
-  Plan Type: {data.get('plan_type', '[UNKNOWN]')}
+  Member ID: {data.get("member_id", "[REDACTED]")}
+  Carrier: {data.get("carrier", "[UNKNOWN]")}
+  Plan Type: {data.get("plan_type", "[UNKNOWN]")}
 
 Incident Details:
-  Date of Service: {data.get('date_of_service', '[UNKNOWN]')}
-  Provider: {data.get('provider_name', '[UNKNOWN]')}
-  Claim Number: {data.get('claim_number', '[UNKNOWN]')}
-  Amount in Dispute: ${data.get('amount', 'N/A')}
+  Date of Service: {data.get("date_of_service", "[UNKNOWN]")}
+  Provider: {data.get("provider_name", "[UNKNOWN]")}
+  Claim Number: {data.get("claim_number", "[UNKNOWN]")}
+  Amount in Dispute: ${data.get("amount", "N/A")}
 
 Statutory Basis:
-  {statutory_map.get(complaint_type, 'General complaint')}
+  {statutory_map.get(complaint_type, "General complaint")}
 
 Description of Issue:
-  {data.get('description', '[NO DESCRIPTION PROVIDED]')}
+  {data.get("description", "[NO DESCRIPTION PROVIDED]")}
 
 Prior Steps Taken:
-  Internal Appeal Filed: {data.get('internal_appeal', 'No')}
-  Appeal Decision Received: {data.get('appeal_decision', 'N/A')}
-  External Review Requested: {data.get('external_review', 'No')}
+  Internal Appeal Filed: {data.get("internal_appeal", "No")}
+  Appeal Decision Received: {data.get("appeal_decision", "N/A")}
+  External Review Requested: {data.get("external_review", "No")}
 
 Attachments Provided:
   - [ ] EOB copies
@@ -197,16 +208,16 @@ Attachments Provided:
   - [ ] Network status verification
 
 Contact Preference:
-  Preferred Method: {data.get('contact_method', 'Phone')}
-  Best Time to Reach: {data.get('best_time', 'Business hours')}
+  Preferred Method: {data.get("contact_method", "Phone")}
+  Best Time to Reach: {data.get("best_time", "Business hours")}
 
 I certify that the information above is accurate to the best of my knowledge.
-Date: {datetime.now().strftime('%Y-%m-%d')}
+Date: {datetime.now().strftime("%Y-%m-%d")}
 Signature: ___________________________
 
 Footer: Verified sources: Act 146 (2022), No Surprises Act (CAA 2021), Article XXI
         PID Contact: (877) 881-6388 | https://www.pa.gov/agencies/insurance
-        Sources verified: {datetime.now().strftime('%Y-%m-%d')}
+        Sources verified: {datetime.now().strftime("%Y-%m-%d")}
         This is not legal advice.
 """
         return complaint
@@ -216,9 +227,12 @@ Footer: Verified sources: Act 146 (2022), No Surprises Act (CAA 2021), Article X
         # Placeholder - implement PDF generation
         pass
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--type", choices=["balance_billing", "external_review", "network_inaccuracy"])
+    parser.add_argument(
+        "--type", choices=["balance_billing", "external_review", "network_inaccuracy"]
+    )
     parser.add_argument("--json-input", help="JSON file with complaint details")
 
     args = parser.parse_args()
@@ -258,6 +272,7 @@ import json
 
 DB_PATH = Path("./data/complaints.db")
 
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -278,38 +293,47 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 def add_complaint(complaint_data: dict):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute("""
+    cursor.execute(
+        """
         INSERT INTO complaints (complaint_type, pid_reference_number, submit_date,
                                 carrier, claim_amount, status, last_update)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (
-        complaint_data['type'],
-        complaint_data['pid_ref'],
-        datetime.now().isoformat(),
-        complaint_data['carrier'],
-        complaint_data.get('amount', 0),
-        'submitted',
-        datetime.now().isoformat()
-    ))
+    """,
+        (
+            complaint_data["type"],
+            complaint_data["pid_ref"],
+            datetime.now().isoformat(),
+            complaint_data["carrier"],
+            complaint_data.get("amount", 0),
+            "submitted",
+            datetime.now().isoformat(),
+        ),
+    )
     conn.commit()
     conn.close()
+
 
 def check_overdue(threshold_days: int = 30):
     """Find complaints older than threshold without resolution."""
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cutoff = (datetime.now() - timedelta(days=threshold_days)).isoformat()
-    cursor.execute("""
+    cursor.execute(
+        """
         SELECT pid_reference_number, carrier, submit_date, status
         FROM complaints
         WHERE resolved_date IS NULL AND submit_date < ?
-    """, (cutoff,))
+    """,
+        (cutoff,),
+    )
     overdue = cursor.fetchall()
     conn.close()
     return overdue
+
 
 def generate_status_report():
     """JSON report for stakeholder review."""
@@ -334,7 +358,7 @@ def generate_status_report():
         "generated_at": datetime.now().isoformat(),
         "total_complaints": sum(by_status.values()),
         "by_status": by_status,
-        "average_resolution_days": round(avg_days, 1) if avg_days else None
+        "average_resolution_days": round(avg_days, 1) if avg_days else None,
     }
 ```
 
@@ -368,10 +392,11 @@ TRACKED_BILLS = {
     "HB 2562": "https://www.legis.state.pa.us/cfdocs/billinfo/billinfo.cfm?sYear=2023&sInd=0&billType=HB&billNum=2562",
     "HB 2563": "https://www.legis.state.pa.us/cfdocs/billinfo/billinfo.cfm?sYear=2023&sInd=0&billType=HB&billNum=2563",
     "HB 2564": "https://www.legis.state.pa.us/cfdocs/billinfo/billinfo.cfm?sYear=2023&sInd=0&billType=HB&billNum=2564",
-    "HB 2646": "https://www.legis.state.pa.us/cfdocs/billinfo/billinfo.cfm?sYear=2025&sInd=0&billType=HB&billNum=2646"
+    "HB 2646": "https://www.legis.state.pa.us/cfdocs/billinfo/billinfo.cfm?sYear=2025&sInd=0&billType=HB&billNum=2646",
 }
 
 STATE_HISTORY_FILE = Path("./data/legislative_history.json")
+
 
 class BillMonitor:
     def __init__(self):
@@ -384,7 +409,7 @@ class BillMonitor:
         return {}
 
     def _save_history(self):
-        with open(STATE_HISTORY_FILE, 'w') as f:
+        with open(STATE_HISTORY_FILE, "w") as f:
             json.dump(self.history, f, indent=2)
 
     def fetch_bill_status(self, bill_number: str) -> dict:
@@ -397,7 +422,7 @@ class BillMonitor:
             return {
                 "status": "In Committee",  # Placeholder
                 "last_action_date": "2026-09-15",  # Placeholder
-                "next_vote_scheduled": False
+                "next_vote_scheduled": False,
             }
         except requests.RequestException as e:
             return {"error": str(e), "status": "UNAVAILABLE"}
@@ -420,11 +445,11 @@ Timestamp: {datetime.now().isoformat()}
 
 Action Required: Update verification registry if legislation enacted.
 """)
-        msg['Subject'] = f"LEGISLATION ALERT: {bill_number}"
-        msg['From'] = "auditor@example.com"
-        msg['To'] = "alerts@example.com"
+        msg["Subject"] = f"LEGISLATION ALERT: {bill_number}"
+        msg["From"] = "auditor@example.com"
+        msg["To"] = "alerts@example.com"
 
-        with smtplib.SMTP('localhost') as s:
+        with smtplib.SMTP("localhost") as s:
             s.send_message(msg)
 
     def run_daily_check(self):
@@ -440,6 +465,7 @@ Action Required: Update verification registry if legislation enacted.
                 self.send_alert(bill_number, old_status, current["status"])
                 self.history[bill_number] = current
                 self._save_history()
+
 
 if __name__ == "__main__":
     monitor = BillMonitor()
@@ -482,18 +508,30 @@ cursor.execute("""
     )
 """)
 
+
 def import_feed(source_name: str, rss_url: str):
     feed = feedparser.parse(rss_url)
     for entry in feed.entries:
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO updates (source, title, link, published, imported_at)
             VALUES (?, ?, ?, ?, ?)
-        """, (source_name, entry.title, entry.link, entry.published, datetime.now().isoformat()))
+        """,
+            (
+                source_name,
+                entry.title,
+                entry.link,
+                entry.published,
+                datetime.now().isoformat(),
+            ),
+        )
     conn.commit()
+
 
 def find_unseen() -> list:
     cursor.execute("SELECT * FROM updates WHERE seen = FALSE")
     return cursor.fetchall()
+
 
 def mark_as_seen(update_id: int):
     cursor.execute("UPDATE updates SET seen = TRUE WHERE id = ?", (update_id,))
@@ -550,23 +588,25 @@ import sendgrid  # Or another email API
 
 PARTNER_DB = Path("./data/community_partners.json")
 
+
 def load_partners():
     if PARTNER_DB.exists():
         with open(PARTNER_DB) as f:
             return json.load(f)
     return []
 
+
 def notify_partner(partner: dict, material_links: dict):
     """Send email with new resource links."""
     email_content = f"""
-Hola {partner['name']},
+Hola {partner["name"]},
 
 Actualización de Recursos: Pennsylvania Health Insurance Audit
 
 Hemos publicado materiales actualizados:
-- Verificación de Beneficios Checklist: {material_links.get('vob_checklist')}
-- Carta de Apelación Clínica: {material_links.get('appeal_letter')}
-- Apéndice de Citas Fallidas: {material_links.get('citation_appendix')}
+- Verificación de Beneficios Checklist: {material_links.get("vob_checklist")}
+- Carta de Apelación Clínica: {material_links.get("appeal_letter")}
+- Apéndice de Citas Fallidas: {material_links.get("citation_appendix")}
 
 Por favor confirme recepción respondiendo a este correo.
 
@@ -576,13 +616,14 @@ Equipo de Auditoría de Salud
     # Implement email sending via SendGrid or SMTP
     pass
 
+
 def generate_distribution_report():
     partners = load_partners()
-    sent_count = sum(1 for p in partners if p.get('notified_2026_10'))
+    sent_count = sum(1 for p in partners if p.get("notified_2026_10"))
     return {
         "total_partners": len(partners),
         "notified_this_month": sent_count,
-        "notification_rate": f"{round(sent_count/len(partners)*100, 1)}%"
+        "notification_rate": f"{round(sent_count / len(partners) * 100, 1)}%",
     }
 ```
 
@@ -795,6 +836,7 @@ from enum import Enum
 
 class OverallStatus(Enum):
     """Audit status severity levels."""
+
     STABLE = "STABLE"
     WARNING = "WARNING"
     CRITICAL = "CRITICAL"
@@ -802,12 +844,13 @@ class OverallStatus(Enum):
 
 class SourceAccessibility(BaseModel):
     """Track availability of primary data sources."""
+
     pid_rate_filings: Literal["OK", "DOWN", "PARTIAL"]
     pennie_portal: Literal["OK", "DOWN", "PARTIAL"]
     cms_idr_reports: Literal["OK", "DOWN", "PARTIAL"]
     pid_notices: Literal["OK", "DOWN", "PARTIAL"]
 
-    @validator('*')
+    @validator("*")
     def validate_source_status(cls, v):
         if v not in ["OK", "DOWN", "PARTIAL"]:
             raise ValueError(f"Invalid source status: {v}")
@@ -816,26 +859,32 @@ class SourceAccessibility(BaseModel):
 
 class MetricChange(BaseModel):
     """Single metric comparison between months."""
+
     previous: Optional[float] = Field(None, description="Previous month value")
     current: Optional[float] = Field(None, description="Current month value")
     change_pct: Optional[float] = Field(None, ge=-100, le=1000)
 
-    @validator('change_pct')
+    @validator("change_pct")
     def validate_change_calculation(cls, v, values):
-        if v is not None and (values.get('previous') is None or values.get('previous') == 0):
-            raise ValueError("Cannot calculate percentage change from zero or null previous value")
+        if v is not None and (
+            values.get("previous") is None or values.get("previous") == 0
+        ):
+            raise ValueError(
+                "Cannot calculate percentage change from zero or null previous value"
+            )
         return v
 
 
 class FlagRaised(BaseModel):
     """Individual threshold breach record."""
+
     metric: str
     reason: str
     severity: Literal["low", "medium", "high", "critical"]
     threshold_exceeded: Optional[float] = None
     actual_value: Optional[float] = None
 
-    @validator('severity')
+    @validator("severity")
     def validate_severity(cls, v):
         if v not in ["low", "medium", "high", "critical"]:
             raise ValueError(f"Invalid severity: {v}")
@@ -844,14 +893,15 @@ class FlagRaised(BaseModel):
 
 class LegislativeContext(BaseModel):
     """Bill status tracking."""
+
     bill_number: str
     status: str
     last_action_date: Optional[str] = None
     description: Optional[str] = None
 
-    @validator('bill_number')
+    @validator("bill_number")
     def validate_bill_format(cls, v):
-        if not v.startswith(('HB', 'SB')):
+        if not v.startswith(("HB", "SB")):
             raise ValueError(f"Invalid bill number format: {v}")
         return v
 
@@ -866,7 +916,7 @@ class AuditReport(BaseModel):
         report.json()  # Validated JSON string
     """
 
-    audit_date: str = Field(..., pattern=r'^\d{4}-\d{2}-\d{2}$')
+    audit_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
     comparison_period: str
     overall_status: OverallStatus
     source_accessibility: SourceAccessibility
@@ -878,32 +928,37 @@ class AuditReport(BaseModel):
     legislative_context: Optional[Dict[str, LegislativeContext]] = None
     prediction_next_month: Optional[Dict[str, float]] = None
     generated_by: str = Field(default="PA Health Audit System v1.0")
-    provenance_hash: Optional[str] = Field(None, pattern=r'^[a-f0-9]{64}$')
+    provenance_hash: Optional[str] = Field(None, pattern=r"^[a-f0-9]{64}$")
 
-    @validator('audit_date')
+    @validator("audit_date")
     def validate_date_format(cls, v):
         try:
-            datetime.strptime(v, '%Y-%m-%d')
+            datetime.strptime(v, "%Y-%m-%d")
         except ValueError:
             raise ValueError(f"Invalid date format: {v}. Use YYYY-MM-DD")
         return v
 
-    @validator('flags_raised')
+    @validator("flags_raised")
     def validate_flags_match_metrics(cls, v, values):
-        if 'metrics_comparison' in values:
+        if "metrics_comparison" in values:
             flagged_metrics = {f.metric for f in v}
-            available_metrics = set(values['metrics_comparison'].keys())
+            available_metrics = set(values["metrics_comparison"].keys())
             unknown = flagged_metrics - available_metrics
             if unknown:
                 raise ValueError(f"Flags reference non-existent metrics: {unknown}")
         return v
 
-    @validator('new_citations_detected')
+    @validator("new_citations_detected")
     def validate_citations_allowed(cls, v):
         """Ensure no failed citations slip into report."""
         FAILED_CITATIONS = {
-            "SB 1071", "Act 252-2023", "§ 28-725", "§ 29-8719",
-            "Bulletin #23-04", "coinsurance cap", "pharmacy deductible cap"
+            "SB 1071",
+            "Act 252-2023",
+            "§ 28-725",
+            "§ 29-8719",
+            "Bulletin #23-04",
+            "coinsurance cap",
+            "pharmacy deductible cap",
         }
         for citation in v:
             if any(fc in citation for fc in FAILED_CITATIONS):
@@ -913,12 +968,13 @@ class AuditReport(BaseModel):
     def to_safe_dict(self) -> Dict:
         """Return dict with enums converted to strings."""
         d = self.dict()
-        d['overall_status'] = self.overall_status.value
+        d["overall_status"] = self.overall_status.value
         return d
 
 
 class AlertPayload(BaseModel):
     """Webhook payload for Slack/email notifications."""
+
     alert_type: Literal["WARNING", "CRITICAL"]
     timestamp: str
     overall_status: str
@@ -926,10 +982,10 @@ class AlertPayload(BaseModel):
     dashboard_url: str
     action_required: bool
 
-    @validator('timestamp')
+    @validator("timestamp")
     def validate_iso_timestamp(cls, v):
         try:
-            datetime.fromisoformat(v.replace('Z', '+00:00'))
+            datetime.fromisoformat(v.replace("Z", "+00:00"))
         except ValueError:
             raise ValueError("Must be ISO 8601 format")
         return v
@@ -947,17 +1003,29 @@ if __name__ == "__main__":
             "pid_rate_filings": "OK",
             "pennie_portal": "OK",
             "cms_idr_reports": "OK",
-            "pid_notices": "OK"
+            "pid_notices": "OK",
         },
         "metrics_comparison": {
-            "pennie_enrollment": {"previous": 85000, "current": 85000, "change_pct": 0.0},
-            "pid_consumer_complaints": {"previous": 120, "current": 145, "change_pct": 20.8}
+            "pennie_enrollment": {
+                "previous": 85000,
+                "current": 85000,
+                "change_pct": 0.0,
+            },
+            "pid_consumer_complaints": {
+                "previous": 120,
+                "current": 145,
+                "change_pct": 20.8,
+            },
         },
         "flags_raised": [
-            {"metric": "pid_consumer_complaints", "reason": "Exceeds threshold", "severity": "medium"}
+            {
+                "metric": "pid_consumer_complaints",
+                "reason": "Exceeds threshold",
+                "severity": "medium",
+            }
         ],
         "action_items": [],
-        "notes_for_next_audit": []
+        "notes_for_next_audit": [],
     }
 
     try:
@@ -1013,10 +1081,10 @@ logger = logging.getLogger(__name__)
 
 # Redis cache for 24-hour result caching
 redis_client = redis.Redis(
-    host=os.getenv('REDIS_HOST', 'localhost'),
-    port=int(os.getenv('REDIS_PORT', 6379)),
+    host=os.getenv("REDIS_HOST", "localhost"),
+    port=int(os.getenv("REDIS_PORT", 6379)),
     db=0,
-    decode_responses=True
+    decode_responses=True,
 )
 
 
@@ -1041,11 +1109,11 @@ class AuditPipeline:
     async def phase_1_collect_data(self) -> Dict[str, Any]:
         """Parallel data collection from all sources."""
         tasks = {
-            'pid_rate_filings': self._fetch_pid_filings(),
-            'pennie_enrollment': self._fetch_pennie_enrollment(),
-            'cms_idr_reports': self._fetch_cms_idr(),
-            'pid_complaints': self._fetch_pid_complaints(),
-            'legislative_bills': self._fetch_legislative_status()
+            "pid_rate_filings": self._fetch_pid_filings(),
+            "pennie_enrollment": self._fetch_pennie_enrollment(),
+            "cms_idr_reports": self._fetch_cms_idr(),
+            "pid_complaints": self._fetch_pid_complaints(),
+            "legislative_bills": self._fetch_legislative_status(),
         }
 
         results = await asyncio.gather(*tasks.values(), return_exceptions=True)
@@ -1054,7 +1122,7 @@ class AuditPipeline:
         for name, result in zip(tasks.keys(), results):
             if isinstance(result, Exception):
                 logger.error(f"Collection failed for {name}: {result}")
-                collected[name] = {'error': str(result)}
+                collected[name] = {"error": str(result)}
             else:
                 collected[name] = result
 
@@ -1073,22 +1141,22 @@ class AuditPipeline:
             # Parse HTML for filing count (implement DataParser)
             filing_count = self._count_filings_in_html(content)
 
-            result = {'new_filings_count': filing_count}
+            result = {"new_filings_count": filing_count}
             redis_client.setex(cache_key, 86400, json.dumps(result))
             return result
         except Exception as e:
-            return {'error': str(e)}
+            return {"error": str(e)}
 
     async def _fetch_pennie_enrollment(self) -> Dict[str, Any]:
         """Fetch Pennie enrollment with fallback."""
         url = f"{settings.pennie_base_url}/enrollment/current"
         try:
             data = await safe_get_json(url)
-            return {'enrollment': data.get('active_enrollees', 0)}
+            return {"enrollment": data.get("active_enrollees", 0)}
         except Exception as e:
             # Fallback: scrape public dashboard
             logger.warning(f"Pennie API failed, using fallback: {e}")
-            return {'enrollment': self._scrape_pennie_dashboard(), 'method': 'fallback'}
+            return {"enrollment": self._scrape_pennie_dashboard(), "method": "fallback"}
 
     async def _fetch_cms_idr(self) -> Dict[str, Any]:
         """Fetch CMS IDR dispute statistics."""
@@ -1096,9 +1164,9 @@ class AuditPipeline:
         try:
             content = await safe_get(url)
             disputes = self._extract_idr_count(content)
-            return {'total_disputes': disputes}
+            return {"total_disputes": disputes}
         except Exception as e:
-            return {'error': str(e)}
+            return {"error": str(e)}
 
     async def _fetch_pid_complaints(self) -> Dict[str, Any]:
         """Fetch PID consumer complaint statistics."""
@@ -1106,13 +1174,13 @@ class AuditPipeline:
         try:
             content = await safe_get(url)
             complaints = self._extract_complaint_count(content)
-            return {'total_complaints': complaints}
+            return {"total_complaints": complaints}
         except Exception as e:
-            return {'error': str(e)}
+            return {"error": str(e)}
 
     async def _fetch_legislative_status(self) -> Dict[str, Any]:
         """Fetch tracked bill statuses."""
-        bills = ['HB 535', 'HB 534', 'HB 2562', 'HB 2646']
+        bills = ["HB 535", "HB 534", "HB 2562", "HB 2646"]
         statuses = {}
 
         for bill in bills:
@@ -1120,7 +1188,7 @@ class AuditPipeline:
                 status = await self.parser.fetch_bill_status(bill)
                 statuses[bill] = status
             except Exception as e:
-                statuses[bill] = {'error': str(e)}
+                statuses[bill] = {"error": str(e)}
 
         return statuses
 
@@ -1128,17 +1196,23 @@ class AuditPipeline:
         """Normalize collected data into metrics."""
         parsed = {}
 
-        if 'new_filings_count' in collected.get('pid_rate_filings', {}):
-            parsed['pid_new_filings'] = collected['pid_rate_filings']['new_filings_count']
+        if "new_filings_count" in collected.get("pid_rate_filings", {}):
+            parsed["pid_new_filings"] = collected["pid_rate_filings"][
+                "new_filings_count"
+            ]
 
-        if 'enrollment' in collected.get('pennie_enrollment', {}):
-            parsed['pennie_enrollment'] = collected['pennie_enrollment']['enrollment']
+        if "enrollment" in collected.get("pennie_enrollment", {}):
+            parsed["pennie_enrollment"] = collected["pennie_enrollment"]["enrollment"]
 
-        if 'total_disputes' in collected.get('cms_idr_reports', {}):
-            parsed['cms_idr_initiations'] = collected['cms_idr_reports']['total_disputes']
+        if "total_disputes" in collected.get("cms_idr_reports", {}):
+            parsed["cms_idr_initiations"] = collected["cms_idr_reports"][
+                "total_disputes"
+            ]
 
-        if 'total_complaints' in collected.get('pid_complaints', {}):
-            parsed['pid_consumer_complaints'] = collected['pid_complaints']['total_complaints']
+        if "total_complaints" in collected.get("pid_complaints", {}):
+            parsed["pid_consumer_complaints"] = collected["pid_complaints"][
+                "total_complaints"
+            ]
 
         self.current_metrics = parsed
         return parsed
@@ -1153,26 +1227,26 @@ class AuditPipeline:
         # Generate insights
         insights = self._generate_insights(result)
 
-        return {**result, 'insights': insights}
+        return {**result, "insights": insights}
 
     def _generate_insights(self, analysis: Dict[str, Any]) -> Dict[str, Any]:
         """Generate hypotheses for flagged anomalies."""
-        insights = {'root_causes': [], 'recommendations': []}
+        insights = {"root_causes": [], "recommendations": []}
 
-        for flag in analysis.get('flags_raised', []):
-            if flag['metric'] == 'pid_consumer_complaints':
-                insights['root_causes'].append(
+        for flag in analysis.get("flags_raised", []):
+            if flag["metric"] == "pid_consumer_complaints":
+                insights["root_causes"].append(
                     "Possible network adequacy issues or increased claim denials"
                 )
-                insights['recommendations'].append(
+                insights["recommendations"].append(
                     "Request complaint category breakdown from PID"
                 )
-            elif flag['metric'] == 'cms_idr_initiations':
-                if flag.get('change_pct', 0) < 0:
-                    insights['root_causes'].append(
+            elif flag["metric"] == "cms_idr_initiations":
+                if flag.get("change_pct", 0) < 0:
+                    insights["root_causes"].append(
                         "Potential reduction in provider participation"
                     )
-                    insights['recommendations'].append(
+                    insights["recommendations"].append(
                         "Cross-check with carrier network directories"
                     )
 
@@ -1181,30 +1255,40 @@ class AuditPipeline:
     async def phase_4_generate_report(self, analysis: Dict[str, Any]) -> AuditReport:
         """Build validated audit report."""
         report_data = {
-            "audit_date": datetime.now().strftime('%Y-%m-%d'),
+            "audit_date": datetime.now().strftime("%Y-%m-%d"),
             "comparison_period": f"Previous: September 2026 | Current: October 2026",
-            "overall_status": analysis['overall_status'],
+            "overall_status": analysis["overall_status"],
             "source_accessibility": {
-                "pid_rate_filings": "OK" if 'pid_new_filings' in self.current_metrics else "DOWN",
-                "pennie_portal": "OK" if 'pennie_enrollment' in self.current_metrics else "DOWN",
-                "cms_idr_reports": "OK" if 'cms_idr_initiations' in self.current_metrics else "DOWN",
-                "pid_notices": "OK"
+                "pid_rate_filings": "OK"
+                if "pid_new_filings" in self.current_metrics
+                else "DOWN",
+                "pennie_portal": "OK"
+                if "pennie_enrollment" in self.current_metrics
+                else "DOWN",
+                "cms_idr_reports": "OK"
+                if "cms_idr_initiations" in self.current_metrics
+                else "DOWN",
+                "pid_notices": "OK",
             },
             "metrics_comparison": {
-                k: MetricChange(previous=v.get('previous'), current=v.get('current'),
-                              change_pct=v.get('change_pct'))
-                for k, v in analysis['metrics_summary'].items()
+                k: MetricChange(
+                    previous=v.get("previous"),
+                    current=v.get("current"),
+                    change_pct=v.get("change_pct"),
+                )
+                for k, v in analysis["metrics_summary"].items()
             },
             "flags_raised": [
-                FlagRaised(metric=f['metric'], reason=f['reason'],
-                         severity=f['severity'])
-                for f in analysis.get('anomalies', [])
+                FlagRaised(
+                    metric=f["metric"], reason=f["reason"], severity=f["severity"]
+                )
+                for f in analysis.get("anomalies", [])
             ],
-            "action_items": analysis.get('recommendations', []),
+            "action_items": analysis.get("recommendations", []),
             "notes_for_next_audit": [
                 "Open enrollment begins November 1, 2026",
-                "Track HB 535 legislative progress"
-            ]
+                "Track HB 535 legislative progress",
+            ],
         }
 
         report = AuditReport(**report_data)
@@ -1228,17 +1312,16 @@ class AuditPipeline:
                     "type": "section",
                     "text": {
                         "type": "mrkdwn",
-                        "text": f"*Overall Status: {report.overall_status.value}*\n\n" +
-                               "\n".join([f"- {f.reason}" for f in report.flags_raised])
-                    }
+                        "text": f"*Overall Status: {report.overall_status.value}*\n\n"
+                        + "\n".join([f"- {f.reason}" for f in report.flags_raised]),
+                    },
                 }
-            ]
+            ],
         }
 
         import aiohttp
-        asyncio.create_task(
-            self._post_webhook(settings.slack_webhook_url, payload)
-        )
+
+        asyncio.create_task(self._post_webhook(settings.slack_webhook_url, payload))
 
     async def _post_webhook(self, url: str, payload: dict):
         """Post JSON to webhook URL."""
@@ -1249,6 +1332,7 @@ class AuditPipeline:
     def _load_prior_month_data(self) -> Dict[str, Any]:
         """Load previous month's metrics from SQLite."""
         import sqlite3
+
         conn = sqlite3.connect(settings.sqlite_db_path)
         cursor = conn.execute("""
             SELECT month, pennie_enrollment, pid_consumer_complaints,
@@ -1261,10 +1345,10 @@ class AuditPipeline:
 
         if row:
             return {
-                'pennie_enrollment': row[1],
-                'pid_consumer_complaints': row[2],
-                'cms_idr_initiations': row[3],
-                'pid_new_filings': row[4]
+                "pennie_enrollment": row[1],
+                "pid_consumer_complaints": row[2],
+                "cms_idr_initiations": row[3],
+                "pid_new_filings": row[4],
             }
         return {}
 
@@ -1281,17 +1365,19 @@ class AuditPipeline:
         self.phase_5_dispatch_alerts(report)
 
         # Save report with provenance
-        output_path = Path("./reports") / f"audit_{datetime.now().strftime('%Y-%m')}.json"
+        output_path = (
+            Path("./reports") / f"audit_{datetime.now().strftime('%Y-%m')}.json"
+        )
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(output_path, 'w') as f:
+        with open(output_path, "w") as f:
             json.dump(report.to_safe_dict(), f, indent=2)
 
         self.tracker.record(
             source_name="Monthly Audit Report",
             url=output_path.as_uri(),
             filepath=output_path,
-            tier="VERIFIED"
+            tier="VERIFIED",
         )
 
         logger.info(f"Audit complete. Overall status: {report.overall_status.value}")
@@ -1381,37 +1467,40 @@ import sqlite3
 from schemas import AuditReport
 from pipeline import AuditPipeline
 
-api_bp = Blueprint('api', __name__)
+api_bp = Blueprint("api", __name__)
 
 # Rate limiting
 limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=["100 per hour", "10 per minute"]
+    key_func=get_remote_address, default_limits=["100 per hour", "10 per minute"]
 )
 
 # JWT Secret (rotate weekly in production)
 JWT_SECRET = secrets.token_urlsafe(32)
 
+
 def require_auth(f):
     """JWT authentication decorator."""
+
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('Authorization')
+        token = request.headers.get("Authorization")
         if not token:
-            return jsonify({'error': 'Missing token'}), 401
+            return jsonify({"error": "Missing token"}), 401
 
         try:
-            token = token.replace('Bearer ', '')
-            payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
-            if payload['exp'] < datetime.datetime.utcnow().timestamp():
-                return jsonify({'error': 'Token expired'}), 401
+            token = token.replace("Bearer ", "")
+            payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+            if payload["exp"] < datetime.datetime.utcnow().timestamp():
+                return jsonify({"error": "Token expired"}), 401
         except jwt.InvalidTokenError:
-            return jsonify({'error': 'Invalid token'}), 401
+            return jsonify({"error": "Invalid token"}), 401
 
         return f(*args, **kwargs)
+
     return decorated
 
-@api_bp.route('/audit/latest', methods=['GET'])
+
+@api_bp.route("/audit/latest", methods=["GET"])
 @limiter.limit("20 per minute")
 @require_auth
 def get_latest_audit():
@@ -1425,7 +1514,7 @@ def get_latest_audit():
     conn.close()
 
     if not row:
-        return jsonify({'error': 'No audits found'}), 404
+        return jsonify({"error": "No audits found"}), 404
 
     report_path = row[0]
     with open(report_path) as f:
@@ -1433,39 +1522,44 @@ def get_latest_audit():
 
     return jsonify(report_data)
 
-@api_bp.route('/audit/history', methods=['GET'])
+
+@api_bp.route("/audit/history", methods=["GET"])
 @limiter.limit("10 per minute")
 @require_auth
 def get_audit_history():
     """Return last 12 months of audit summaries."""
-    months = request.args.get('months', 12, type=int)
+    months = request.args.get("months", 12, type=int)
 
     conn = sqlite3.connect(settings.sqlite_db_path)
-    cursor = conn.execute("""
+    cursor = conn.execute(
+        """
         SELECT audit_date, overall_status, pennie_enrollment,
                pid_consumer_complaints, flags_count
         FROM audits
         ORDER BY audit_date DESC
         LIMIT ?
-    """, (months,))
+    """,
+        (months,),
+    )
 
     rows = cursor.fetchall()
     conn.close()
 
     history = [
         {
-            'date': row[0],
-            'status': row[1],
-            'enrollment': row[2],
-            'complaints': row[3],
-            'flags': row[4]
+            "date": row[0],
+            "status": row[1],
+            "enrollment": row[2],
+            "complaints": row[3],
+            "flags": row[4],
         }
         for row in rows
     ]
 
     return jsonify(history)
 
-@api_bp.route('/audit/run', methods=['POST'])
+
+@api_bp.route("/audit/run", methods=["POST"])
 @limiter.limit("3 per hour")
 @require_auth
 def trigger_manual_audit():
@@ -1476,16 +1570,21 @@ def trigger_manual_audit():
     pipeline = AuditPipeline()
     report = asyncio.run(pipeline.run_full_audit())
 
-    return jsonify({
-        'status': 'success',
-        'audit_date': report.audit_date,
-        'overall_status': report.overall_status.value
-    })
+    return jsonify(
+        {
+            "status": "success",
+            "audit_date": report.audit_date,
+            "overall_status": report.overall_status.value,
+        }
+    )
 
-@api_bp.route('/health', methods=['GET'])
+
+@api_bp.route("/health", methods=["GET"])
 def health_check():
     """Health check endpoint for load balancers."""
-    return jsonify({'status': 'healthy', 'timestamp': datetime.datetime.utcnow().isoformat()})
+    return jsonify(
+        {"status": "healthy", "timestamp": datetime.datetime.utcnow().isoformat()}
+    )
 ```
 
 ---
@@ -1873,14 +1972,17 @@ import asyncio
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass
 class HealthCheckResult:
     """Single health check result."""
+
     check_name: str
     status: str  # HEALTHY, WARNING, CRITICAL
     message: str
     timestamp: str
     duration_ms: float
+
 
 class PipelineHealthMonitor:
     """
@@ -1955,7 +2057,7 @@ class PipelineHealthMonitor:
                 status="CRITICAL",
                 message="No audit database found. Initial run required.",
                 timestamp=datetime.now().isoformat(),
-                duration_ms=(time.time() - start_time) * 1000
+                duration_ms=(time.time() - start_time) * 1000,
             )
 
         try:
@@ -1973,10 +2075,10 @@ class PipelineHealthMonitor:
                     status="CRITICAL",
                     message="No audit records in database.",
                     timestamp=datetime.now().isoformat(),
-                    duration_ms=(time.time() - start_time) * 1000
+                    duration_ms=(time.time() - start_time) * 1000,
                 )
 
-            last_run_date = datetime.strptime(row[0], '%Y-%m-%d').date()
+            last_run_date = datetime.strptime(row[0], "%Y-%m-%d").date()
             days_since = (datetime.now().date() - last_run_date).days
 
             if days_since > self.PIPELINE_MAX_AGE_DAYS:
@@ -1985,7 +2087,7 @@ class PipelineHealthMonitor:
                     status="CRITICAL",
                     message=f"Audit stale: {days_since} days since last run (threshold: {self.PIPELINE_MAX_AGE_DAYS} days).",
                     timestamp=datetime.now().isoformat(),
-                    duration_ms=(time.time() - start_time) * 1000
+                    duration_ms=(time.time() - start_time) * 1000,
                 )
 
             elif days_since > self.PIPELINE_MAX_AGE_DAYS * 0.7:
@@ -1994,7 +2096,7 @@ class PipelineHealthMonitor:
                     status="WARNING",
                     message=f"Audit nearing staleness: {days_since} days since last run.",
                     timestamp=datetime.now().isoformat(),
-                    duration_ms=(time.time() - start_time) * 1000
+                    duration_ms=(time.time() - start_time) * 1000,
                 )
 
             return HealthCheckResult(
@@ -2002,7 +2104,7 @@ class PipelineHealthMonitor:
                 status="HEALTHY",
                 message=f"Audit current: {days_since} days since last run (Status: {row[1]})",
                 timestamp=datetime.now().isoformat(),
-                duration_ms=(time.time() - start_time) * 1000
+                duration_ms=(time.time() - start_time) * 1000,
             )
 
         except Exception as e:
@@ -2012,10 +2114,12 @@ class PipelineHealthMonitor:
                 status="CRITICAL",
                 message=f"Database query failed: {str(e)}",
                 timestamp=datetime.now().isoformat(),
-                duration_ms=(time.time() - start_time) * 1000
+                duration_ms=(time.time() - start_time) * 1000,
             )
 
-    def check_data_sources(self, source_urls: Dict[str, str]) -> Dict[str, HealthCheckResult]:
+    def check_data_sources(
+        self, source_urls: Dict[str, str]
+    ) -> Dict[str, HealthCheckResult]:
         """
         Check availability of all primary data sources.
 
@@ -2031,7 +2135,9 @@ class PipelineHealthMonitor:
             start_time = time.time()
 
             try:
-                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as session:
+                async with aiohttp.ClientSession(
+                    timeout=aiohttp.ClientTimeout(total=60)
+                ) as session:
                     async with session.head(url, allow_redirects=True) as resp:
                         if resp.status == 200:
                             return HealthCheckResult(
@@ -2039,7 +2145,7 @@ class PipelineHealthMonitor:
                                 status="HEALTHY",
                                 message=f"{name} accessible (HTTP {resp.status})",
                                 timestamp=datetime.now().isoformat(),
-                                duration_ms=(time.time() - start_time) * 1000
+                                duration_ms=(time.time() - start_time) * 1000,
                             )
                         else:
                             return HealthCheckResult(
@@ -2047,7 +2153,7 @@ class PipelineHealthMonitor:
                                 status="WARNING",
                                 message=f"{name} returned HTTP {resp.status}",
                                 timestamp=datetime.now().isoformat(),
-                                duration_ms=(time.time() - start_time) * 1000
+                                duration_ms=(time.time() - start_time) * 1000,
                             )
 
             except asyncio.TimeoutError:
@@ -2056,7 +2162,7 @@ class PipelineHealthMonitor:
                     status="CRITICAL",
                     message=f"{name} timeout after {self.SOURCE_TIMEOUT_SECONDS}s",
                     timestamp=datetime.now().isoformat(),
-                    duration_ms=(time.time() - start_time) * 1000
+                    duration_ms=(time.time() - start_time) * 1000,
                 )
 
             except Exception as e:
@@ -2065,7 +2171,7 @@ class PipelineHealthMonitor:
                     status="CRITICAL",
                     message=f"{name} unreachable: {str(e)}",
                     timestamp=datetime.now().isoformat(),
-                    duration_ms=(time.time() - start_time) * 1000
+                    duration_ms=(time.time() - start_time) * 1000,
                 )
 
         # Run all checks in parallel
@@ -2089,9 +2195,9 @@ class PipelineHealthMonitor:
         try:
             total, used, free = shutil.disk_usage(str(self.data_root))
 
-            total_gb = total / (1024 ** 3)
-            used_gb = used / (1024 ** 3)
-            free_gb = free / (1024 ** 3)
+            total_gb = total / (1024**3)
+            used_gb = used / (1024**3)
+            free_gb = free / (1024**3)
             usage_percent = (used / total) * 100
 
             if usage_percent >= self.STORAGE_CRITICAL_PERCENT:
@@ -2100,18 +2206,22 @@ class PipelineHealthMonitor:
 
             elif usage_percent >= self.STORAGE_WARNING_PERCENT:
                 status = "WARNING"
-                message = f"Storage warning: {usage_percent:.1f}% used ({free_gb:.1f}GB free)"
+                message = (
+                    f"Storage warning: {usage_percent:.1f}% used ({free_gb:.1f}GB free)"
+                )
 
             else:
                 status = "HEALTHY"
-                message = f"Storage OK: {usage_percent:.1f}% used ({free_gb:.1f}GB free)"
+                message = (
+                    f"Storage OK: {usage_percent:.1f}% used ({free_gb:.1f}GB free)"
+                )
 
             return HealthCheckResult(
                 check_name="storage_capacity",
                 status=status,
                 message=message,
                 timestamp=datetime.now().isoformat(),
-                duration_ms=(time.time() - start_time) * 1000
+                duration_ms=(time.time() - start_time) * 1000,
             )
 
         except Exception as e:
@@ -2120,7 +2230,7 @@ class PipelineHealthMonitor:
                 status="CRITICAL",
                 message=f"Disk check failed: {str(e)}",
                 timestamp=datetime.now().isoformat(),
-                duration_ms=(time.time() - start_time) * 1000
+                duration_ms=(time.time() - start_time) * 1000,
             )
 
     def check_schema_validation_rate(self) -> HealthCheckResult:
@@ -2147,7 +2257,7 @@ class PipelineHealthMonitor:
                 status="WARNING",
                 message="No audit records in 90-day window for validation check",
                 timestamp=datetime.now().isoformat(),
-                duration_ms=0.0
+                duration_ms=0.0,
             )
 
         validation_rate = (row[1] / row[0]) * 100
@@ -2156,9 +2266,9 @@ class PipelineHealthMonitor:
             return HealthCheckResult(
                 check_name="schema_validation",
                 status="CRITICAL",
-                message=f"Schema validation failure rate: {(100-validation_rate):.1f}%",
+                message=f"Schema validation failure rate: {(100 - validation_rate):.1f}%",
                 timestamp=datetime.now().isoformat(),
-                duration_ms=0.0
+                duration_ms=0.0,
             )
 
         return HealthCheckResult(
@@ -2166,7 +2276,7 @@ class PipelineHealthMonitor:
             status="HEALTHY",
             message=f"Schema validation rate: {validation_rate:.1f}%",
             timestamp=datetime.now().isoformat(),
-            duration_ms=0.0
+            duration_ms=0.0,
         )
 
     def run_all_checks(self) -> Dict[str, Any]:
@@ -2175,28 +2285,28 @@ class PipelineHealthMonitor:
             "timestamp": datetime.now().isoformat(),
             "checks": {},
             "overall_status": "HEALTHY",
-            "summary": {}
+            "summary": {},
         }
 
         # Pipeline uptime
         uptime_result = self.check_pipeline_uptime()
         all_results["checks"]["pipeline"] = {
             "status": uptime_result.status,
-            "message": uptime_result.message
+            "message": uptime_result.message,
         }
 
         # Data source availability
         source_urls = {
             "pid_rate_filings": "https://www.pid.state.pa.us/ConsumerServices/Pages/RateFilings.aspx",
             "pennie_enrollment": "https://pennie.com/enrollment",
-            "cms_idr_reports": "https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/pa-gra"
+            "cms_idr_reports": "https://www.cms.gov/cciio/programs-and-initiatives/health-insurance-market-reforms/pa-gra",
         }
         source_results = self.check_data_sources(source_urls)
         for name, result in source_results.items():
             all_results["checks"][name] = {
                 "status": result.status,
                 "message": result.message,
-                "duration_ms": result.duration_ms
+                "duration_ms": result.duration_ms,
             }
 
         # Storage
@@ -2204,19 +2314,23 @@ class PipelineHealthMonitor:
         all_results["checks"]["storage"] = {
             "status": storage_result.status,
             "message": storage_result.message,
-            "duration_ms": storage_result.duration_ms
+            "duration_ms": storage_result.duration_ms,
         }
 
         # Schema validation
         validation_result = self.check_schema_validation_rate()
         all_results["checks"]["validation"] = {
             "status": validation_result.status,
-            "message": validation_result.message
+            "message": validation_result.message,
         }
 
         # Determine overall status
-        critical_count = sum(1 for r in all_results["checks"].values() if r["status"] == "CRITICAL")
-        warning_count = sum(1 for r in all_results["checks"].values() if r["status"] == "WARNING")
+        critical_count = sum(
+            1 for r in all_results["checks"].values() if r["status"] == "CRITICAL"
+        )
+        warning_count = sum(
+            1 for r in all_results["checks"].values() if r["status"] == "WARNING"
+        )
 
         if critical_count > 0:
             all_results["overall_status"] = "CRITICAL"
@@ -2230,9 +2344,11 @@ class PipelineHealthMonitor:
         # Compute summary statistics
         all_results["summary"] = {
             "total_checks": len(all_results["checks"]),
-            "healthy_count": sum(1 for r in all_results["checks"].values() if r["status"] == "HEALTHY"),
+            "healthy_count": sum(
+                1 for r in all_results["checks"].values() if r["status"] == "HEALTHY"
+            ),
             "warning_count": warning_count,
-            "critical_count": critical_count
+            "critical_count": critical_count,
         }
 
         self.health_history.append(all_results)
@@ -2244,15 +2360,18 @@ class PipelineHealthMonitor:
     def _persist_health_check(self, check_name: str, data: Dict[str, Any]):
         """Store individual check result in database."""
         conn = sqlite3.connect(self.db_path)
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO health_checks (check_name, status, message, duration_ms)
             VALUES (?, ?, ?, ?)
-        """, (
-            check_name,
-            data["status"],
-            data.get("message", ""),
-            data.get("duration_ms", 0)
-        ))
+        """,
+            (
+                check_name,
+                data["status"],
+                data.get("message", ""),
+                data.get("duration_ms", 0),
+            ),
+        )
         conn.commit()
         conn.close()
 
@@ -2267,12 +2386,15 @@ class PipelineHealthMonitor:
             Time-series data for dashboard visualization
         """
         conn = sqlite3.connect(self.db_path)
-        cursor = conn.execute("""
+        cursor = conn.execute(
+            """
             SELECT check_name, status, checked_at
             FROM health_checks
             WHERE checked_at > datetime('now', ?)
             ORDER BY checked_at DESC
-        """, (f'-{days} days',))
+        """,
+            (f"-{days} days",),
+        )
 
         rows = cursor.fetchall()
         conn.close()
@@ -2283,15 +2405,12 @@ class PipelineHealthMonitor:
             if row[0] not in trend_data:
                 trend_data[row[0]] = []
 
-            trend_data[row[0]].append({
-                "status": row[1],
-                "timestamp": row[2]
-            })
+            trend_data[row[0]].append({"status": row[1], "timestamp": row[2]})
 
         return {
             "period_days": days,
             "checks": trend_data,
-            "generated_at": datetime.now().isoformat()
+            "generated_at": datetime.now().isoformat(),
         }
 ```
 
@@ -2329,15 +2448,18 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass
 class AlertMessage:
     """Unified alert message structure."""
+
     title: str
     body: str
     severity: str  # LOW, MEDIUM, HIGH, CRITICAL
     channel: List[str]  # ['slack', 'email', 'sms']
     audience: List[str]  # ['technical', 'executive', 'compliance']
     dedup_key: str  # For duplicate suppression
+
 
 class AlertRouter:
     """
@@ -2354,17 +2476,21 @@ class AlertRouter:
         self.slack_webhook = settings.slack_webhook_url
         self.smtp_host = settings.email_smtp_host
         self.smtp_port = settings.email_smtp_port
-        self.smtp_user = getattr(settings, 'email_smtp_user', None)
-        self.smtp_pass = getattr(settings, 'email_smtp_password', None)
+        self.smtp_user = getattr(settings, "email_smtp_user", None)
+        self.smtp_pass = getattr(settings, "email_smtp_password", None)
         self.email_from = settings.email_from_address
-        self.executive_recipients = getattr(settings, 'email_executive_recipients', []).split(',')
-        self.technical_recipients = getattr(settings, 'email_technical_recipients', []).split(',')
+        self.executive_recipients = getattr(
+            settings, "email_executive_recipients", []
+        ).split(",")
+        self.technical_recipients = getattr(
+            settings, "email_technical_recipients", []
+        ).split(",")
         self.dedup_window_minutes = 60
         self.recent_alerts: Set[str] = set()
 
         # Quiet hours (local time)
         self.quiet_hours_start = 22  # 10 PM
-        self.quiet_hours_end = 6     # 6 AM
+        self.quiet_hours_end = 6  # 6 AM
 
     def generate_dedup_key(self, report: AuditReport) -> str:
         """Generate unique key for alert deduplication."""
@@ -2372,7 +2498,9 @@ class AlertRouter:
 
         # Create dedup key from flagged metrics and date
         metrics = sorted([f.metric for f in report.flags_raised])
-        key_data = f"{report.audit_date}_{','.join(metrics)}_{report.overall_status.value}"
+        key_data = (
+            f"{report.audit_date}_{','.join(metrics)}_{report.overall_status.value}"
+        )
         return hashlib.sha256(key_data.encode()).hexdigest()[:32]
 
     def is_duplicate(self, dedup_key: str) -> bool:
@@ -2382,9 +2510,10 @@ class AlertRouter:
 
         # Clean old entries (older than dedup window)
         self.recent_alerts = {
-            k for k in self.recent_alerts
-            if datetime.fromisoformat(k.rsplit('_', 1)[-1]) >
-               datetime.now() - timedelta(minutes=self.dedup_window_minutes)
+            k
+            for k in self.recent_alerts
+            if datetime.fromisoformat(k.rsplit("_", 1)[-1])
+            > datetime.now() - timedelta(minutes=self.dedup_window_minutes)
         }
 
         return False
@@ -2425,7 +2554,7 @@ class AlertRouter:
         severity_map = {
             OverallStatus.STABLE: "LOW",
             OverallStatus.WARNING: "MEDIUM",
-            OverallStatus.CRITICAL: "HIGH"
+            OverallStatus.CRITICAL: "HIGH",
         }
         severity = severity_map.get(report.overall_status, "LOW")
 
@@ -2452,7 +2581,9 @@ class AlertRouter:
 
         return alerts
 
-    def _build_technical_alert(self, report: AuditReport, severity: str, dedup_key: str) -> AlertMessage:
+    def _build_technical_alert(
+        self, report: AuditReport, severity: str, dedup_key: str
+    ) -> AlertMessage:
         """Build technical-focused alert for engineering team."""
         return AlertMessage(
             title=f"[{severity}] PA Health Audit - {report.overall_status.value}",
@@ -2461,7 +2592,7 @@ Audit Date: {report.audit_date}
 Overall Status: {report.overall_status.value}
 
 Metrics Affected:
-{'\\n'.join([f"  • {f.metric}: {f.reason}" for f in report.flags_raised])}
+{"\\n".join([f"  • {f.metric}: {f.reason}" for f in report.flags_raised])}
 
 Source Accessibility:
   PID Filings: {report.source_accessibility.pid_rate_filings}
@@ -2475,12 +2606,15 @@ Run ID: {dedup_key}
             severity=severity,
             channel=["slack", "email"],
             audience=["technical"],
-            dedup_key=dedup_key
+            dedup_key=dedup_key,
         )
 
-    def _build_executive_alert(self, report: AuditReport, severity: str, dedup_key: str) -> AlertMessage:
+    def _build_executive_alert(
+        self, report: AuditReport, severity: str, dedup_key: str
+    ) -> AlertMessage:
         """Build business-focused alert for leadership."""
         from narrative import NarrativeEngine
+
         engine = NarrativeEngine()
         summary = engine.generate_executive_summary(report.to_safe_dict())
 
@@ -2490,11 +2624,11 @@ Run ID: {dedup_key}
 {summary}
 
 Key Metrics:
-  • Consumer Complaints: {report.metrics_comparison.get('pid_consumer_complaints', {}).get('change_pct', 0)}%
-  • Enrollment: {report.metrics_comparison.get('pennie_enrollment', {}).get('change_pct', 0)}%
-  • IDR Activity: {report.metrics_comparison.get('cms_idr_initiations', {}).get('change_pct', 0)}%
+  • Consumer Complaints: {report.metrics_comparison.get("pid_consumer_complaints", {}).get("change_pct", 0)}%
+  • Enrollment: {report.metrics_comparison.get("pennie_enrollment", {}).get("change_pct", 0)}%
+  • IDR Activity: {report.metrics_comparison.get("cms_idr_initiations", {}).get("change_pct", 0)}%
 
-Recommended Action: {report.action_items[0] if report.action_items else 'Monitor situation'}
+Recommended Action: {report.action_items[0] if report.action_items else "Monitor situation"}
 
 Full Report: https://your-domain.com/reports/{report.audit_date}_audit.json
 
@@ -2503,7 +2637,7 @@ Reference: {dedup_key}
             severity=severity,
             channel=["slack", "email"],
             audience=["executive"],
-            dedup_key=dedup_key
+            dedup_key=dedup_key,
         )
 
     async def deliver_alert(self, alert: AlertMessage):
@@ -2532,23 +2666,27 @@ Reference: {dedup_key}
             "LOW": "#36a64f",
             "MEDIUM": "#ffcc00",
             "HIGH": "#ff9500",
-            "CRITICAL": "#ff0000"
+            "CRITICAL": "#ff0000",
         }
 
         payload = {
-            "attachments": [{
-                "color": color_map.get(alert.severity, "#cccccc"),
-                "title": alert.title,
-                "text": alert.body,
-                "ts": int(datetime.now().timestamp()),
-                "footer": "PA Health Insurance Audit",
-                "footer_icon": "https://example.com/icon.png"
-            }]
+            "attachments": [
+                {
+                    "color": color_map.get(alert.severity, "#cccccc"),
+                    "title": alert.title,
+                    "text": alert.body,
+                    "ts": int(datetime.now().timestamp()),
+                    "footer": "PA Health Insurance Audit",
+                    "footer_icon": "https://example.com/icon.png",
+                }
+            ]
         }
 
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.post(self.slack_webhook, json=payload, timeout=30) as resp:
+                async with session.post(
+                    self.slack_webhook, json=payload, timeout=30
+                ) as resp:
                     if resp.status == 200:
                         logger.info(f"Slack alert delivered: {alert.dedup_key}")
                     else:
@@ -2563,14 +2701,18 @@ Reference: {dedup_key}
             logger.warning("Email SMTP not configured")
             return
 
-        recipients = self.executive_recipients if "executive" in alert.audience else self.technical_recipients
+        recipients = (
+            self.executive_recipients
+            if "executive" in alert.audience
+            else self.technical_recipients
+        )
 
         msg = MIMEMultipart()
-        msg['From'] = self.email_from
-        msg['To'] = ', '.join(recipients)
-        msg['Subject'] = alert.title
+        msg["From"] = self.email_from
+        msg["To"] = ", ".join(recipients)
+        msg["Subject"] = alert.title
 
-        msg.attach(MIMEText(alert.body, 'plain'))
+        msg.attach(MIMEText(alert.body, "plain"))
 
         try:
             with smtplib.SMTP(self.smtp_host, self.smtp_port) as server:
@@ -3181,6 +3323,7 @@ from typing import Dict, Any, List
 
 logger = logging.getLogger(__name__)
 
+
 class PipelineHealthMonitor:
     """
     Self-monitoring daemon for the audit engine.
@@ -3201,7 +3344,7 @@ class PipelineHealthMonitor:
         if last_run is None:
             return False
 
-        last_date = datetime.strptime(last_run, '%Y-%m-%d')
+        last_date = datetime.strptime(last_run, "%Y-%m-%d")
         days_since = (datetime.now() - last_date).days
 
         if days_since > 30:
@@ -3220,7 +3363,11 @@ class PipelineHealthMonitor:
             "used_gb": round(used / (1024**3), 2),
             "free_gb": round(free / (1024**3), 2),
             "usage_percent": round(usage_pct, 2),
-            "status": "OK" if usage_pct < 80 else "WARNING" if usage_pct < 90 else "CRITICAL"
+            "status": "OK"
+            if usage_pct < 80
+            else "WARNING"
+            if usage_pct < 90
+            else "CRITICAL",
         }
 
         if usage_pct >= 80:
@@ -3230,7 +3377,7 @@ class PipelineHealthMonitor:
 
     def check_schema_integrity(self) -> bool:
         """Verify database schema matches expected structure."""
-        expected_tables = ['audits', 'provenance_entries']
+        expected_tables = ["audits", "provenance_entries"]
 
         cursor = self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")
         actual_tables = [row[0] for row in cursor.fetchall()]
@@ -3245,15 +3392,16 @@ class PipelineHealthMonitor:
     def check_data_source_availability(self) -> Dict[str, bool]:
         """Test connectivity to primary data sources."""
         sources = {
-            'pid': 'https://www.pa.gov/agencies/insurance',
-            'cms': 'https://www.cms.gov',
-            'pennie': 'https://pennie.com'
+            "pid": "https://www.pa.gov/agencies/insurance",
+            "cms": "https://www.cms.gov",
+            "pennie": "https://pennie.com",
         }
 
         availability = {}
         for name, url in sources.items():
             try:
                 import requests
+
                 resp = requests.head(url, timeout=10)
                 availability[name] = resp.status_code == 200
             except Exception as e:
@@ -3272,7 +3420,7 @@ class PipelineHealthMonitor:
         system_status = "HEALTHY"
         if not uptime_ok or not schema_ok:
             system_status = "CRITICAL"
-        elif storage['status'] == 'WARNING' or not all(sources.values()):
+        elif storage["status"] == "WARNING" or not all(sources.values()):
             system_status = "DEGRADED"
 
         report = {
@@ -3284,7 +3432,7 @@ class PipelineHealthMonitor:
             "source_availability": sources,
             "database_path": str(self.db_path),
             "memory_usage_percent": psutil.virtual_memory().percent,
-            "cpu_usage_percent": psutil.cpu_percent()
+            "cpu_usage_percent": psutil.cpu_percent(),
         }
 
         # Log to audit trail
@@ -3299,15 +3447,15 @@ class PipelineHealthMonitor:
         if first_run is None:
             return 0
 
-        first_date = datetime.strptime(first_run, '%Y-%m-%d')
+        first_date = datetime.strptime(first_run, "%Y-%m-%d")
         return (datetime.now() - first_date).days
 
     def check_pii_redaction(self, log_file: Path) -> bool:
         """Scan logs for potential PII leaks."""
         patterns = [
-            r'\b\d{3}-\d{2}-\d{4}\b',  # SSN
-            r'\b[A-Z]{2}\d{8}\b',      # Member ID
-            r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'  # Email
+            r"\b\d{3}-\d{2}-\d{4}\b",  # SSN
+            r"\b[A-Z]{2}\d{8}\b",  # Member ID
+            r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",  # Email
         ]
 
         if not log_file.exists():
@@ -3317,6 +3465,7 @@ class PipelineHealthMonitor:
             content = log_file.read_text()[:10000]  # First 10KB only
             for pattern in patterns:
                 import re
+
                 if re.search(pattern, content):
                     logger.error(f"PII detected in logs matching pattern {pattern}")
                     return False
@@ -3333,13 +3482,16 @@ class PipelineHealthMonitor:
 
         return report
 
+
 if __name__ == "__main__":
     monitor = PipelineHealthMonitor(Path("./data/audit.db"))
     health = monitor.run_self_diagnostic()
 
     print(f"System Status: {health['system_status']}")
     print(f"Storage: {health['storage']['usage_percent']}%")
-    print(f"Sources Online: {sum(health['source_availability'].values())}/{len(health['source_availability'])}")
+    print(
+        f"Sources Online: {sum(health['source_availability'].values())}/{len(health['source_availability'])}"
+    )
 ```
 
 ---

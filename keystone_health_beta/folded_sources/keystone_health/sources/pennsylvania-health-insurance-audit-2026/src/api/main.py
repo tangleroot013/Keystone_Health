@@ -4,13 +4,17 @@ All figures in /metrics/summary are loaded from data/public/key_statistics_2026.
 — a cited, version-controlled data file. This module contains no hardcoded
 statistics; changing a number here means changing that file (with a citation).
 """
+
 import json
 from pathlib import Path
+
 from fastapi import FastAPI
 
 DATA_PATH = (
     Path(__file__).resolve().parent.parent.parent
-    / "data" / "public" / "key_statistics_2026.json"
+    / "data"
+    / "public"
+    / "key_statistics_2026.json"
 )
 
 app = FastAPI(title="PA ACA Marketplace Key Statistics API")

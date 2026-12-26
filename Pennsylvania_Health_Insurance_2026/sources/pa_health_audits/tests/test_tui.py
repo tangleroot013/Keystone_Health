@@ -7,14 +7,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from pa_health_audits import tui
 
 
 class FakeScreen:
     """Minimal curses window double with scripted getch() keystrokes."""
 
-    def __init__(self, keys: list[int | str], size: tuple[int, int] = (24, 100)) -> None:
+    def __init__(
+        self, keys: list[int | str], size: tuple[int, int] = (24, 100)
+    ) -> None:
         self._keys: deque[int] = deque(
             ord(k) if isinstance(k, str) else k for k in keys
         )
@@ -102,7 +103,10 @@ def test_rate_summary_uses_default_path_and_optional_out(
     tui._rate_summary(screen)
 
     assert recorded == [
-        ("Rate summary", ["rate-summary", "--rate-json", str(fake_json), "--out", str(out_file)])
+        (
+            "Rate summary",
+            ["rate-summary", "--rate-json", str(fake_json), "--out", str(out_file)],
+        )
     ]
 
 
@@ -119,11 +123,24 @@ def test_audit_line_rejects_empty_salt_without_calling_run_cli(
 
     # record_id="C1", base_rate="100", billed="150", modifier="1.0", note="hi", empty salt -> Enter
     keys: list[int | str] = [
-        "C", "1", 10,
-        "1", "0", "0", 10,
-        "1", "5", "0", 10,
-        "1", ".", "0", 10,
-        "h", "i", 10,
+        "C",
+        "1",
+        10,
+        "1",
+        "0",
+        "0",
+        10,
+        "1",
+        "5",
+        "0",
+        10,
+        "1",
+        ".",
+        "0",
+        10,
+        "h",
+        "i",
+        10,
         10,  # empty secret salt
         10,  # dismiss "Salt required" screen
     ]
@@ -148,19 +165,36 @@ def test_app_dispatches_menu_and_quits_cleanly(monkeypatch: pytest.MonkeyPatch) 
     assert any("Choose an option" in txt for _, _, txt in screen.drawn)
 
 
-def test_audit_line_allows_empty_note_and_calls_run_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_audit_line_allows_empty_note_and_calls_run_cli(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _patch_curses_constants(monkeypatch)
     called: list[list[str]] = []
     monkeypatch.setattr(tui, "_run_cli", lambda _s, _title, argv: called.append(argv))
 
     keys: list[int | str] = [
-        "C", "1", 10,       # record ID
-        "1", "0", "0", 10,  # base rate
-        "1", "5", "0", 10,  # billed amount
-        "1", ".", "0", 10,  # modifier
-        10,                 # empty note
-        "s", "a", "l", "t", 10,  # salt
-        10,                 # skip output path
+        "C",
+        "1",
+        10,  # record ID
+        "1",
+        "0",
+        "0",
+        10,  # base rate
+        "1",
+        "5",
+        "0",
+        10,  # billed amount
+        "1",
+        ".",
+        "0",
+        10,  # modifier
+        10,  # empty note
+        "s",
+        "a",
+        "l",
+        "t",
+        10,  # salt
+        10,  # skip output path
     ]
     tui._audit_line(FakeScreen(keys))
 

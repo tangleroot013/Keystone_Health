@@ -98,9 +98,7 @@ class TestLetterContextUnit(unittest.TestCase):
         )
         self.assertEqual(ctx.case_id, "CASE-1")
         self.assertEqual(ctx.recipient_name, "Reviewer")
-        self.assertEqual(
-            ctx.statute_citations, ("45 CFR 149", "42 U.S.C. 300gg-111")
-        )
+        self.assertEqual(ctx.statute_citations, ("45 CFR 149", "42 U.S.C. 300gg-111"))
         self.assertEqual(ctx.summary_notes, "note")
 
     def test_rejects_invalid_context_fields(self) -> None:
@@ -168,7 +166,10 @@ class TestAdvocacyLetterIntegration(unittest.TestCase):
             summary_notes="Member 998877 called",
         )
         payload = build_letter_payload(
-            ctx, sanitizer=lambda text: text.replace("Jane Doe", "[NAME]").replace("998877", "[ID]")
+            ctx,
+            sanitizer=lambda text: text.replace("Jane Doe", "[NAME]").replace(
+                "998877", "[ID]"
+            ),
         )
         self.assertEqual(payload["recipient_name"], "[NAME]")
         self.assertEqual(payload["summary_notes"], "Member [ID] called")
@@ -178,9 +179,7 @@ class TestAdvocacyLetterIntegration(unittest.TestCase):
         ctx = context_from_mapping(valid_payload())
         self.assertEqual(ctx.case_id, "CASE-2026-010")
         self.assertEqual(ctx.date_of_service, date(2026, 3, 15))
-        self.assertEqual(
-            ctx.statute_citations, ("45 CFR 149", "42 U.S.C. 300gg-111")
-        )
+        self.assertEqual(ctx.statute_citations, ("45 CFR 149", "42 U.S.C. 300gg-111"))
 
     def test_context_from_mapping_rejects_missing_and_unknown_fields(self) -> None:
         with self.assertRaises(AdvocacyLetterError):

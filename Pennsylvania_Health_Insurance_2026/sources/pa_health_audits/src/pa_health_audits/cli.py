@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Sequence
 
 from .atomic_io import atomic_write_json, atomic_write_text
 from .auditor import audit_claim_line, scrub_pii_line
 from .rate_review import load_rate_review_baseline
-import os
 
 DEFAULT_RATE_JSON = (
     Path(__file__).resolve().parents[2] / "data/py2027/pa_rate_review_2027.json"
@@ -81,9 +81,7 @@ def _cmd_audit_line(args: argparse.Namespace) -> int:
         modifier=args.modifier,
     )
     scrubbed_note = (
-        scrub_pii_line(args.note, salt=args.pii_salt)
-        if args.note is not None
-        else None
+        scrub_pii_line(args.note, salt=args.pii_salt) if args.note is not None else None
     )
 
     result = {
@@ -136,11 +134,21 @@ def build_parser() -> argparse.ArgumentParser:
         "audit-line",
         help="Audit a single claim line item against FMV and optionally scrub PII.",
     )
-    line_parser.add_argument("--record-id", required=True, help="Claim/line identifier.")
-    line_parser.add_argument("--base-rate", type=float, required=True, help="Base rate.")
-    line_parser.add_argument("--billed-amount", type=float, required=True, help="Billed amount.")
-    line_parser.add_argument("--modifier", type=float, default=1.0, help="Rate modifier.")
-    line_parser.add_argument("--note", default=None, help="Optional free-text note to scrub.")
+    line_parser.add_argument(
+        "--record-id", required=True, help="Claim/line identifier."
+    )
+    line_parser.add_argument(
+        "--base-rate", type=float, required=True, help="Base rate."
+    )
+    line_parser.add_argument(
+        "--billed-amount", type=float, required=True, help="Billed amount."
+    )
+    line_parser.add_argument(
+        "--modifier", type=float, default=1.0, help="Rate modifier."
+    )
+    line_parser.add_argument(
+        "--note", default=None, help="Optional free-text note to scrub."
+    )
     line_parser.add_argument(
         "--pii-salt",
         default="",

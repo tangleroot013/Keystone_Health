@@ -21,7 +21,9 @@ import re
 import sys
 from pathlib import Path
 
-MONEY_KEY = re.compile(r"(_USD$|AMOUNT|COST|SHARE|PAID|ALLOWED|BILLED|BALANCE|DEDUCTIBLE)", re.I)
+MONEY_KEY = re.compile(
+    r"(_USD$|AMOUNT|COST|SHARE|PAID|ALLOWED|BILLED|BALANCE|DEDUCTIBLE)", re.IGNORECASE
+)
 DECIMAL_TEXT = re.compile(r"^-?\d+(\.\d+)?$")
 SUFFIXES = {".json", ".jsonl"}
 
@@ -40,7 +42,9 @@ def check_money_text(raw: str) -> str | None:
 
 def walk(value, path: str, key: str | None, errors: list[str]) -> None:
     if isinstance(value, float):
-        errors.append(f"{path}: binary float {value!r} is not allowed (use integer cents or a decimal string)")
+        errors.append(
+            f"{path}: binary float {value!r} is not allowed (use integer cents or a decimal string)"
+        )
         if math.isnan(value) or math.isinf(value):
             errors.append(f"{path}: non-finite number is not allowed")
         return

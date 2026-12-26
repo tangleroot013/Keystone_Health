@@ -23,22 +23,40 @@ class TestConfigAndIntake(unittest.TestCase):
         self.assertEqual(cfg["framework"]["currency"], "USD")
         self.assertEqual(cfg["risk_bands"]["critical"]["min_score"], 75)
         self.assertEqual(cfg["statutory_limits"]["pa_sol"]["contract_years"], 4)
-        self.assertEqual(cfg["statutory_limits"]["irs_501r"]["eca_moratorium_days"], 120)
-        self.assertEqual(cfg["statutory_limits"]["irs_501r"]["fap_application_window_days"], 240)
-        self.assertEqual(cfg["statutory_limits"]["no_surprises_act"]["open_negotiation_business_days"], 30)
-        self.assertEqual(cfg["statutory_limits"]["no_surprises_act"]["idr_max_batch_items"], 50)
-        self.assertEqual(cfg["statutory_limits"]["no_surprises_act"]["top_state_languages_required"], 15)
+        self.assertEqual(
+            cfg["statutory_limits"]["irs_501r"]["eca_moratorium_days"], 120
+        )
+        self.assertEqual(
+            cfg["statutory_limits"]["irs_501r"]["fap_application_window_days"], 240
+        )
+        self.assertEqual(
+            cfg["statutory_limits"]["no_surprises_act"][
+                "open_negotiation_business_days"
+            ],
+            30,
+        )
+        self.assertEqual(
+            cfg["statutory_limits"]["no_surprises_act"]["idr_max_batch_items"], 50
+        )
+        self.assertEqual(
+            cfg["statutory_limits"]["no_surprises_act"]["top_state_languages_required"],
+            15,
+        )
 
     def test_decimal_conversion_precision(self) -> None:
         self.assertEqual(to_decimal("$1,234.567"), Decimal("1234.57"))
         self.assertEqual(to_decimal("0.1") + to_decimal("0.2"), Decimal("0.30"))
 
     def test_sample_json_and_csv_intake(self) -> None:
-        json_text = (ROOT_DIR / "data" / "sample_cases.json").read_text(encoding="utf-8")
+        json_text = (ROOT_DIR / "data" / "sample_cases.json").read_text(
+            encoding="utf-8"
+        )
         json_claims = parse_json_claims(json_text)
         self.assertEqual(len(json_claims), 5)
         self.assertEqual(json_claims[0].case_id, "PA-FDCPA-001")
-        self.assertEqual(json_claims[2].duplicate_or_unbundled_charges, Decimal("350.00"))
+        self.assertEqual(
+            json_claims[2].duplicate_or_unbundled_charges, Decimal("350.00")
+        )
 
         csv_text = (ROOT_DIR / "data" / "sample_claims.csv").read_text(encoding="utf-8")
         csv_claims = parse_csv_claims(csv_text)

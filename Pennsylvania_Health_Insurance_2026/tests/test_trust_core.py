@@ -1,24 +1,19 @@
 from __future__ import annotations
 
 import base64
+import base64 as _b64
+import hashlib as _hashlib
 import importlib.util
 import json
 import sys
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import pytest
-
-import base64 as _b64
-import hashlib as _hashlib
-
-from src.crypto_boundary import (
-    _B as _ED_B,
-    _L as _ED_L,
-    _P as _ED_P,
-    _point_add as _ed_point_add,
-    _scalar_mult as _ed_scalar_mult,
-)
+from src.crypto_boundary import _B as _ED_B
+from src.crypto_boundary import _L as _ED_L
+from src.crypto_boundary import _P as _ED_P
+from src.crypto_boundary import _scalar_mult as _ed_scalar_mult
 
 _KEY_COUNTER = 0
 
@@ -66,7 +61,7 @@ def _ed25519_sign(keypair_seed: bytes, message: bytes) -> bytes:
 def _gen_keypair(base: Path) -> tuple[Path, Path]:
     global _KEY_COUNTER
     _KEY_COUNTER += 1
-    seed = _hashlib.sha256(f"{base}:{_KEY_COUNTER}".encode("utf-8")).digest()
+    seed = _hashlib.sha256(f"{base}:{_KEY_COUNTER}".encode()).digest()
     priv_raw, pub_raw = _ed25519_keypair_from_seed(seed)
     key_path = base.with_suffix(".key")
     pub_path = base.with_suffix(".pub")
@@ -76,7 +71,10 @@ def _gen_keypair(base: Path) -> tuple[Path, Path]:
 
 
 def _sign_payload(key_path: Path, payload: bytes) -> str:
-    sig_raw = _ed25519_sign(_b64.b64decode(key_path.read_text(encoding="utf-8").strip(), validate=True), payload)
+    sig_raw = _ed25519_sign(
+        _b64.b64decode(key_path.read_text(encoding="utf-8").strip(), validate=True),
+        payload,
+    )
     return _b64.b64encode(sig_raw).decode("ascii")
 
 
@@ -96,19 +94,27 @@ def _load_optional_module(module_name: str, file_path: Path):
     return mod
 
 
-verify_bundle_mod = _load_optional_module("kh_verify_bundle", SRC_DIR / "verify_bundle.py")
-eob_reconcile_mod = _load_optional_module("kh_eob_reconcile", SRC_DIR / "eob_reconcile.py")
-eob_reconciler_mod = _load_optional_module("kh_eob_reconciler", SRC_DIR / "eob_reconciler.py")
+verify_bundle_mod = _load_optional_module(
+    "kh_verify_bundle", SRC_DIR / "verify_bundle.py"
+)
+eob_reconcile_mod = _load_optional_module(
+    "kh_eob_reconcile", SRC_DIR / "eob_reconcile.py"
+)
+eob_reconciler_mod = _load_optional_module(
+    "kh_eob_reconciler", SRC_DIR / "eob_reconciler.py"
+)
 api_mod = _load_optional_module("kh_api", SRC_DIR / "api.py")
-
 
 
 try:
     from cryptography.exceptions import InvalidSignature as _CryptoInvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PrivateKey as _CryptoEd25519PrivateKey,
+    )
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PublicKey as _CryptoEd25519PublicKey,
     )
+
     _HAS_CRYPTOGRAPHY = True
 except ImportError:
     _HAS_CRYPTOGRAPHY = False
@@ -121,13 +127,14 @@ except ImportError:
             self._pub = pub_bytes
 
         @classmethod
-        def from_public_bytes(cls, data: bytes) -> "_FallbackPublicKey":
+        def from_public_bytes(cls, data: bytes) -> _FallbackPublicKey:
             if len(data) != 32:
                 raise ValueError("Ed25519 public key must be 32 bytes")
             return cls(data)
 
         def verify(self, sig: bytes, data: bytes) -> None:
             from src.crypto_boundary import verify_pure
+
             if not verify_pure(self._pub, sig, data):
                 raise _CryptoInvalidSignature("signature verification failed")
 
@@ -137,7 +144,7 @@ except ImportError:
             _, self._pub = _ed25519_keypair_from_seed(seed_bytes)
 
         @classmethod
-        def from_private_bytes(cls, data: bytes) -> "_FallbackPrivateKey":
+        def from_private_bytes(cls, data: bytes) -> _FallbackPrivateKey:
             if len(data) != 32:
                 raise ValueError("Ed25519 private key must be 32 bytes")
             return cls(data)
@@ -146,10 +153,18 @@ except ImportError:
             return _FallbackPublicKey(self._pub)
 
         def sign(self, data: bytes) -> bytes:
-            return _b64.b64decode(_sign_payload(
-                Path(f"/dev/shm/unused_{_hashlib.sha256(self._seed).hexdigest()[:12]}"),
-                data,
-            )) if False else _sign_raw_ed25519(self._seed, data)
+            return (
+                _b64.b64decode(
+                    _sign_payload(
+                        Path(
+                            f"/dev/shm/unused_{_hashlib.sha256(self._seed).hexdigest()[:12]}"
+                        ),
+                        data,
+                    )
+                )
+                if False
+                else _sign_raw_ed25519(self._seed, data)
+            )
 
     def _sign_raw_ed25519(seed: bytes, msg: bytes) -> bytes:
         _, pub_raw = _ed25519_keypair_from_seed(seed)
@@ -163,7 +178,10 @@ except ImportError:
         r = int.from_bytes(_hashlib.sha512(prefix + msg).digest(), "little") % _ED_L
         r_pt = _ed_scalar_mult(r, _ED_B)
         r_enc = _encode_ed_point(r_pt)
-        k = int.from_bytes(_hashlib.sha512(r_enc + pub_raw + msg).digest(), "little") % _ED_L
+        k = (
+            int.from_bytes(_hashlib.sha512(r_enc + pub_raw + msg).digest(), "little")
+            % _ED_L
+        )
         s = (r + k * a) % _ED_L
         return r_enc + s.to_bytes(32, "little")
 
@@ -173,11 +191,13 @@ except ImportError:
 
 
 try:
+    from cryptography.exceptions import InvalidSignature as _RealInvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PrivateKey as _RealEd25519PrivateKey,
+    )
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PublicKey as _RealEd25519PublicKey,
     )
-    from cryptography.exceptions import InvalidSignature as _RealInvalidSignature
 
     Ed25519PrivateKey = _RealEd25519PrivateKey
     Ed25519PublicKey = _RealEd25519PublicKey
@@ -189,13 +209,16 @@ except ImportError:  # pragma: no cover
     if "_CryptoInvalidSignature" in globals():
         InvalidSignature = _CryptoInvalidSignature
 
+
 def _sign_bundle(key_path: Path, bundle_path: Path) -> Path:
     raw = bundle_path.read_bytes()
     payload = json.loads(raw.decode("utf-8"))
     seq = payload.get("sequence")
     if not isinstance(seq, int) or isinstance(seq, bool):
         raise ValueError("bundle requires integer 'sequence'")
-    priv_bytes = base64.b64decode(key_path.read_text(encoding="utf-8").strip(), validate=True)
+    priv_bytes = base64.b64decode(
+        key_path.read_text(encoding="utf-8").strip(), validate=True
+    )
 
     priv_cls = globals().get("Ed25519PrivateKey")
     if priv_cls is None:
@@ -211,14 +234,24 @@ def _sign_bundle(key_path: Path, bundle_path: Path) -> Path:
     sig_path = bundle_path.with_suffix(".sig")
     sig_path.write_text(base64.b64encode(sig).decode("ascii") + "\n", encoding="utf-8")
     return sig_path
-def _verify_bundle(bundle_path: Path, sig_path: Path, pub_path: Path, min_sequence: int = 0) -> tuple[bool, str]:
+
+
+def _verify_bundle(
+    bundle_path: Path, sig_path: Path, pub_path: Path, min_sequence: int = 0
+) -> tuple[bool, str]:
     if verify_bundle_mod is not None and hasattr(verify_bundle_mod, "verify"):
-        return verify_bundle_mod.verify(bundle_path, sig_path, pub_path, min_sequence=min_sequence)
+        return verify_bundle_mod.verify(
+            bundle_path, sig_path, pub_path, min_sequence=min_sequence
+        )
     raw = bundle_path.read_bytes()
     try:
-        sig = base64.b64decode(sig_path.read_text(encoding="utf-8").strip(), validate=True)
+        sig = base64.b64decode(
+            sig_path.read_text(encoding="utf-8").strip(), validate=True
+        )
         pub = Ed25519PublicKey.from_public_bytes(
-            base64.b64decode(pub_path.read_text(encoding="utf-8").strip(), validate=True)
+            base64.b64decode(
+                pub_path.read_text(encoding="utf-8").strip(), validate=True
+            )
         )
     except ValueError as exc:
         return False, f"MALFORMED SIGNATURE OR KEY: {exc}"
@@ -299,6 +332,15 @@ def test_scan_never_invents_a_benchmark(tmp_path):
     if api_mod is None or not hasattr(api_mod, "scan"):
         pytest.skip("src/api.py not present in this repo layout")
     rates = tmp_path / "rates.json"
-    rates.write_text(json.dumps({"source": None, "as_of": None, "rates": {}}), encoding="utf-8")
-    assert json.loads(api_mod.scan("99284", 1240, str(rates)))["status"] == "no_benchmark"
-    assert json.loads(api_mod.scan("99284", 1240, str(tmp_path / "missing.json")))["status"] == "no_benchmark"
+    rates.write_text(
+        json.dumps({"source": None, "as_of": None, "rates": {}}), encoding="utf-8"
+    )
+    assert (
+        json.loads(api_mod.scan("99284", 1240, str(rates)))["status"] == "no_benchmark"
+    )
+    assert (
+        json.loads(api_mod.scan("99284", 1240, str(tmp_path / "missing.json")))[
+            "status"
+        ]
+        == "no_benchmark"
+    )

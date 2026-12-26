@@ -17,8 +17,8 @@ import json
 import os
 import re
 import sys
-from dataclasses import asdict, dataclass
 from collections.abc import Iterable, Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 DEFAULT_IGNORED_DIRS: frozenset[str] = frozenset(

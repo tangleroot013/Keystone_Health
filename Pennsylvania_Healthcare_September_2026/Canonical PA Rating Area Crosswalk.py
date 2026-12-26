@@ -15,12 +15,10 @@ PA_RATING_AREA_MAP = {
     "Mercer": 1,
     "Venango": 1,
     "Warren": 1,
-
     # Area 2: North Central Pennsylvania (3 counties)
     "Cameron": 2,
     "Elk": 2,
     "Potter": 2,
-
     # Area 3: Northeast Pennsylvania / Poconos (13 counties)
     "Bradford": 3,
     "Carbon": 3,
@@ -35,7 +33,6 @@ PA_RATING_AREA_MAP = {
     "Tioga": 3,
     "Wayne": 3,
     "Wyoming": 3,
-
     # Area 4: Pittsburgh Metro & Western PA (10 counties)
     "Allegheny": 4,
     "Armstrong": 4,
@@ -47,7 +44,6 @@ PA_RATING_AREA_MAP = {
     "Lawrence": 4,
     "Washington": 4,
     "Westmoreland": 4,
-
     # Area 5: Central West / Alleghenies (7 counties)
     "Bedford": 5,
     "Blair": 5,
@@ -56,7 +52,6 @@ PA_RATING_AREA_MAP = {
     "Huntingdon": 5,
     "Jefferson": 5,
     "Somerset": 5,
-
     # Area 6: Susquehanna Valley & Lehigh (10 counties)
     "Centre": 6,
     "Columbia": 6,
@@ -68,20 +63,17 @@ PA_RATING_AREA_MAP = {
     "Schuylkill": 6,
     "Snyder": 6,
     "Union": 6,
-
     # Area 7: South Central Pennsylvania (4 counties)
     "Adams": 7,
     "Berks": 7,
     "Lancaster": 7,
     "York": 7,
-
     # Area 8: Philadelphia Metro (5 counties)
     "Bucks": 8,
     "Chester": 8,
     "Delaware": 8,
     "Montgomery": 8,
     "Philadelphia": 8,
-
     # Area 9: Cumberland Valley & Central South (7 counties)
     "Cumberland": 9,
     "Dauphin": 9,

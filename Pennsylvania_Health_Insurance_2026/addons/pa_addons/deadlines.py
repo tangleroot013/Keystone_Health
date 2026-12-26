@@ -46,5 +46,9 @@ def compute_deadline(trigger_date: date, rule_key: str) -> dict[str, object]:
         deadline = date.fromordinal(trigger_date.toordinal() + int(rule["days"]))  # type: ignore[arg-type]
     else:
         deadline = _add_months(trigger_date, int(rule["months"]))  # type: ignore[arg-type]
-    return {"rule": rule_key, "trigger_date": trigger_date, "deadline": deadline,
-            "authority": rule["authority"]}
+    return {
+        "rule": rule_key,
+        "trigger_date": trigger_date,
+        "deadline": deadline,
+        "authority": rule["authority"],
+    }

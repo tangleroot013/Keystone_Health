@@ -31,7 +31,9 @@ class FdcpaLedgerRecord(CuratedLedgerBase):
     """15 U.S.C. §§ 1692e–1692g validation, representation, and collector checks."""
 
     statute_domain: Literal["FDCPA"] = "FDCPA"
-    collector_role: Literal["third_party_agency", "debt_buyer", "attorney_collector", "unknown"] = "unknown"
+    collector_role: Literal[
+        "third_party_agency", "debt_buyer", "attorney_collector", "unknown"
+    ] = "unknown"
     validation_notice_sent: bool | None = None
     dispute_window_flag: Literal["within_30d", "expired", "unknown"] = "unknown"
     representation_flags: tuple[str, ...] = field(default_factory=tuple)
@@ -42,7 +44,9 @@ class NoSurprisesActLedgerRecord(CuratedLedgerBase):
     """42 U.S.C. § 300gg-111 & 45 C.F.R. §§ 149.410, 149.420, 149.510, 149.610."""
 
     statute_domain: Literal["NSA"] = "NSA"
-    service_category: Literal["emergency", "non_emergency_ancillary", "air_ambulance", "other"] = "other"
+    service_category: Literal[
+        "emergency", "non_emergency_ancillary", "air_ambulance", "other"
+    ] = "other"
     qpa_decimal: Decimal | None = None
     idr_eligible: bool | None = None
     balance_bill_prohibited_flag: bool | None = None
@@ -75,7 +79,9 @@ class Irc501rLedgerRecord(CuratedLedgerBase):
 
     statute_domain: Literal["IRC_501R"] = "IRC_501R"
     hospital_org_hash: str = ""
-    fap_screening_status: Literal["screened", "pending", "not_documented", "unknown"] = "unknown"
+    fap_screening_status: Literal[
+        "screened", "pending", "not_documented", "unknown"
+    ] = "unknown"
     eca_flag: Literal["none_observed", "potential_eca", "unknown"] = "unknown"
     agb_cap_decimal: Decimal | None = None
 

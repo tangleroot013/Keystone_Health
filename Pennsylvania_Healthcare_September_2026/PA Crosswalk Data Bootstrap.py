@@ -75,6 +75,8 @@ PA_COUNTIES_CANONICAL = [
 ]
 
 # Deduplicate by FIPS code
-PA_COUNTIES_CLEAN = list({entry["fips"]: entry for entry in PA_COUNTIES_CANONICAL}.values())
+PA_COUNTIES_CLEAN = list(
+    {entry["fips"]: entry for entry in PA_COUNTIES_CANONICAL}.values()
+)
 
 __all__ = ["PA_COUNTIES_CANONICAL", "PA_COUNTIES_CLEAN"]

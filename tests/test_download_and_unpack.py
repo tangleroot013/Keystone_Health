@@ -7,11 +7,14 @@ import unittest
 import zipfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "download_and_unpack.sh"
 _tmp_env = os.environ.get("TMPDIR")
-TMP_BASE = Path(_tmp_env) if _tmp_env and Path(_tmp_env).is_dir() else Path(tempfile.gettempdir())
+TMP_BASE = (
+    Path(_tmp_env)
+    if _tmp_env and Path(_tmp_env).is_dir()
+    else Path(tempfile.gettempdir())
+)
 
 
 def _sha256(path: Path) -> str:
@@ -67,10 +70,19 @@ class DownloadAndUnpackTests(unittest.TestCase):
         with zipfile.ZipFile(zpath, "w") as z:
             z.write(src / "a.txt", "a.txt")
             z.write(src / "sub" / "b.txt", "sub/b.txt")
-        (self.tmp / "ok.zip.sha256").write_text(f"{_sha256(zpath)}  ok.zip\n", encoding="utf-8")
+        (self.tmp / "ok.zip.sha256").write_text(
+            f"{_sha256(zpath)}  ok.zip\n", encoding="utf-8"
+        )
 
         out = self.tmp / "out"
-        r = _run("--file", str(zpath), "--sha256", str(self.tmp / "ok.zip.sha256"), "--out", str(out))
+        r = _run(
+            "--file",
+            str(zpath),
+            "--sha256",
+            str(self.tmp / "ok.zip.sha256"),
+            "--out",
+            str(out),
+        )
         self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
         self.assertEqual((out / "a.txt").read_text(encoding="utf-8"), "hello\n")
         self.assertEqual((out / "sub" / "b.txt").read_text(encoding="utf-8"), "world\n")
@@ -78,7 +90,9 @@ class DownloadAndUnpackTests(unittest.TestCase):
 
     def test_auto_detect_sidecar_and_force(self) -> None:
         zpath = self._make_zip("side.zip", {"a.txt": b"hi\n"})
-        (self.tmp / "side.zip.sha256").write_text(_sha256(zpath) + "\n", encoding="utf-8")
+        (self.tmp / "side.zip.sha256").write_text(
+            _sha256(zpath) + "\n", encoding="utf-8"
+        )
         out = self.tmp / "out"
         out.mkdir()
         (out / "old.txt").write_text("old", encoding="utf-8")

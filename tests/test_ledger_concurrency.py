@@ -20,9 +20,7 @@ class TestSQLiteLedgerConcurrency(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def _record(
-        self, worker_id: int, seq: int, *, shared: bool = False
-    ) -> ClaimRecord:
+    def _record(self, worker_id: int, seq: int, *, shared: bool = False) -> ClaimRecord:
         if shared:
             return ClaimRecord(
                 claim_id=f"CLM-SHARED-{worker_id}",
@@ -46,16 +44,16 @@ class TestSQLiteLedgerConcurrency(unittest.TestCase):
     def _worker(
         self, worker_id: int, *, shared: bool = False, items: int = 25
     ) -> dict[str, int]:
-        records = [
-            self._record(worker_id, seq, shared=shared) for seq in range(items)
-        ]
+        records = [self._record(worker_id, seq, shared=shared) for seq in range(items)]
         with IdempotentClaimLedger(str(self.db_path)) as ledger:
             return ledger.ingest_batch(records)
 
     def test_concurrent_unique_writes_succeed_without_lock_errors(self) -> None:
         workers, items = 8, 25
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            outcomes = list(pool.map(lambda w: self._worker(w, items=items), range(workers)))
+            outcomes = list(
+                pool.map(lambda w: self._worker(w, items=items), range(workers))
+            )
 
         self.assertEqual(sum(o["inserted"] for o in outcomes), workers * items)
         self.assertEqual(sum(o["duplicates"] for o in outcomes), 0)
@@ -70,13 +68,13 @@ class TestSQLiteLedgerConcurrency(unittest.TestCase):
         workers, items = 8, 25
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             outcomes = list(
-                pool.map(lambda w: self._worker(w, shared=True, items=items), range(workers))
+                pool.map(
+                    lambda w: self._worker(w, shared=True, items=items), range(workers)
+                )
             )
 
         self.assertEqual(sum(o["inserted"] for o in outcomes), 1)
-        self.assertEqual(
-            sum(o["duplicates"] for o in outcomes), workers * items - 1
-        )
+        self.assertEqual(sum(o["duplicates"] for o in outcomes), workers * items - 1)
         with sqlite3.connect(self.db_path) as conn:
             stored = conn.execute("SELECT COUNT(*) FROM ingested_claims").fetchone()[0]
         self.assertEqual(stored, 1)

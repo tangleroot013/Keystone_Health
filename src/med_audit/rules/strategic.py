@@ -8,7 +8,6 @@ from ..models import AuditFinding, SanitizedClaim
 from ..registry import default_registry
 from ..text_security import rationale_is_vague
 
-
 STRATEGIC_CARC_RARC_PAIRS = {
     ("CO-50", "N130"),  # med-necessity denial, no specific policy cited
     ("CO-11", "N130"),  # coding mismatch, no specific defect

@@ -51,9 +51,9 @@ class CollectorTrack(str, Enum):
 class NoticeTemplateCode(str, Enum):
     TEMPLATE_A1 = "TEMPLATE_A1"  # FDCPA 15 U.S.C. § 1692g (+30d)
     TEMPLATE_A2 = "TEMPLATE_A2"  # PA FCEUA 73 P.S. § 2270.4 (+30d)
-    TEMPLATE_B = "TEMPLATE_B"    # 42 Pa.C.S. § 5525(a) time-barred (+14d)
-    TEMPLATE_C = "TEMPLATE_C"    # No Surprises Act 45 CFR § 149.30/149.410 (+30d)
-    TEMPLATE_D = "TEMPLATE_D"    # IRC § 501(r)(6) ECA moratorium (+120d)
+    TEMPLATE_B = "TEMPLATE_B"  # 42 Pa.C.S. § 5525(a) time-barred (+14d)
+    TEMPLATE_C = "TEMPLATE_C"  # No Surprises Act 45 CFR § 149.30/149.410 (+30d)
+    TEMPLATE_D = "TEMPLATE_D"  # IRC § 501(r)(6) ECA moratorium (+120d)
 
 
 class ClaimStatus(str, Enum):
@@ -146,7 +146,9 @@ def evaluate_pa_sol(
     only tolling events on or after the active clock start extend the deadline.
     """
     check_date = as_of_date or date.today()
-    base_date = sol.accrual_date or sol.breach_date or sol.contract_date or fallback_date
+    base_date = (
+        sol.accrual_date or sol.breach_date or sol.contract_date or fallback_date
+    )
 
     valid_revivals = [ev.date for ev in sol.revival_events if ev.date <= check_date]
     if valid_revivals:
@@ -157,9 +159,7 @@ def evaluate_pa_sol(
         revived = False
 
     tolling_days = sum(
-        ev.days
-        for ev in sol.tolling_events
-        if effective_start <= ev.date <= check_date
+        ev.days for ev in sol.tolling_events if effective_start <= ev.date <= check_date
     )
 
     deadline = _add_years_safe(effective_start, PA_CONTRACT_SOL_YEARS) + timedelta(
@@ -291,9 +291,14 @@ else:
             if not isinstance(self.claim_id, str) or not self.claim_id.strip():
                 raise ValueError("claim_id must be a non-empty string")
             object.__setattr__(
-                self, "patient_pseudonym", self.validate_pseudonym(self.patient_pseudonym)
+                self,
+                "patient_pseudonym",
+                self.validate_pseudonym(self.patient_pseudonym),
             )
-            if not isinstance(self.facility_name, str) or not self.facility_name.strip():
+            if (
+                not isinstance(self.facility_name, str)
+                or not self.facility_name.strip()
+            ):
                 raise ValueError("facility_name must be a non-empty string")
             object.__setattr__(
                 self, "collector_track", CollectorTrack(self.collector_track)
@@ -308,7 +313,9 @@ else:
                 )
             if isinstance(self.response_deadline, str):
                 object.__setattr__(
-                    self, "response_deadline", date.fromisoformat(self.response_deadline)
+                    self,
+                    "response_deadline",
+                    date.fromisoformat(self.response_deadline),
                 )
             billed = float(self.billed_amount)
             allowed = float(self.allowed_amount)
@@ -326,7 +333,7 @@ else:
             return v
 
         @classmethod
-        def model_validate(cls, data: Mapping[str, Any]) -> "ClaimsRegistrySchema":
+        def model_validate(cls, data: Mapping[str, Any]) -> ClaimsRegistrySchema:
             return cls(**data)
 
         def model_dump(self, *, mode: str = "python") -> dict[str, Any]:
@@ -376,9 +383,7 @@ class OrEngine:
     ) -> AuditReport:
         audit_date = as_of_date or date.today()
         track = self.resolve_collector_track(claim)
-        sol_eval = evaluate_pa_sol(
-            claim.sol, claim.service_date, as_of_date=audit_date
-        )
+        sol_eval = evaluate_pa_sol(claim.sol, claim.service_date, as_of_date=audit_date)
         findings: list[AuditFinding] = []
 
         # 1. Pennsylvania 4-year Statute of Limitations (42 Pa.C.S. § 5525(a))
@@ -477,7 +482,10 @@ class OrEngine:
                 fdcpa_issues.append(
                     f"{col.contacts_last_7_days} contacts in 7 days (>7 cap)"
                 )
-            if col.cease_request_date is not None and col.last_activity_date is not None:
+            if (
+                col.cease_request_date is not None
+                and col.last_activity_date is not None
+            ):
                 if col.last_activity_date > col.cease_request_date:
                     fdcpa_issues.append("contact continued after cease-and-desist date")
             if fdcpa_issues:
@@ -486,7 +494,9 @@ class OrEngine:
                         rule_id="FDCPA-1692G",
                         severity=FindingSeverity.HIGH,
                         statute="15 U.S.C. § 1692g; 12 C.F.R. § 1006.14",
-                        summary="Third-party collector violation: " + ", ".join(fdcpa_issues) + ".",
+                        summary="Third-party collector violation: "
+                        + ", ".join(fdcpa_issues)
+                        + ".",
                         template_code=NoticeTemplateCode.TEMPLATE_A1,
                     )
                 )

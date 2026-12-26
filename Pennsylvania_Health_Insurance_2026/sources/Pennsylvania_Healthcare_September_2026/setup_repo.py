@@ -19,7 +19,7 @@ import subprocess
 REPO_NAME = "pennsylvania-health-insurance-audit-2026"
 BASE_DIR = os.path.join(os.getcwd(), REPO_NAME)
 
-DATA_RATES_CSV = 'carrier_name,approved_rate_change,market_segment,primary_rating_areas\nAmbetter (Centene),+37.8%,Individual,1-9\nKeystone Health Plan Central,+22.4%,Individual,6;7;9\nKeystone Health Plan East,+22.0%,Individual,8\nUPMC Health Plan,+24.8%,Individual,1;4;5\nHighmark Inc.,+17.7%,Individual,1;2;4;5;6;7;9\nHighmark Benefits Group,+18.4%,Individual,3;8\nGeisinger Health Plan,+11.6%,Individual,2;3;5;6;7;9\nCapital Advantage Assurance,+24.6%,Individual,6;7;9\nPartners Insurance Co.,-10.1%,Individual,3;6;8\n'
+DATA_RATES_CSV = "carrier_name,approved_rate_change,market_segment,primary_rating_areas\nAmbetter (Centene),+37.8%,Individual,1-9\nKeystone Health Plan Central,+22.4%,Individual,6;7;9\nKeystone Health Plan East,+22.0%,Individual,8\nUPMC Health Plan,+24.8%,Individual,1;4;5\nHighmark Inc.,+17.7%,Individual,1;2;4;5;6;7;9\nHighmark Benefits Group,+18.4%,Individual,3;8\nGeisinger Health Plan,+11.6%,Individual,2;3;5;6;7;9\nCapital Advantage Assurance,+24.6%,Individual,6;7;9\nPartners Insurance Co.,-10.1%,Individual,3;6;8\n"
 
 DATA_RATING_AREAS_CSV = 'rating_area_id,primary_hub,constituent_counties\n1,Northwest,"Clarion, Crawford, Erie, Forest, McKean, Mercer, Venango, Warren"\n2,Northern Tier Central,"Cameron, Elk, Potter"\n3,Northeast & Susquehanna Valley,"Bradford, Carbon, Clinton, Lackawanna, Luzerne, Lycoming, Monroe, Pike, Sullivan, Susquehanna, Tioga, Wayne, Wyoming"\n4,Pittsburgh Metro / Greater Western PA,"Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Indiana, Lawrence, Washington, Westmoreland"\n5,Central / Laurel Highlands,"Bedford, Blair, Cambria, Clearfield, Huntingdon, Jefferson, Somerset"\n6,Central / Lehigh Valley,"Centre, Columbia, Lehigh, Mifflin, Montour, Northampton, Northumberland, Schuylkill, Snyder, Union"\n7,South Central Border & Berks,"Adams, Berks, Lancaster, York"\n8,Philadelphia Metropolitan Area,"Bucks, Chester, Delaware, Montgomery, Philadelphia"\n9,Capital Region,"Cumberland, Dauphin, Franklin, Fulton, Juniata, Lebanon, Perry"\n'
 
@@ -35,7 +35,9 @@ LICENSE_TEXT = 'MIT License\n\nCopyright (c) 2026 Pennsylvania Health Insurance 
 def run_command(cmd, cwd=None):
     """Executes shell command and prints status."""
     try:
-        res = subprocess.run(cmd, shell=True, check=True, cwd=cwd, capture_output=True, text=True)
+        res = subprocess.run(
+            cmd, shell=True, check=True, cwd=cwd, capture_output=True, text=True
+        )
         print(f"[OK] {cmd}")
         return res.stdout
     except subprocess.CalledProcessError as e:
@@ -92,7 +94,10 @@ def build_repository():
     print("\nConfiguring Git repository...")
     run_command("git init", cwd=BASE_DIR)
     run_command("git add .", cwd=BASE_DIR)
-    run_command('git commit -m "Initial commit: Verified 2026 PA Health Insurance Audit Framework"', cwd=BASE_DIR)
+    run_command(
+        'git commit -m "Initial commit: Verified 2026 PA Health Insurance Audit Framework"',
+        cwd=BASE_DIR,
+    )
 
     print(f"\nSetup complete! Repository ready at:\n   {BASE_DIR}\n")
 

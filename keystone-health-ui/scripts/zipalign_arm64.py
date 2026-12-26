@@ -20,7 +20,7 @@ ALIGNMENT_EXTRA_ID = 0xD935  # same extra-field id the native zipalign uses
 PAGE_ALIGN = 4096
 
 
-def _fail(message: str) -> "NoReturn":  # noqa: F821
+def _fail(message: str) -> NoReturn:  # noqa: F821
     print(f"zipalign_arm64: {message}", file=sys.stderr)
     sys.exit(1)
 
@@ -29,7 +29,9 @@ def parse_eocd(data: bytes) -> tuple[int, int, int, int]:
     idx = data.rfind(b"PK\x05\x06")
     if idx < 0:
         _fail("not a zip archive (EOCD not found)")
-    _, _, _, _, n_total, cd_size, cd_offset, _ = struct.unpack_from("<4s4H2LH", data, idx)
+    _, _, _, _, n_total, cd_size, cd_offset, _ = struct.unpack_from(
+        "<4s4H2LH", data, idx
+    )
     if n_total == 0xFFFF or cd_size == 0xFFFFFFFF or cd_offset == 0xFFFFFFFF:
         _fail("ZIP64 archives are not supported")
     return idx, n_total, cd_size, cd_offset
@@ -43,14 +45,29 @@ def iter_central_entries(data: bytes, cd_offset: int, n_total: int):
         if sig != b"PK\x01\x02":
             _fail("corrupt central directory")
         (
-            _, _, _, _, _, _, _, _, _, nlen, elen, clen, _, _, _, offset,
+            _,
+            _,
+            _,
+            _,
+            _,
+            _,
+            _,
+            _,
+            _,
+            nlen,
+            elen,
+            clen,
+            _,
+            _,
+            _,
+            offset,
         ) = fields[1:]
         entry_len = 46 + nlen + elen + clen
         yield {
             "cd_pos": pos,
             "cd_len": entry_len,
             "offset": offset,
-            "name": data[pos + 46: pos + 46 + nlen],
+            "name": data[pos + 46 : pos + 46 + nlen],
         }
         pos += entry_len
 
@@ -82,20 +99,34 @@ def rebuild(data: bytes) -> bytes:
     new_offsets: list[int] = []
     for entry in entries:
         lh = entry["offset"]
-        header = data[lh: lh + 30]
+        header = data[lh : lh + 30]
         (
-            sig, version, flags, method, mod_time, mod_date, crc, comp_size, uncomp_size, nlen, elen,
+            sig,
+            version,
+            flags,
+            method,
+            mod_time,
+            mod_date,
+            crc,
+            comp_size,
+            uncomp_size,
+            nlen,
+            elen,
         ) = struct.unpack("<4s5H3L2H", header)
         if sig != b"PK\x03\x04":
             _fail(f"corrupt local header for {entry['name']!r}")
-        name = data[lh + 30: lh + 30 + nlen]
-        extra = data[lh + 30 + nlen: lh + 30 + nlen + elen]
-        payload = data[lh + 30 + nlen + elen: lh + 30 + nlen + elen + comp_size]
+        name = data[lh + 30 : lh + 30 + nlen]
+        extra = data[lh + 30 + nlen : lh + 30 + nlen + elen]
+        payload = data[lh + 30 + nlen + elen : lh + 30 + nlen + elen + comp_size]
 
         descriptor = b""
         if flags & 0x08:  # sizes live in a trailing data descriptor
             dpos = lh + 30 + nlen + elen + comp_size
-            descriptor = data[dpos: dpos + 16] if data[dpos: dpos + 4] == b"PK\x07\x08" else data[dpos: dpos + 12]
+            descriptor = (
+                data[dpos : dpos + 16]
+                if data[dpos : dpos + 4] == b"PK\x07\x08"
+                else data[dpos : dpos + 12]
+            )
 
         target = PAGE_ALIGN if (name.endswith(b".so") and method == 0) else 4
         base = len(out) + 30 + nlen + len(extra)
@@ -104,26 +135,40 @@ def rebuild(data: bytes) -> bytes:
             pad += target  # an extra field needs at least its 4-byte header
         new_extra = extra
         if pad:
-            new_extra = extra + struct.pack("<HH", ALIGNMENT_EXTRA_ID, pad - 4) + b"\x00" * (pad - 4)
+            new_extra = (
+                extra
+                + struct.pack("<HH", ALIGNMENT_EXTRA_ID, pad - 4)
+                + b"\x00" * (pad - 4)
+            )
 
         new_offsets.append(len(out))
         out += struct.pack(
-            "<4s5H3L2H", sig, version, flags, method, mod_time, mod_date, crc,
-            comp_size, uncomp_size, nlen, len(new_extra),
+            "<4s5H3L2H",
+            sig,
+            version,
+            flags,
+            method,
+            mod_time,
+            mod_date,
+            crc,
+            comp_size,
+            uncomp_size,
+            nlen,
+            len(new_extra),
         )
         out += name + new_extra + payload + descriptor
 
     cd_start = len(out)
     for entry, new_offset in zip(entries, new_offsets):
-        raw = bytearray(data[entry["cd_pos"]: entry["cd_pos"] + entry["cd_len"]])
+        raw = bytearray(data[entry["cd_pos"] : entry["cd_pos"] + entry["cd_len"]])
         struct.pack_into("<L", raw, 42, new_offset)
         out += raw
     cd_size = len(out) - cd_start
 
-    eocd = bytearray(data[eocd_idx: eocd_idx + 22])
+    eocd = bytearray(data[eocd_idx : eocd_idx + 22])
     struct.pack_into("<L", eocd, 12, cd_size)
     struct.pack_into("<L", eocd, 16, cd_start)
-    out += eocd + data[eocd_idx + 22:]
+    out += eocd + data[eocd_idx + 22 :]
     return bytes(out)
 
 
@@ -135,7 +180,9 @@ def main(argv: list[str]) -> int:
         problems = alignment_report(data)
         if problems:
             for name, off, target in problems[:10]:
-                print(f"{name}: data offset {off} not {target}-aligned", file=sys.stderr)
+                print(
+                    f"{name}: data offset {off} not {target}-aligned", file=sys.stderr
+                )
             return 1
         print("aligned: OK")
         return 0

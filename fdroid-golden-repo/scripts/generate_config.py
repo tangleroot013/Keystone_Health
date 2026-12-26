@@ -70,7 +70,9 @@ def validate_payload(payload: object) -> dict[str, Any]:
         fingerprint = repo.get("fingerprint")
         tags = repo.get("tags", [])
 
-        _require(isinstance(name, str) and bool(name.strip()), f"{where}.name is required")
+        _require(
+            isinstance(name, str) and bool(name.strip()), f"{where}.name is required"
+        )
         _require(
             isinstance(url, str) and url.startswith("https://"),
             f"{where}.url must be an https URL",

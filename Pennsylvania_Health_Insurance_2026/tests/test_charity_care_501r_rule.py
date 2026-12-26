@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import pytest
 
+import pytest
 from src.rules_ns501r import CharityCare501rRule
 from src.sol_rule import FindingSeverity
 
@@ -66,9 +66,11 @@ def test_501r_no_eca_initiated_returns_none() -> None:
 
 def test_501r_rejects_invalid_moratorium_and_window_invariants() -> None:
     with pytest.raises(ValueError):
-        CharityCare501rRule(moratorium_days=0).validate_invariants("charity_care_501r_check", "test")
-
-    with pytest.raises(ValueError):
-        CharityCare501rRule(moratorium_days=120, fap_application_window_days=90).validate_invariants(
+        CharityCare501rRule(moratorium_days=0).validate_invariants(
             "charity_care_501r_check", "test"
         )
+
+    with pytest.raises(ValueError):
+        CharityCare501rRule(
+            moratorium_days=120, fap_application_window_days=90
+        ).validate_invariants("charity_care_501r_check", "test")

@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import json
 import math
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 SCHEMA_VERSION = "1.3"
 VALID_RECORD_TYPES = ("stratified_slice", "pooled_total")
@@ -107,9 +108,7 @@ def build_overturn_record(
     if resolved_n > total_n:
         raise SchemaValidationError("resolved_appeals cannot exceed total_appeals")
     if overturned_n > resolved_n:
-        raise SchemaValidationError(
-            "overturned_appeals cannot exceed resolved_appeals"
-        )
+        raise SchemaValidationError("overturned_appeals cannot exceed resolved_appeals")
 
     if upheld_appeals is None:
         upheld_n = resolved_n - overturned_n
@@ -214,7 +213,11 @@ def validate_record(record: dict[str, Any]) -> None:
 
     strata = record.get("strata")
     strata_key = record.get("strata_key")
-    if not isinstance(strata, dict) or not isinstance(strata_key, str) or not strata_key:
+    if (
+        not isinstance(strata, dict)
+        or not isinstance(strata_key, str)
+        or not strata_key
+    ):
         raise SchemaValidationError(
             "Record must include strata dict and non-empty strata_key"
         )
@@ -226,9 +229,7 @@ def validate_record(record: dict[str, Any]) -> None:
     counts = record.get("counts")
     if not isinstance(counts, dict):
         raise SchemaValidationError("Record must include counts dict")
-    total_n = _require_non_neg_int(
-        counts.get("total_appeals"), "counts.total_appeals"
-    )
+    total_n = _require_non_neg_int(counts.get("total_appeals"), "counts.total_appeals")
     resolved_n = _require_non_neg_int(
         counts.get("resolved_appeals"), "counts.resolved_appeals"
     )
@@ -288,7 +289,11 @@ def validate_record(record: dict[str, Any]) -> None:
     if not isinstance(warnings, list):
         raise SchemaValidationError("Record must include warnings list")
     for item in warnings:
-        if not isinstance(item, dict) or not item.get("code") or not item.get("message"):
+        if (
+            not isinstance(item, dict)
+            or not item.get("code")
+            or not item.get("message")
+        ):
             raise SchemaValidationError(
                 "Each warning must include non-empty code and message"
             )
@@ -325,11 +330,7 @@ def detect_stratum_reversals(
     by_context: dict[tuple[tuple[str, str], ...], dict[str, dict[str, Any]]] = {}
     for rec in active_records:
         context_items = tuple(
-            sorted(
-                (k, v)
-                for k, v in rec["strata"].items()
-                if k != compare_dimension
-            )
+            sorted((k, v) for k, v in rec["strata"].items() if k != compare_dimension)
         )
         entity = rec["strata"][compare_dimension]
         by_context.setdefault(context_items, {})[entity] = rec
@@ -488,9 +489,7 @@ def build_summary_payload(
 
     total_appeals = sum(r["counts"]["total_appeals"] for r in slice_records)
     resolved_appeals = sum(r["counts"]["resolved_appeals"] for r in slice_records)
-    overturned_appeals = sum(
-        r["counts"]["overturned_appeals"] for r in slice_records
-    )
+    overturned_appeals = sum(r["counts"]["overturned_appeals"] for r in slice_records)
     upheld_appeals = sum(r["counts"]["upheld_appeals"] for r in slice_records)
 
     pooled_total = build_overturn_record(
@@ -614,9 +613,7 @@ def validate_summary(summary: dict[str, Any]) -> None:
         raise SchemaValidationError("Summary requires pooled_total dict")
     validate_record(pooled)
     if pooled["record_type"] != "pooled_total":
-        raise SchemaValidationError(
-            "pooled_total must have record_type 'pooled_total'"
-        )
+        raise SchemaValidationError("pooled_total must have record_type 'pooled_total'")
 
     corr = summary.get("correlation")
     if not isinstance(corr, dict):
@@ -624,10 +621,11 @@ def validate_summary(summary: dict[str, Any]) -> None:
     corr_status = corr.get("status")
     if corr_status not in VALID_CORR_STATUSES:
         raise SchemaValidationError(f"Invalid correlation status: {corr_status!r}")
-    coeff = _optional_finite_float(
-        corr.get("coefficient"), "correlation.coefficient"
-    )
-    if corr_status in ("insufficient_sample", "zero_variance", "no_data") and coeff is not None:
+    coeff = _optional_finite_float(corr.get("coefficient"), "correlation.coefficient")
+    if (
+        corr_status in ("insufficient_sample", "zero_variance", "no_data")
+        and coeff is not None
+    ):
         raise SchemaValidationError(
             f"correlation.coefficient must be None when status is {corr_status!r}"
         )
@@ -670,12 +668,8 @@ def validate_summary(summary: dict[str, Any]) -> None:
         )
     for key, value in rev_by_dim.items():
         if not isinstance(key, str):
-            raise SchemaValidationError(
-                "reversals_by_dimension keys must be strings"
-            )
-        _require_non_neg_int(
-            value, f"simpsons_paradox.reversals_by_dimension.{key}"
-        )
+            raise SchemaValidationError("reversals_by_dimension keys must be strings")
+        _require_non_neg_int(value, f"simpsons_paradox.reversals_by_dimension.{key}")
 
     slice_summary = summary.get("slice_summary")
     if not isinstance(slice_summary, dict):

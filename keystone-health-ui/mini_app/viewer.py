@@ -89,12 +89,16 @@ def preview_artifact(
     bounds: ExportBounds = ExportBounds(),
     permissions: MiniAppPermissions = MiniAppPermissions(),
 ) -> list[str]:
-    text = _read_bounded_utf8(export_dir, rel_path, bounds=bounds, permissions=permissions)
+    text = _read_bounded_utf8(
+        export_dir, rel_path, bounds=bounds, permissions=permissions
+    )
     lines: list[str] = []
     for line_no, raw_line in enumerate(text.splitlines(), start=1):
         if len(lines) >= bounds.max_preview_lines:
             break
-        clean = "".join(ch if (ord(ch) >= 32 and ord(ch) != 127) else "?" for ch in raw_line)
+        clean = "".join(
+            ch if (ord(ch) >= 32 and ord(ch) != 127) else "?" for ch in raw_line
+        )
         if len(clean) > bounds.max_line_chars:
             raise BoundsValidationError(
                 f"Line {line_no} in {rel_path} exceeds max_line_chars={bounds.max_line_chars}"
@@ -110,7 +114,9 @@ def verify_artifacts(
     permissions: MiniAppPermissions = MiniAppPermissions(),
 ) -> list[ArtifactVerification]:
     permissions.require_local_read()
-    return verify_export_manifest(export_dir=export_dir, manifest_path=manifest_path, bounds=bounds)
+    return verify_export_manifest(
+        export_dir=export_dir, manifest_path=manifest_path, bounds=bounds
+    )
 
 
 def _scalar_to_text(value: Any, max_chars: int) -> str:
@@ -130,7 +136,9 @@ def format_jsonl_audit_records(
     bounds: ExportBounds = ExportBounds(),
     permissions: MiniAppPermissions = MiniAppPermissions(),
 ) -> list[FormattedAuditRecord]:
-    text = _read_bounded_utf8(export_dir, rel_path, bounds=bounds, permissions=permissions)
+    text = _read_bounded_utf8(
+        export_dir, rel_path, bounds=bounds, permissions=permissions
+    )
     records: list[FormattedAuditRecord] = []
 
     for line_no, raw_line in enumerate(text.splitlines(), start=1):
@@ -204,7 +212,9 @@ def _span_attr(attrs: list[tuple[str, str | None]], name: str, maximum: int) -> 
 
 
 class _RateTableParser(HTMLParser):
-    def __init__(self, max_tables: int, max_rows: int, max_cols: int, max_cell_chars: int) -> None:
+    def __init__(
+        self, max_tables: int, max_rows: int, max_cols: int, max_cell_chars: int
+    ) -> None:
         super().__init__(convert_charrefs=True)
         self.max_tables = max_tables
         self.max_rows = max_rows
@@ -285,7 +295,9 @@ class _RateTableParser(HTMLParser):
         if not self._in_row:
             return
         self._commit_cell()
-        merged = sorted(self._row_active_cells + self._cur_row_cells, key=lambda pair: pair[0])
+        merged = sorted(
+            self._row_active_cells + self._cur_row_cells, key=lambda pair: pair[0]
+        )
         texts = [text for _, text in merged]
         if any(text for text in texts):
             # Rows whose cells are all blank are skipped so they never consume
@@ -409,17 +421,23 @@ def format_rate_filing_tables(
     bounds: ExportBounds = ExportBounds(),
     permissions: MiniAppPermissions = MiniAppPermissions(),
 ) -> list[RateTableSummary]:
-    text = _read_bounded_utf8(export_dir, rel_path, bounds=bounds, permissions=permissions)
+    text = _read_bounded_utf8(
+        export_dir, rel_path, bounds=bounds, permissions=permissions
+    )
     return format_rate_filing_tables_from_text(text, bounds=bounds)
 
 
-def render_rate_tables_text(tables: list[RateTableSummary], max_lines: int = 50) -> list[str]:
+def render_rate_tables_text(
+    tables: list[RateTableSummary], max_lines: int = 50
+) -> list[str]:
     lines: list[str] = []
     for tbl in tables:
         if len(lines) >= max_lines:
             break
         header_line = " | ".join(tbl.headers) if tbl.headers else ""
-        lines.append(f"[Table {tbl.table_index}]" + (f" {header_line}" if header_line else ""))
+        lines.append(
+            f"[Table {tbl.table_index}]" + (f" {header_line}" if header_line else "")
+        )
         for row in tbl.rows:
             if len(lines) >= max_lines:
                 break

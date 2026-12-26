@@ -1,5 +1,6 @@
 """Put the addons/ directory on sys.path so `pa_addons` is importable
 regardless of pytest's rootdir resolution."""
+
 import sys
 from pathlib import Path
 

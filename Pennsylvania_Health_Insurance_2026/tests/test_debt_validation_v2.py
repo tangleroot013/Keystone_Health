@@ -4,6 +4,7 @@ Hard gate: the bracket-token multiset of the published letter must equal
 the multiset declared in the v2 schema. Soft items (underscore blanks) are
 not enforced here.
 """
+
 import json
 import re
 from collections import Counter
@@ -16,7 +17,9 @@ LETTER = REPO / "templates/Formal Debt Validation & Statutory Dispute Notice.txt
 
 
 def _load():
-    return json.loads(SCHEMA.read_text(encoding="utf-8")), LETTER.read_text(encoding="utf-8")
+    return json.loads(SCHEMA.read_text(encoding="utf-8")), LETTER.read_text(
+        encoding="utf-8"
+    )
 
 
 TOKEN_RE = re.compile(r"\[[^\]]+\]", re.DOTALL)
@@ -47,8 +50,12 @@ def test_shared_tokens_declared_positionally():
         occs = sorted(flds[fid]["occurrence"] for fid in coll["fields"])
         assert occs == [1, 2], (coll["token"], occs)
         total = len(coll["fields"])
-        n = sum(1 for _ in re.finditer(re.escape(coll["token"]),
-                                       LETTER.read_text(encoding="utf-8")))
+        n = sum(
+            1
+            for _ in re.finditer(
+                re.escape(coll["token"]), LETTER.read_text(encoding="utf-8")
+            )
+        )
         assert total == n, (coll["token"], total, n)
 
 

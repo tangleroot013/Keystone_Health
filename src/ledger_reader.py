@@ -12,10 +12,10 @@ Standard library only.  This module is technical tooling, not legal advice.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Iterable, Iterator, Sequence
 
 REQUIRED_LEDGER_COLUMNS: frozenset[str] = frozenset(
     {
@@ -98,9 +98,7 @@ def _parse_exact_decimal(
     return parsed
 
 
-def _parse_violations(
-    raw_violations: object, line_number: int
-) -> list[dict[str, str]]:
+def _parse_violations(raw_violations: object, line_number: int) -> list[dict[str, str]]:
     if not isinstance(raw_violations, list):
         raise LedgerValidationError(
             f"Line {line_number}: field 'violations' must be a list."

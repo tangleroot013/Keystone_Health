@@ -98,7 +98,12 @@ class RateTableTests(unittest.TestCase):
             self.table.get("99214", date(2028, 1, 1))
 
     def test_invalid_table_shapes(self) -> None:
-        for bad in ([], {"metadata": {}}, {"rates": {}}, {"metadata": {}, "rates": {}, "x": 1}):
+        for bad in (
+            [],
+            {"metadata": {}},
+            {"rates": {}},
+            {"metadata": {}, "rates": {}, "x": 1},
+        ):
             with self.subTest(bad=bad):
                 with self.assertRaises(RateRegistryError):
                     RateTable.from_dict(bad)
@@ -172,9 +177,16 @@ class GpciRegistryTests(unittest.TestCase):
         with self.assertRaises(RateRegistryError):
             self.registry.get("RA10")
         with self.assertRaises(RateRegistryError):
-            GpciEntry("RA3", Decimal("1.0"), Decimal("0.9"), Decimal("0.9"), "PY2027", "rumored")
+            GpciEntry(
+                "RA3",
+                Decimal("1.0"),
+                Decimal("0.9"),
+                Decimal("0.9"),
+                "PY2027",
+                "rumored",
+            )
         with self.assertRaises(RateRegistryError):
-            GpciEntry("RA3", Decimal("0"), Decimal("0.9"), Decimal("0.9"), "PY2027")
+            GpciEntry("RA3", Decimal(0), Decimal("0.9"), Decimal("0.9"), "PY2027")
         with self.assertRaises(RateRegistryError):
             GpciRegistry.from_list([])
         with self.assertRaises(RateRegistryError):
@@ -182,16 +194,35 @@ class GpciRegistryTests(unittest.TestCase):
 
     def test_verified_requires_locality_and_floor_provenance(self) -> None:
         with self.assertRaises(RateRegistryError):
-            GpciEntry("RA3", Decimal("1.0"), Decimal("0.9"), Decimal("0.9"), "PY2027", "verified")
-        with self.assertRaises(RateRegistryError):
             GpciEntry(
-                "RA3", Decimal("1.0"), Decimal("0.9"), Decimal("0.9"), "PY2027",
-                "verified", mac="TEST-MAC", locality_number="01",
+                "RA3",
+                Decimal("1.0"),
+                Decimal("0.9"),
+                Decimal("0.9"),
+                "PY2027",
+                "verified",
             )
         with self.assertRaises(RateRegistryError):
             GpciEntry(
-                "RA3", Decimal("1.0"), Decimal("0.9"), Decimal("0.9"), "PY2027",
-                "verified", mac="TEST-MAC", locality_number="01",
+                "RA3",
+                Decimal("1.0"),
+                Decimal("0.9"),
+                Decimal("0.9"),
+                "PY2027",
+                "verified",
+                mac="TEST-MAC",
+                locality_number="01",
+            )
+        with self.assertRaises(RateRegistryError):
+            GpciEntry(
+                "RA3",
+                Decimal("1.0"),
+                Decimal("0.9"),
+                Decimal("0.9"),
+                "PY2027",
+                "verified",
+                mac="TEST-MAC",
+                locality_number="01",
                 work_gpci_floor_applied="yes",  # type: ignore[arg-type]
             )
 
@@ -212,7 +243,7 @@ class VarianceTests(unittest.TestCase):
                 critical_min_ratio=Decimal("0.4"),
             )
         with self.assertRaises(RateRegistryError):
-            VarianceThresholds(critical_min_ratio=Decimal("-1"))
+            VarianceThresholds(critical_min_ratio=Decimal(-1))
 
     def test_benchmark_variance_carries_provenance(self) -> None:
         result = evaluate_benchmark_variance(
@@ -274,14 +305,22 @@ class RateVarianceWiringTests(unittest.TestCase):
             is_facility=False,
             service_date=date(2026, 6, 1),
         )
-        baseline = evaluate_rate_variance(gpci_registry=self.gpci, rating_area="RA3", **common)
+        baseline = evaluate_rate_variance(
+            gpci_registry=self.gpci, rating_area="RA3", **common
+        )
 
         entries = dict(self.gpci.entries)
         ra3 = entries["RA3"]
         entries["RA3"] = GpciEntry(
-            "RA3", ra3.gpci_work, ra3.gpci_pe + Decimal("1.0"), ra3.gpci_mp,
-            ra3.effective_year, "verified", ra3.source_ref,
-            mac=ra3.mac, locality_number=ra3.locality_number,
+            "RA3",
+            ra3.gpci_work,
+            ra3.gpci_pe + Decimal("1.0"),
+            ra3.gpci_mp,
+            ra3.effective_year,
+            "verified",
+            ra3.source_ref,
+            mac=ra3.mac,
+            locality_number=ra3.locality_number,
             work_gpci_floor_applied=ra3.work_gpci_floor_applied,
         )
         bumped = evaluate_rate_variance(

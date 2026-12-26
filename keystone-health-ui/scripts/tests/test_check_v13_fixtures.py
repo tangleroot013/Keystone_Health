@@ -18,7 +18,10 @@ def run_checker(target: Path) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(target)],
-        capture_output=True, text=True, env=env, check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
     )
 
 
@@ -36,13 +39,16 @@ class V13FixtureNumericTests(unittest.TestCase):
         return path
 
     def test_integer_cents_and_two_dp_strings_pass(self) -> None:
-        path = self.write_json("good.json", {
-            "billed_amount_usd": "185.12",
-            "allowed_cents": 18512,
-            "patient_share_usd": "0.00",
-            "note": "plain text",
-            "nested": {"cost_share_usd": 42},
-        })
+        path = self.write_json(
+            "good.json",
+            {
+                "billed_amount_usd": "185.12",
+                "allowed_cents": 18512,
+                "patient_share_usd": "0.00",
+                "note": "plain text",
+                "nested": {"cost_share_usd": 42},
+            },
+        )
         proc = run_checker(path)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("0 violation(s)", proc.stdout)
@@ -60,13 +66,21 @@ class V13FixtureNumericTests(unittest.TestCase):
         self.assertIn("3 decimal places (max 2, no rounding)", proc.stdout)
 
     def test_money_key_variants(self) -> None:
-        for key in ("allowed_amount", "cost_share", "insurance_paid", "balance", "deductible"):
+        for key in (
+            "allowed_amount",
+            "cost_share",
+            "insurance_paid",
+            "balance",
+            "deductible",
+        ):
             path = self.write_json(f"{key}.json", {key: "1.234"})
             proc = run_checker(path)
             self.assertEqual(proc.returncode, 1, f"{key} should be treated as money")
 
     def test_non_money_ratio_three_dp_allowed(self) -> None:
-        path = self.write_json("ratio.json", {"overturn_rate": "0.125", "label": "0.125"})
+        path = self.write_json(
+            "ratio.json", {"overturn_rate": "0.125", "label": "0.125"}
+        )
         proc = run_checker(path)
         self.assertEqual(proc.returncode, 0, proc.stdout)
 

@@ -1,7 +1,6 @@
 """Direct tests for the Ed25519 verification boundary."""
 
 import pytest
-
 from src.crypto_boundary import (
     probe_backends,
     verify_ed25519,
@@ -22,9 +21,9 @@ def test_rfc8032_vector_1_accepts():
 
 
 def test_router_agrees_with_pure_on_positive_vector():
-    assert verify_ed25519(
+    assert verify_ed25519(RFC8032_T1_PUBLIC, RFC8032_T1_SIGNATURE, b"") == verify_pure(
         RFC8032_T1_PUBLIC, RFC8032_T1_SIGNATURE, b""
-    ) == verify_pure(RFC8032_T1_PUBLIC, RFC8032_T1_SIGNATURE, b"")
+    )
 
 
 def test_tampered_signature_rejected():
@@ -45,7 +44,7 @@ def test_noncanonical_high_scalar_rejected():
 
 def test_noncanonical_y_rejected():
     # y == p is not < p: the only true non-canonical encoding
-    bad_pk = (2 ** 255 - 19).to_bytes(32, "little")
+    bad_pk = (2**255 - 19).to_bytes(32, "little")
     assert not verify_pure(bad_pk, RFC8032_T1_SIGNATURE, b"")
 
 

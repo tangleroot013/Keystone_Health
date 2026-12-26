@@ -74,6 +74,7 @@ import datetime
 from dataclasses import dataclass
 from typing import Dict, Any
 
+
 @dataclass
 class LetterContext:
     patient_name: str
@@ -81,6 +82,7 @@ class LetterContext:
     identifier: str
     date: str
     details: Dict[str, Any]
+
 
 def generate_pa_health_advocacy_summary():
     """
@@ -96,19 +98,34 @@ def generate_pa_health_advocacy_summary():
     )
 
     output = [header, "\n**Routes to Fight Unfair Coverage**\n"]
-    output.append("- **Act 146 (External Appeals):** $48\%$ win rate via PID independent medical review.")
-    output.append("- **Act 54 (Affordability):** Caps premiums at $8.5\\%$ of household MAGI.")
-    output.append("- **45 C.F.R. § 155.320 (MIAR):** $90$-day grace period on income matching disputes.")
-    output.append("- **Act 42 (SEPs):** Protects coverage continuity during exchange portal failures.")
-    output.append("- **35 P.S. § 10101 (Minor Privacy):** Suppresses EOBs for sensitive medical care.")
+    output.append(
+        "- **Act 146 (External Appeals):** $48\%$ win rate via PID independent medical review."
+    )
+    output.append(
+        "- **Act 54 (Affordability):** Caps premiums at $8.5\\%$ of household MAGI."
+    )
+    output.append(
+        "- **45 C.F.R. § 155.320 (MIAR):** $90$-day grace period on income matching disputes."
+    )
+    output.append(
+        "- **Act 42 (SEPs):** Protects coverage continuity during exchange portal failures."
+    )
+    output.append(
+        "- **35 P.S. § 10101 (Minor Privacy):** Suppresses EOBs for sensitive medical care."
+    )
 
     output.append("\n---")
     output.append("⚠️ Important Next Steps:")
     output.append("1. Keep copies of all denial letters and internal appeal responses.")
-    output.append("2. Document income changes immediately with pay stubs or W-2 transcripts.")
-    output.append("3. Utilize official channels via the PA Insurance Department Consumer Services.")
+    output.append(
+        "2. Document income changes immediately with pay stubs or W-2 transcripts."
+    )
+    output.append(
+        "3. Utilize official channels via the PA Insurance Department Consumer Services."
+    )
 
     return "\n".join(output)
+
 
 if __name__ == "__main__":
     print(generate_pa_health_advocacy_summary())

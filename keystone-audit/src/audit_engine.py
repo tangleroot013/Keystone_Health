@@ -134,9 +134,9 @@ class AuditConfig:
                 raise ValueError(f"{name} must be a positive integer")
         if self.nsa_cost_share_ceiling is not None:
             ceiling = _as_decimal(self.nsa_cost_share_ceiling)
-            if not Decimal("0") < ceiling <= Decimal("1"):
+            if not Decimal(0) < ceiling <= Decimal(1):
                 raise ValueError("nsa_cost_share_ceiling must be in (0, 1]")
-        if _as_decimal(self.mpfs_review_multiple) < Decimal("1"):
+        if _as_decimal(self.mpfs_review_multiple) < Decimal(1):
             raise ValueError("mpfs_review_multiple must be >= 1")
 
 
@@ -279,9 +279,7 @@ _CITATION_MPFS = Citation(
 # ---------------------------------------------------------------------------
 
 
-def _accrual_date(
-    debt: DebtSnapshot, basis: SolAccrualBasis
-) -> dt.date | None:
+def _accrual_date(debt: DebtSnapshot, basis: SolAccrualBasis) -> dt.date | None:
     if basis is SolAccrualBasis.DATE_OF_SERVICE:
         return debt.date_of_service
     if basis is SolAccrualBasis.FIRST_DELINQUENCY:
@@ -378,9 +376,7 @@ def rule_statute_of_limitations(
     ]
 
 
-def rule_collection_track(
-    record: ClaimRecord, config: AuditConfig
-) -> list[Finding]:
+def rule_collection_track(record: ClaimRecord, config: AuditConfig) -> list[Finding]:
     """Choose the FDCPA (third-party) or FCEUA (original-creditor) track."""
     debt = record.debt
     agency_involved = bool(debt.collection_agency) if debt else False
@@ -434,9 +430,7 @@ def rule_collection_track(
     ]
 
 
-def rule_validation_notice(
-    record: ClaimRecord, config: AuditConfig
-) -> list[Finding]:
+def rule_validation_notice(record: ClaimRecord, config: AuditConfig) -> list[Finding]:
     """FDCPA/FCEUA validation notice timing."""
     debt = record.debt
     if debt is None:
@@ -472,9 +466,7 @@ def rule_validation_notice(
                 ),
                 citation=_CITATION_FDCPA,
                 facts=facts,
-                action=(
-                    "Send a written dispute and request verification of the debt."
-                ),
+                action=("Send a written dispute and request verification of the debt."),
                 gaps=(
                     "validation notice date",
                     "validation notice content (amount, creditor, dispute rights)",
@@ -529,9 +521,7 @@ def rule_validation_notice(
     ]
 
 
-def rule_no_surprises_act(
-    record: ClaimRecord, config: AuditConfig
-) -> list[Finding]:
+def rule_no_surprises_act(record: ClaimRecord, config: AuditConfig) -> list[Finding]:
     """NSA applicability and cost-sharing / balance-billing heuristics."""
     provider = record.provider
     if provider is None or not provider.emergency_services:
@@ -601,9 +591,7 @@ def rule_no_surprises_act(
         return findings
 
     total_allowed = sum(line.allowed_cents or 0 for line in priced)
-    resp_lines = [
-        line for line in lines if line.patient_resp_cents is not None
-    ]
+    resp_lines = [line for line in lines if line.patient_resp_cents is not None]
     total_resp = sum(line.patient_resp_cents or 0 for line in resp_lines)
     facts = {
         "total_allowed_cents": str(total_allowed),
@@ -686,9 +674,7 @@ def rule_no_surprises_act(
     return findings
 
 
-def rule_501r_eca(
-    record: ClaimRecord, config: AuditConfig
-) -> list[Finding]:
+def rule_501r_eca(record: ClaimRecord, config: AuditConfig) -> list[Finding]:
     """Nonprofit-hospital ECA timing and financial-assistance moratorium."""
     provider = record.provider
     if provider is None or not provider.nonprofit_hospital:
@@ -713,9 +699,7 @@ def rule_501r_eca(
             )
         ]
 
-    collection_present = (
-        bool(debt.collection_agency) or debt.eca_date is not None
-    )
+    collection_present = bool(debt.collection_agency) or debt.eca_date is not None
     findings: list[Finding] = []
     facts = {
         "eca_date": (
@@ -932,8 +916,7 @@ def rule_mpfs_pricing(
                 rule="MPFS",
                 severity=Severity.INFO,
                 summary=(
-                    "No service line exceeded the configured pricing review "
-                    "threshold."
+                    "No service line exceeded the configured pricing review threshold."
                 ),
                 citation=_CITATION_MPFS,
                 facts={"review_multiple": str(multiple)},
@@ -971,16 +954,12 @@ class AuditEngine:
         findings.extend(rule_validation_notice(record, self._config))
         findings.extend(rule_no_surprises_act(record, self._config))
         findings.extend(rule_501r_eca(record, self._config))
-        findings.extend(
-            rule_mpfs_pricing(record, self._config, self._fee_schedule)
-        )
+        findings.extend(rule_mpfs_pricing(record, self._config, self._fee_schedule))
         return AuditReport(
             record_id=record.record_id,
             as_of=self._config.as_of,
             findings=tuple(findings),
         )
 
-    def audit_many(
-        self, records: Iterable[ClaimRecord]
-    ) -> tuple[AuditReport, ...]:
+    def audit_many(self, records: Iterable[ClaimRecord]) -> tuple[AuditReport, ...]:
         return tuple(self.audit(record) for record in records)

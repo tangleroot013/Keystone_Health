@@ -22,13 +22,13 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any
 
 # TODO(security): Replace 0o600 placeholder once the compliance requirement
 # in TRP-006 (umask 077 bootstrap) is finalized. Track in a constant so it
 # is auditable from one place.
-LEDGER_FILE_MODE = 0o600          # owner read/write only; tighten or relax per policy
-LOCK_FILE_MODE = 0o600            # lock file holds no secrets but keep it consistent
+LEDGER_FILE_MODE = 0o600  # owner read/write only; tighten or relax per policy
+LOCK_FILE_MODE = 0o600  # lock file holds no secrets but keep it consistent
 
 
 class AtomicLedger:
@@ -46,7 +46,7 @@ class AtomicLedger:
         3. Concurrent readers never see a partial JSON document.
     """
 
-    def __init__(self, storage_path: Union[str, Path]):
+    def __init__(self, storage_path: str | Path):
         self.storage_path = Path(storage_path).expanduser().resolve()
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         # NOTE: with_suffix(".lock") replaces the extension. If filenames
@@ -66,7 +66,7 @@ class AtomicLedger:
     # Read path                                                          #
     # ------------------------------------------------------------------ #
 
-    def read_records(self, take_shared_lock: bool = True) -> List[Dict[str, Any]]:
+    def read_records(self, take_shared_lock: bool = True) -> list[dict[str, Any]]:
         """Return all ledger records.
 
         Args:
@@ -106,7 +106,7 @@ class AtomicLedger:
     # Write path                                                         #
     # ------------------------------------------------------------------ #
 
-    def append_record(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def append_record(self, record: dict[str, Any]) -> list[dict[str, Any]]:
         """Atomically append one record and return the resulting ledger.
 
         Lock discipline:
@@ -116,7 +116,9 @@ class AtomicLedger:
             shared FD don't apply here because we open a fresh FD per
             call).
         """
-        with open(self.lock_path, "r+") as lock_file:   # "r+": never truncate the lock inode
+        with open(
+            self.lock_path, "r+"
+        ) as lock_file:  # "r+": never truncate the lock inode
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             try:
                 # Pre-load full state into memory BEFORE opening any
@@ -133,12 +135,14 @@ class AtomicLedger:
                 )
                 try:
                     with os.fdopen(temp_fd, "w", encoding="utf-8") as temp_file:
-                        json.dump(pending_state, temp_file, indent=2, ensure_ascii=False)
+                        json.dump(
+                            pending_state, temp_file, indent=2, ensure_ascii=False
+                        )
                         temp_file.flush()
-                        os.fsync(temp_file.fileno())   # durable before rename
+                        os.fsync(temp_file.fileno())  # durable before rename
 
                     os.chmod(temp_path, LEDGER_FILE_MODE)
-                    os.replace(temp_path, self.storage_path)   # atomic on POSIX
+                    os.replace(temp_path, self.storage_path)  # atomic on POSIX
                 except Exception:
                     # Cleanup invariant: no orphaned temp files on failure.
                     if os.path.exists(temp_path):
@@ -155,7 +159,7 @@ class AtomicLedger:
     # Extension hooks (placeholders — keep signatures stable)             #
     # ------------------------------------------------------------------ #
 
-    def _validate_pending_state(self, state: List[Dict[str, Any]]) -> None:
+    def _validate_pending_state(self, state: list[dict[str, Any]]) -> None:
         """Hook: schema/Pydantic-style validation of the ABOUT-TO-BE-WRITTEN state.
 
         Placeholder contract:
@@ -169,7 +173,7 @@ class AtomicLedger:
         # PLACEHOLDER — currently accepts everything.
         # Keep this method even while empty: callers and tests already
         # reference this seam for TRP-001 'pre-load memory validation'.
-        return None
+        return
 
     def _post_write_hook(self, final_path: Path) -> None:
         """Hook: runs AFTER the atomic rename, while LOCK_EX is still held.
@@ -186,7 +190,7 @@ class AtomicLedger:
         "the write did not count" scenarios.
         """
         # PLACEHOLDER — no-op until LedgerIntegrityPolicy is defined.
-        return None
+        return
 
     def _verify_integrity(self) -> bool:
         """Placeholder: hash sidecar comparison for corruption detection.
@@ -199,7 +203,6 @@ class AtomicLedger:
                .quarantine/ on mismatch instead of silently returning []
         """
         return True
-
 
 
 """Atomic JSON ledger persistence with flock-based cross-process safety.
@@ -221,18 +224,14 @@ Cross-platform note:
     to a portal.lock advisory mtime lock.
 """
 
-import fcntl
-import json
-import os
-import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any
 
 # TODO(security): Replace 0o600 placeholder once the compliance requirement
 # in TRP-006 (umask 077 bootstrap) is finalized. Track in a constant so it
 # is auditable from one place.
-LEDGER_FILE_MODE = 0o600          # owner read/write only; tighten or relax per policy
-LOCK_FILE_MODE = 0o600            # lock file holds no secrets but keep it consistent
+LEDGER_FILE_MODE = 0o600  # owner read/write only; tighten or relax per policy
+LOCK_FILE_MODE = 0o600  # lock file holds no secrets but keep it consistent
 
 
 class AtomicLedger:
@@ -250,7 +249,7 @@ class AtomicLedger:
         3. Concurrent readers never see a partial JSON document.
     """
 
-    def __init__(self, storage_path: Union[str, Path]):
+    def __init__(self, storage_path: str | Path):
         self.storage_path = Path(storage_path).expanduser().resolve()
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         # NOTE: with_suffix(".lock") replaces the extension. If filenames
@@ -270,7 +269,7 @@ class AtomicLedger:
     # Read path                                                          #
     # ------------------------------------------------------------------ #
 
-    def read_records(self, take_shared_lock: bool = True) -> List[Dict[str, Any]]:
+    def read_records(self, take_shared_lock: bool = True) -> list[dict[str, Any]]:
         """Return all ledger records.
 
         Args:
@@ -310,7 +309,7 @@ class AtomicLedger:
     # Write path                                                         #
     # ------------------------------------------------------------------ #
 
-    def append_record(self, record: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def append_record(self, record: dict[str, Any]) -> list[dict[str, Any]]:
         """Atomically append one record and return the resulting ledger.
 
         Lock discipline:
@@ -320,7 +319,9 @@ class AtomicLedger:
             shared FD don't apply here because we open a fresh FD per
             call).
         """
-        with open(self.lock_path, "r+") as lock_file:   # "r+": never truncate the lock inode
+        with open(
+            self.lock_path, "r+"
+        ) as lock_file:  # "r+": never truncate the lock inode
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             try:
                 # Pre-load full state into memory BEFORE opening any
@@ -337,12 +338,14 @@ class AtomicLedger:
                 )
                 try:
                     with os.fdopen(temp_fd, "w", encoding="utf-8") as temp_file:
-                        json.dump(pending_state, temp_file, indent=2, ensure_ascii=False)
+                        json.dump(
+                            pending_state, temp_file, indent=2, ensure_ascii=False
+                        )
                         temp_file.flush()
-                        os.fsync(temp_file.fileno())   # durable before rename
+                        os.fsync(temp_file.fileno())  # durable before rename
 
                     os.chmod(temp_path, LEDGER_FILE_MODE)
-                    os.replace(temp_path, self.storage_path)   # atomic on POSIX
+                    os.replace(temp_path, self.storage_path)  # atomic on POSIX
                 except Exception:
                     # Cleanup invariant: no orphaned temp files on failure.
                     if os.path.exists(temp_path):
@@ -359,7 +362,7 @@ class AtomicLedger:
     # Extension hooks (placeholders — keep signatures stable)             #
     # ------------------------------------------------------------------ #
 
-    def _validate_pending_state(self, state: List[Dict[str, Any]]) -> None:
+    def _validate_pending_state(self, state: list[dict[str, Any]]) -> None:
         """Hook: schema/Pydantic-style validation of the ABOUT-TO-BE-WRITTEN state.
 
         Placeholder contract:
@@ -373,7 +376,7 @@ class AtomicLedger:
         # PLACEHOLDER — currently accepts everything.
         # Keep this method even while empty: callers and tests already
         # reference this seam for TRP-001 'pre-load memory validation'.
-        return None
+        return
 
     def _post_write_hook(self, final_path: Path) -> None:
         """Hook: runs AFTER the atomic rename, while LOCK_EX is still held.
@@ -390,7 +393,7 @@ class AtomicLedger:
         "the write did not count" scenarios.
         """
         # PLACEHOLDER — no-op until LedgerIntegrityPolicy is defined.
-        return None
+        return
 
     def _verify_integrity(self) -> bool:
         """Placeholder: hash sidecar comparison for corruption detection.

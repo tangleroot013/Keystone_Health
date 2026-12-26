@@ -30,13 +30,13 @@ roster changes every filing cycle. A fixed list goes stale by definition;
 this validates structure (non-empty carrier name, parseable rate within
 sane bounds, valid rating area(s)) instead.
 """
+
 import csv
 import json
 import re
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Dict, List
 
 DATA_DIR = Path("data")
 CARRIER_RATES_FILE = DATA_DIR / "public" / "approved_rates_2026.csv"
@@ -63,7 +63,7 @@ class AuditSchemaError(AuditError):
     raised as exceptions — see audit_carrier_rates()."""
 
 
-def load_crosswalk() -> Dict[str, Dict[str, str]]:
+def load_crosswalk() -> dict[str, dict[str, str]]:
     """Loads crosswalk JSON into a case-insensitive lookup keyed by lowercase
     county name. Accepts either crosswalk shape currently in circulation:
       - area-keyed:  {"1": [{"county": "...", "fips": "..."}], "2": [...], ...}
@@ -99,7 +99,9 @@ def load_crosswalk() -> Dict[str, Dict[str, str]]:
                         "area": str(area_id),
                     }
     except (TypeError, KeyError) as e:
-        raise AuditSchemaError(f"Crosswalk file has an unrecognized structure: {e}") from e
+        raise AuditSchemaError(
+            f"Crosswalk file has an unrecognized structure: {e}"
+        ) from e
 
     if not county_map:
         raise AuditSchemaError("Crosswalk loaded but contains no counties.")
@@ -107,11 +109,11 @@ def load_crosswalk() -> Dict[str, Dict[str, str]]:
     return county_map
 
 
-def parse_rating_areas(raw: str) -> List[str]:
+def parse_rating_areas(raw: str) -> list[str]:
     """Parses a rating-area field into a de-duplicated, order-preserving list
     of area-id strings. Supports a bare id ("8"), a dash range ("1-9"), a
     semicolon-separated list ("6;7;9"), and combinations ("1-3;7")."""
-    areas: List[str] = []
+    areas: list[str] = []
     for token in raw.split(";"):
         token = token.strip()
         if not token:
@@ -134,7 +136,7 @@ def parse_rating_areas(raw: str) -> List[str]:
     return deduped
 
 
-def audit_carrier_rates() -> Dict:
+def audit_carrier_rates() -> dict:
     """Runs structural + crosswalk validation over CARRIER_RATES_FILE.
     Never calls sys.exit — safe to import and call. Raises AuditSchemaError
     only for file-level problems (missing file, missing headers); individual
@@ -161,12 +163,16 @@ def audit_carrier_rates() -> Dict:
 
         area_col = next((c for c in AREA_COLS if c in headers), None)
         if area_col is None:
-            raise AuditSchemaError(f"Must include one of {AREA_COLS} to identify rating area(s).")
+            raise AuditSchemaError(
+                f"Must include one of {AREA_COLS} to identify rating area(s)."
+            )
 
         for line_no, row in enumerate(reader, start=2):  # header is line 1
             total += 1
             normalized = {
-                k.strip().lower(): (v or "").strip() for k, v in row.items() if k is not None
+                k.strip().lower(): (v or "").strip()
+                for k, v in row.items()
+                if k is not None
             }
             row_ok = True
 
@@ -183,16 +189,21 @@ def audit_carrier_rates() -> Dict:
                     raise InvalidOperation
                 if rate < MIN_SANE_RATE_CHANGE or rate > MAX_SANE_RATE_CHANGE:
                     findings.append(
-                        (line_no, f"Rate {rate}% outside sane bounds "
-                                  f"[{MIN_SANE_RATE_CHANGE}, {MAX_SANE_RATE_CHANGE}]")
+                        (
+                            line_no,
+                            f"Rate {rate}% outside sane bounds "
+                            f"[{MIN_SANE_RATE_CHANGE}, {MAX_SANE_RATE_CHANGE}]",
+                        )
                     )
                     row_ok = False
             except InvalidOperation:
-                findings.append((line_no, f"Unparseable approved_rate_change: '{raw_change}'"))
+                findings.append(
+                    (line_no, f"Unparseable approved_rate_change: '{raw_change}'")
+                )
                 row_ok = False
 
             raw_area_field = normalized.get(area_col, "")
-            areas: List[str] = []
+            areas: list[str] = []
             if area_col == "rating_area":
                 if raw_area_field:
                     areas = [raw_area_field]
@@ -201,7 +212,10 @@ def audit_carrier_rates() -> Dict:
                     areas = parse_rating_areas(raw_area_field)
                 except ValueError as e:
                     findings.append(
-                        (line_no, f"Could not parse '{area_col}' value '{raw_area_field}': {e}")
+                        (
+                            line_no,
+                            f"Could not parse '{area_col}' value '{raw_area_field}': {e}",
+                        )
                     )
                     row_ok = False
 
@@ -211,7 +225,9 @@ def audit_carrier_rates() -> Dict:
 
             bad_areas = [a for a in areas if a not in valid_areas]
             if bad_areas:
-                findings.append((line_no, f"Rating area(s) not found in crosswalk: {bad_areas}"))
+                findings.append(
+                    (line_no, f"Rating area(s) not found in crosswalk: {bad_areas}")
+                )
                 row_ok = False
 
             if row_ok:

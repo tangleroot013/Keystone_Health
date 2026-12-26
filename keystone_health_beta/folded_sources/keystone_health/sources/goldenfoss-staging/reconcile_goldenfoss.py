@@ -12,17 +12,29 @@ from pathlib import Path
 
 TARGET_REPO = "https://github.com/bilbywilby/Goldenfoss.git"
 EXCLUSIONS = [
-    ".env", ".env.*", "*.log", "*.tgz", "*.tar.gz", "*.xml",
-    "github_deploy/", ".git-credentials", "__pycache__/", "node_modules/"
+    ".env",
+    ".env.*",
+    "*.log",
+    "*.tgz",
+    "*.tar.gz",
+    "*.xml",
+    "github_deploy/",
+    ".git-credentials",
+    "__pycache__/",
+    "node_modules/",
 ]
 
+
 def run_cmd(cmd, cwd=None):
-    res = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    res = subprocess.run(
+        cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     if res.returncode != 0:
         print(f"[-] Command failed: {' '.join(cmd)}")
         print(res.stderr.strip())
         sys.exit(res.returncode)
     return res.stdout.strip()
+
 
 def main():
     repo_dir = Path.cwd()
@@ -64,7 +76,9 @@ def main():
         print("[*] No uncommitted changes found.")
     else:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        commit_msg = f"feat(fortress): reconcile workspace into Goldenfoss repository [{ts}]"
+        commit_msg = (
+            f"feat(fortress): reconcile workspace into Goldenfoss repository [{ts}]"
+        )
         print(f"[*] Committing changes: {commit_msg}")
         run_cmd(["git", "commit", "-m", commit_msg])
 
@@ -72,6 +86,7 @@ def main():
     print(f"[*] Pushing to origin/main ({TARGET_REPO})...")
     run_cmd(["git", "push", "-u", "origin", "main"])
     print("[+] Repository successfully reconciled and pushed.")
+
 
 if __name__ == "__main__":
     main()

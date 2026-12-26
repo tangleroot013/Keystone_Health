@@ -7,13 +7,13 @@ Performs the core Pennsylvania Health Insurance Audit.
 - Aggregates weighted average rate by rating area.
 - Writes anomaly and aggregate reports.
 """
+
 import csv
 import json
 import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional
 
 # --- Configuration (single source of truth for all output paths) ---
 DATA_DIR = Path("data")
@@ -49,13 +49,13 @@ class AuditResult:
         self.missing_counties = 0
         self.missing_fips = 0
         self.invalid_rates = 0
-        self.anomalies: List[Dict] = []
+        self.anomalies: list[dict] = []
         # area_id -> running weighted-sum accumulators
-        self.area_stats: Dict[str, Dict] = defaultdict(
+        self.area_stats: dict[str, dict] = defaultdict(
             lambda: {"total_weight": 0.0, "sum_rate_weighted": 0.0, "record_count": 0}
         )
 
-    def add_anomaly(self, record: Dict, reason: str):
+    def add_anomaly(self, record: dict, reason: str):
         self.anomalies.append(
             {
                 "reason": reason,
@@ -68,7 +68,7 @@ class AuditResult:
         )
 
 
-def load_crosswalk() -> Dict[str, Dict[str, str]]:
+def load_crosswalk() -> dict[str, dict[str, str]]:
     """Loads crosswalk JSON into a case-insensitive lookup keyed by lowercase county name."""
     if not CROSSWALK_FILE.exists():
         raise AuditSchemaError(f"Crosswalk file not found: {CROSSWALK_FILE}")
@@ -91,7 +91,7 @@ def load_crosswalk() -> Dict[str, Dict[str, str]]:
     return county_map
 
 
-def load_rates() -> List[Dict]:
+def load_rates() -> list[dict]:
     """Loads approved rates CSV with normalized (stripped, lowercased) column keys."""
     if not APPROVED_RATES_FILE.exists():
         raise AuditSchemaError(f"Rates file not found: {APPROVED_RATES_FILE}")
@@ -122,7 +122,7 @@ def load_rates() -> List[Dict]:
     return records
 
 
-def validate_and_parse_rate(value: str) -> Optional[float]:
+def validate_and_parse_rate(value: str) -> float | None:
     """Strips currency/percent/comma formatting and returns a non-negative float, or None."""
     if not value:
         return None
@@ -177,7 +177,9 @@ def run_audit() -> AuditResult:
         parsed_rate = validate_and_parse_rate(raw_rate)
         if parsed_rate is None:
             result.invalid_rates += 1
-            result.add_anomaly(record, f"Invalid or non-numeric rate value: '{raw_rate}'")
+            result.add_anomaly(
+                record, f"Invalid or non-numeric rate value: '{raw_rate}'"
+            )
             continue
 
         # Optional per-record weight (e.g. enrolled member count). Defaults to 1.0
@@ -215,7 +217,12 @@ def run_audit() -> AuditResult:
     print("\nGenerating rating area aggregates...")
     AGGREGATE_REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(AGGREGATE_REPORT_FILE, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["rating_area", "total_records", "total_weight", "weighted_avg_rate"]
+        fieldnames = [
+            "rating_area",
+            "total_records",
+            "total_weight",
+            "weighted_avg_rate",
+        ]
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for area_id in sorted(result.area_stats.keys()):

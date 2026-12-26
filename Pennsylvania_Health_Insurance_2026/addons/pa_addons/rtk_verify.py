@@ -6,6 +6,7 @@ seq.) or FOIA request drafts against the controlling agency. The queue is
 derived from the source data itself, so any future "verify" marker
 automatically enters the pipeline.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -68,13 +69,19 @@ def draft_record_text(item: dict[str, str]) -> list[str]:
     ]
 
 
-def build_drafts(requester: str, contact: str, request_date: str) -> list[dict[str, str]]:
+def build_drafts(
+    requester: str, contact: str, request_date: str
+) -> list[dict[str, str]]:
     """Render a full RTKL/FOIA letter for each item in the verify queue."""
     drafts: list[dict[str, str]] = []
     for item in scan_verify_queue():
         agency_key = route_item(item)
         letter = rtk_requests.build_request(
-            agency_key, draft_record_text(item), requester, contact, request_date,
+            agency_key,
+            draft_record_text(item),
+            requester,
+            contact,
+            request_date,
         )
         drafts.append(
             {
@@ -89,10 +96,18 @@ def build_drafts(requester: str, contact: str, request_date: str) -> list[dict[s
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify-marker RTKL/FOIA draft CLI")
     parser.add_argument("--list", action="store_true", help="List the verify queue")
-    parser.add_argument("--draft", action="store_true", help="Print full request letters")
-    parser.add_argument("--out", type=Path, default=None, help="Write letters to this directory")
-    parser.add_argument("--requester", default=os.getenv("RTK_REQUESTER", ""), help="Requester name")
-    parser.add_argument("--contact", default=os.getenv("RTK_CONTACT", ""), help="Requester contact")
+    parser.add_argument(
+        "--draft", action="store_true", help="Print full request letters"
+    )
+    parser.add_argument(
+        "--out", type=Path, default=None, help="Write letters to this directory"
+    )
+    parser.add_argument(
+        "--requester", default=os.getenv("RTK_REQUESTER", ""), help="Requester name"
+    )
+    parser.add_argument(
+        "--contact", default=os.getenv("RTK_CONTACT", ""), help="Requester contact"
+    )
     args = parser.parse_args(argv)
 
     if args.list or not (args.draft or args.out):
@@ -102,7 +117,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.requester or not args.contact:
-        print("error: --requester/--contact or RTK_REQUESTER/RTK_CONTACT required for drafts", file=sys.stderr)
+        print(
+            "error: --requester/--contact or RTK_REQUESTER/RTK_CONTACT required for drafts",
+            file=sys.stderr,
+        )
         return 2
 
     drafts = build_drafts(args.requester, args.contact, "")

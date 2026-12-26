@@ -4,7 +4,6 @@ from pathlib import Path
 
 from src.schema import ClaimSchemaError, validate_claim_data
 
-
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures" / "claims"
 

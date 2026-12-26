@@ -35,7 +35,9 @@ def _valid_kwargs() -> dict[str, object]:
 class TestStatuteFixtureValidation(unittest.TestCase):
     def test_default_registry_contains_target_acts_and_passes_validation(self) -> None:
         fixtures = build_default_fixtures()
-        self.assertEqual([f.act_id for f in fixtures], ["2026-59", "2026-85", "2026-98", "2026-105"])
+        self.assertEqual(
+            [f.act_id for f in fixtures], ["2026-59", "2026-85", "2026-98", "2026-105"]
+        )
         self.assertEqual(validate_registry(fixtures), [])
 
     def test_frozen_dataclass_rejects_mutation(self) -> None:
@@ -47,9 +49,8 @@ class TestStatuteFixtureValidation(unittest.TestCase):
         for bad_id in ("2026-01", "2025-85", "ACT-85", "2026-85-extra", ""):
             kw = _valid_kwargs()
             kw["act_id"] = bad_id
-            with self.subTest(act_id=bad_id):
-                with self.assertRaises(ValueError):
-                    StatuteFixture(**kw)  # type: ignore[arg-type]
+            with self.subTest(act_id=bad_id), self.assertRaises(ValueError):
+                StatuteFixture(**kw)  # type: ignore[arg-type]
 
     def test_mismatched_act_number_raises_value_error(self) -> None:
         kw = _valid_kwargs()
@@ -130,9 +131,16 @@ class TestEffectiveDateQueries(unittest.TestCase):
         self.assertTrue(self.act_98.is_effective_on(date(2027, 1, 20)))
 
         milestones = {m.label: m.milestone_date for m in self.act_98.phased_milestones}
-        self.assertEqual(milestones["DEHP-free container development notice"], date(2026, 12, 31))
-        self.assertEqual(milestones["Class B PFAS foam sale/distribution restriction"], date(2027, 7, 1))
-        self.assertEqual(milestones["Class B PFAS foam use prohibition"], date(2028, 1, 1))
+        self.assertEqual(
+            milestones["DEHP-free container development notice"], date(2026, 12, 31)
+        )
+        self.assertEqual(
+            milestones["Class B PFAS foam sale/distribution restriction"],
+            date(2027, 7, 1),
+        )
+        self.assertEqual(
+            milestones["Class B PFAS foam use prohibition"], date(2028, 1, 1)
+        )
         self.assertEqual(milestones["DEHP IV container ban"], date(2030, 1, 1))
         self.assertEqual(milestones["DEHP IV tubing ban"], date(2035, 1, 1))
 
@@ -169,7 +177,9 @@ class TestJsonRoundTripSerialization(unittest.TestCase):
                         target_citation=entry["target_citation"],
                         domain=entry["domain"],
                         enacted_date=date.fromisoformat(entry["enacted_date"]),
-                        primary_effective_date=date.fromisoformat(entry["primary_effective_date"]),
+                        primary_effective_date=date.fromisoformat(
+                            entry["primary_effective_date"]
+                        ),
                         effective_rule_note=entry["effective_rule_note"],
                         summary=entry["summary"],
                         phased_milestones=milestones,

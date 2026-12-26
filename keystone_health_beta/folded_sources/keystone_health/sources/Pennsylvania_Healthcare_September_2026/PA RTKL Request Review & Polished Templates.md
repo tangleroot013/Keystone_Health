@@ -142,6 +142,7 @@ Below is the updated `rtk_request.py` script. It enforces required statutory fie
 Generates statutory-compliant PA Right-to-Know Law (RTKL) requests for DHS & Pennie.
 Enforces 65 P.S. § 67.703 compliance (requester name & address requirements).
 """
+
 import datetime
 import os
 
@@ -176,35 +177,39 @@ Sincerely,
 {name}
 """
 
+
 def main():
     today = datetime.date.today().strftime("%B %d, %Y")
-    
+
     print("=== PA RTKL Request Generator ===")
-    print("Note: 65 P.S. § 67.703 requires a valid name & address to maintain legal standing.\n")
-    
+    print(
+        "Note: 65 P.S. § 67.703 requires a valid name & address to maintain legal standing.\n"
+    )
+
     name = input("Requester Full Name: ").strip()
     address = input("Mailing Address (Street, City, ST, ZIP): ").strip()
     email = input("Email Address: ").strip()
     phone = input("Telephone (Optional): ").strip() or "N/A"
-    
+
     if not name or not address or not email:
-        print("\n[ERROR] Name, Address, and Email are legally required under RTKL Section 703.")
+        print(
+            "\n[ERROR] Name, Address, and Email are legally required under RTKL Section 703."
+        )
         return
 
     content = DHS_TEMPLATE.format(
-        today=today,
-        name=name,
-        address=address,
-        email=email,
-        phone=phone
+        today=today, name=name, address=address, email=email, phone=phone
     )
-    
+
     filename = "rtk_request_dhs_2026.txt"
     with open(filename, "w", encoding="utf-8") as f:
         f.write(content)
-        
+
     print(f"\n[SUCCESS] Request saved to '{filename}'.")
-    print("Submit via email to RA-DHS-RTKL@pa.gov and attach the PA Standard OOR Request Form if required.")
+    print(
+        "Submit via email to RA-DHS-RTKL@pa.gov and attach the PA Standard OOR Request Form if required."
+    )
+
 
 if __name__ == "__main__":
     main()

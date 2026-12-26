@@ -13,17 +13,35 @@ CHUNKS_DIR = REPO_ROOT / "split_chunks"
 SPLIT_THRESHOLD = 500_000
 CHUNK_SIZE = 400_000
 
-TEXT_EXTS = {".md", ".txt", ".json", ".csv", ".tsv", ".py", ".sh", ".html", ".htm", ".yaml", ".yml", ".log"}
+TEXT_EXTS = {
+    ".md",
+    ".txt",
+    ".json",
+    ".csv",
+    ".tsv",
+    ".py",
+    ".sh",
+    ".html",
+    ".htm",
+    ".yaml",
+    ".yml",
+    ".log",
+}
 
 CANDIDATES = [
-    pathlib.Path.home() / "pa_health_repos" / "Pennsylvania_Health_Insurance_November_2026",
-    pathlib.Path.home() / "pa_health_repos" / "Pennsylvania_Health_Insurance_October_2026",
+    pathlib.Path.home()
+    / "pa_health_repos"
+    / "Pennsylvania_Health_Insurance_November_2026",
+    pathlib.Path.home()
+    / "pa_health_repos"
+    / "Pennsylvania_Health_Insurance_October_2026",
     pathlib.Path.home() / "pa_health_repos" / "Pennsylvania_Healthcare_September_2026",
     pathlib.Path.home() / "pa_health_repos" / "_extracted_sept2026",
     pathlib.Path.home() / "pa_audit",
     pathlib.Path.home() / "pa_audit_bundle",
     pathlib.Path.home() / "Keystone_Health",
-    pathlib.Path.home() / "keystone-health-advocate-pa-medical-rights-wiki-forensic-tool",
+    pathlib.Path.home()
+    / "keystone-health-advocate-pa-medical-rights-wiki-forensic-tool",
     pathlib.Path.home() / "pa_ra_onepagers" / "pa_ra_onepagers",
     pathlib.Path.home() / "projects" / "keystone_health",
     pathlib.Path.home() / "ez_multi_repo",
@@ -51,12 +69,14 @@ IGNORE_NAMES = {
     "Pennsylvania Medical Debt Defense Framework (Rev. 4.1 — 05 Nov 2026)",
 }
 
+
 def sha256_file(path: pathlib.Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
 
 def atomic_write_bytes(target: pathlib.Path, data: bytes) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -72,6 +92,7 @@ def atomic_write_bytes(target: pathlib.Path, data: bytes) -> None:
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
         raise
+
 
 def split_large_text_files() -> list[dict]:
     if CHUNKS_DIR.exists():
@@ -89,7 +110,9 @@ def split_large_text_files() -> list[dict]:
             continue
 
         rel_source = file_path.relative_to(REPO_ROOT).as_posix()
-        out_dir = CHUNKS_DIR / file_path.relative_to(SOURCES_DIR).parent / file_path.name
+        out_dir = (
+            CHUNKS_DIR / file_path.relative_to(SOURCES_DIR).parent / file_path.name
+        )
         out_dir.mkdir(parents=True, exist_ok=True)
 
         parts = []
@@ -101,20 +124,25 @@ def split_large_text_files() -> list[dict]:
                     break
                 part_path = out_dir / f"{file_path.name}.part{idx:03d}"
                 atomic_write_bytes(part_path, block)
-                parts.append({
-                    "part": part_path.relative_to(REPO_ROOT).as_posix(),
-                    "size": len(block),
-                    "sha256": hashlib.sha256(block).hexdigest(),
-                })
+                parts.append(
+                    {
+                        "part": part_path.relative_to(REPO_ROOT).as_posix(),
+                        "size": len(block),
+                        "sha256": hashlib.sha256(block).hexdigest(),
+                    }
+                )
                 idx += 1
 
-        split_records.append({
-            "source": rel_source,
-            "original_size": size,
-            "original_sha256": sha256_file(file_path),
-            "parts": parts,
-        })
+        split_records.append(
+            {
+                "source": rel_source,
+                "original_size": size,
+                "original_sha256": sha256_file(file_path),
+                "parts": parts,
+            }
+        )
     return split_records
+
 
 def fold_and_manifest() -> None:
     SOURCES_DIR.mkdir(parents=True, exist_ok=True)
@@ -140,26 +168,34 @@ def fold_and_manifest() -> None:
         for file_path in sorted(base.rglob("*")):
             if file_path.is_file():
                 rel = file_path.relative_to(REPO_ROOT).as_posix()
-                entries.append({
-                    "path": rel,
-                    "size": file_path.stat().st_size,
-                    "sha256": sha256_file(file_path),
-                })
+                entries.append(
+                    {
+                        "path": rel,
+                        "size": file_path.stat().st_size,
+                        "sha256": sha256_file(file_path),
+                    }
+                )
 
-    manifest_bytes = json.dumps({
-        "folded_targets": copied,
-        "split_count": len(split_records),
-        "splits": split_records,
-        "file_count": len(entries),
-        "files": entries,
-    }, indent=2).encode("utf-8")
+    manifest_bytes = json.dumps(
+        {
+            "folded_targets": copied,
+            "split_count": len(split_records),
+            "splits": split_records,
+            "file_count": len(entries),
+            "files": entries,
+        },
+        indent=2,
+    ).encode("utf-8")
 
     manifest_path = REPO_ROOT / "FOLD_MANIFEST.json"
     atomic_write_bytes(manifest_path, manifest_bytes)
 
     digest_str = f"{hashlib.sha256(manifest_bytes).hexdigest()}  FOLD_MANIFEST.json\n"
     atomic_write_bytes(REPO_ROOT / "FOLD_MANIFEST.sha256", digest_str.encode("utf-8"))
-    print(f"Folded {len(copied)} targets; split {len(split_records)} large text files; manifest files: {len(entries)}")
+    print(
+        f"Folded {len(copied)} targets; split {len(split_records)} large text files; manifest files: {len(entries)}"
+    )
+
 
 if __name__ == "__main__":
     fold_and_manifest()

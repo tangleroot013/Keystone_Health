@@ -15,7 +15,9 @@ from ..registry import default_registry
     description="4-year PA contract SOL (42 Pa.C.S. § 5525(a)) and Reg F time-barred suit prohibition",
     order=30,
 )
-def evaluate_pa_sol(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFinding]:
+def evaluate_pa_sol(
+    claim: SanitizedClaim, config: dict[str, Any]
+) -> list[AuditFinding]:
     """Check whether a PA medical debt is time-barred under 42 Pa.C.S. § 5525(a)."""
     if claim.state != "PA":
         return []
@@ -115,7 +117,9 @@ def evaluate_pa_sol(claim: SanitizedClaim, config: dict[str, Any]) -> list[Audit
                     "Verify the exact date of default and original contract accrual."
                 ),
                 recommended_action="Verify payment history and request itemized verification.",
-                recommended_template="A-1" if claim.debt_holder_type == "third_party_collector" else "A-2",
+                recommended_template="A-1"
+                if claim.debt_holder_type == "third_party_collector"
+                else "A-2",
             )
         )
 

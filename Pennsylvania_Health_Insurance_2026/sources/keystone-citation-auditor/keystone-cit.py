@@ -10,7 +10,9 @@ STYLE_PATTERNS = {
     "bracket": re.compile(r"(?<!\[)\[(CIT-\d+)\](?!\])"),
     "paren": re.compile(r"(?<!\()\((CIT-\d+)\)(?!\))"),
     "bare": re.compile(r"(?<![\[\(\w-])(CIT-\d+)(?![\]\)\w-])"),
-    "all": re.compile(r"(?:\[(CIT-\d+)\]|\((CIT-\d+)\)|(?<![\[\(\w-])(CIT-\d+)(?![\]\)\w-]))"),
+    "all": re.compile(
+        r"(?:\[(CIT-\d+)\]|\((CIT-\d+)\)|(?<![\[\(\w-])(CIT-\d+)(?![\]\)\w-]))"
+    ),
 }
 
 
@@ -88,8 +90,7 @@ def seed_ledger(target: Path, all_found: set, ledger_ids: set) -> int:
     with open(ledger_path, "a", encoding="utf-8") as f:
         if needs_newline:
             f.write("\n")
-        for cit in new_ids:
-            f.write(f"- [{cit}] TODO: add source reference\n")
+        f.writelines(f"- [{cit}] TODO: add source reference\n" for cit in new_ids)
 
     ledger_ids.update(new_ids)
     return len(new_ids)

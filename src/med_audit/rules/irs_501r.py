@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from ..models import AuditFinding, SanitizedClaim, ZERO
+from ..models import ZERO, AuditFinding, SanitizedClaim
 from ..registry import default_registry
 
 
@@ -15,7 +15,9 @@ from ..registry import default_registry
     description="IRC § 501(r) 120-day ECA moratorium, 240-day FAP window, and AGB limitation checks",
     order=40,
 )
-def evaluate_irs_501r(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFinding]:
+def evaluate_irs_501r(
+    claim: SanitizedClaim, config: dict[str, Any]
+) -> list[AuditFinding]:
     """Evaluate IRS Section 501(r) rules for tax-exempt 501(c)(3) hospitals."""
     if not claim.hospital_tax_exempt_501c3:
         return []

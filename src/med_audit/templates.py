@@ -6,7 +6,7 @@ import html
 from dataclasses import dataclass
 from typing import Any
 
-from .models import AuditReport, LetterIdentityContext, RawClaimInput, ZERO
+from .models import ZERO, AuditReport, LetterIdentityContext, RawClaimInput
 
 
 @dataclass(frozen=True)
@@ -91,7 +91,9 @@ def _header_block(
     recipient_kind: str,
 ) -> str:
     sender_name = _val_or_placeholder(identity.patient_name, "[Patient Full Name]")
-    sender_addr = _val_or_placeholder(identity.patient_address, "[Patient Mailing Address]")
+    sender_addr = _val_or_placeholder(
+        identity.patient_address, "[Patient Mailing Address]"
+    )
 
     if recipient_kind == "collector":
         recip_name = _val_or_placeholder(
@@ -114,7 +116,11 @@ def _header_block(
 
     acct = _val_or_placeholder(identity.account_number, "[Account / Reference Number]")
     mrn = _val_or_placeholder(identity.mrn, "[MRN if applicable]")
-    dos = claim.date_of_service.isoformat() if claim.date_of_service else "[Date of Service]"
+    dos = (
+        claim.date_of_service.isoformat()
+        if claim.date_of_service
+        else "[Date of Service]"
+    )
 
     return (
         f"Date: {claim.audit_date.isoformat()}\n"
@@ -126,7 +132,9 @@ def _header_block(
     )
 
 
-def _render_a1(claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport) -> str:
+def _render_a1(
+    claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport
+) -> str:
     creditor = _val_or_placeholder(
         identity.creditor_name or identity.provider_name or identity.facility_name,
         "[Original Healthcare Creditor]",
@@ -160,7 +168,9 @@ def _render_a1(claim: RawClaimInput, identity: LetterIdentityContext, report: Au
     )
 
 
-def _render_a2(claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport) -> str:
+def _render_a2(
+    claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport
+) -> str:
     provider = _val_or_placeholder(
         identity.provider_name or identity.facility_name or identity.creditor_name,
         "[Healthcare Provider]",
@@ -193,10 +203,10 @@ def _render_a2(claim: RawClaimInput, identity: LetterIdentityContext, report: Au
     )
 
 
-def _render_b(claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport) -> str:
-    accrual = (
-        claim.last_payment_or_default_date or claim.date_of_service
-    )
+def _render_b(
+    claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport
+) -> str:
+    accrual = claim.last_payment_or_default_date or claim.date_of_service
     accrual_str = accrual.isoformat() if accrual else "[Accrual / Last Payment Date]"
     findings_md = _format_findings_bullets(report)
     return (
@@ -223,7 +233,9 @@ def _render_b(claim: RawClaimInput, identity: LetterIdentityContext, report: Aud
     )
 
 
-def _render_c(claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport) -> str:
+def _render_c(
+    claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport
+) -> str:
     facility = _val_or_placeholder(identity.facility_name, "[Facility Name]")
     provider = _val_or_placeholder(identity.provider_name, "[Billing Provider]")
     findings_md = _format_findings_bullets(report)
@@ -256,7 +268,9 @@ def _render_c(claim: RawClaimInput, identity: LetterIdentityContext, report: Aud
     )
 
 
-def _render_d(claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport) -> str:
+def _render_d(
+    claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport
+) -> str:
     hospital = _val_or_placeholder(
         identity.facility_name or identity.provider_name or identity.creditor_name,
         "[Tax-Exempt Hospital]",
@@ -292,7 +306,9 @@ def _render_d(claim: RawClaimInput, identity: LetterIdentityContext, report: Aud
     )
 
 
-def _render_e(claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport) -> str:
+def _render_e(
+    claim: RawClaimInput, identity: LetterIdentityContext, report: AuditReport
+) -> str:
     insurer = _val_or_placeholder(
         identity.creditor_name or identity.provider_name,
         "[Health Plan / Insurer Appeals Department]",
@@ -351,7 +367,9 @@ def render_letter(
     """Render a dispute letter in Markdown, plain text, and printable HTML."""
     tid = template_id.strip().upper()
     if tid not in _RENDERERS:
-        raise ValueError(f"Unknown template ID: {template_id!r}. Choose from {sorted(_RENDERERS)}")
+        raise ValueError(
+            f"Unknown template ID: {template_id!r}. Choose from {sorted(_RENDERERS)}"
+        )
 
     meta = TEMPLATE_CATALOG[tid]
     markdown_body = _RENDERERS[tid](claim, identity, report)

@@ -337,6 +337,7 @@ date,enrollment,cumulative_terminations,note
 """
 FastAPI Public Microservice for Pennsylvania Health Insurance Audit 2026 Data Access
 """
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import json
@@ -346,7 +347,7 @@ from pathlib import Path
 app = FastAPI(
     title="PA Health Insurance Audit API",
     description="Programmatic access to 2026 Pennsylvania health insurance audit metrics, county disenrollments, and rate filings.",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 app.add_middleware(
@@ -358,9 +359,11 @@ app.add_middleware(
 
 DATA_DIR = Path("./assets/data")
 
+
 @app.get("/health")
 def health_check():
     return {"status": "healthy", "audit_release": "2026-08-04"}
+
 
 @app.get("/metrics/summary")
 def get_summary_metrics():
@@ -373,8 +376,9 @@ def get_summary_metrics():
         "federal_subsidy_lost_annual": "$600M",
         "state_affordability_appropriation": "$0",
         "proposed_investment": "$50M",
-        "projected_roi": "3:1 to 4.6:1"
+        "projected_roi": "3:1 to 4.6:1",
     }
+
 
 @app.get("/counties/top20")
 def get_top_counties():

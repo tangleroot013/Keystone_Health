@@ -44,7 +44,9 @@ class VerifyReleaseGateTests(unittest.TestCase):
         self.repo.mkdir()
         payload = b"hello pond\n"
         (self.repo / "a.txt").write_bytes(payload)
-        (self.repo / "MANIFEST.sha256").write_text(f"{_sha(payload)}  a.txt\n", encoding="utf-8")
+        (self.repo / "MANIFEST.sha256").write_text(
+            f"{_sha(payload)}  a.txt\n", encoding="utf-8"
+        )
 
         # Provenance with one valid entry (suppression consistent with count).
         self.prov = self.root / "provenance.jsonl"
@@ -69,9 +71,12 @@ class VerifyReleaseGateTests(unittest.TestCase):
 
     def _run(self, *extra: str) -> int:
         argv = [
-            "--repo-root", str(self.repo),
-            "--provenance", str(self.prov),
-            "--apk", str(self.apk),
+            "--repo-root",
+            str(self.repo),
+            "--provenance",
+            str(self.prov),
+            "--apk",
+            str(self.apk),
             *extra,
         ]
         return self.gate.main(argv)
@@ -119,10 +124,22 @@ class VerifyReleaseGateTests(unittest.TestCase):
 
     def test_non_monotonic_timestamp_returns_1(self) -> None:
         rows = [
-            {"timestamp_utc": "2026-12-23T01:00:00+00:00", "curated_count": 5, "quarantined_count": 0, "small_cell_suppressed": False},
-            {"timestamp_utc": "2026-12-23T00:00:00+00:00", "curated_count": 5, "quarantined_count": 0, "small_cell_suppressed": False},
+            {
+                "timestamp_utc": "2026-12-23T01:00:00+00:00",
+                "curated_count": 5,
+                "quarantined_count": 0,
+                "small_cell_suppressed": False,
+            },
+            {
+                "timestamp_utc": "2026-12-23T00:00:00+00:00",
+                "curated_count": 5,
+                "quarantined_count": 0,
+                "small_cell_suppressed": False,
+            },
         ]
-        self.prov.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        self.prov.write_text(
+            "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8"
+        )
         self.assertEqual(self._run(), 1)
 
     def test_manifest_digest_mismatch_returns_1(self) -> None:

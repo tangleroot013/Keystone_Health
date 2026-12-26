@@ -21,7 +21,7 @@ import os
 import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -125,10 +125,13 @@ def ed25519_sign(seed: bytes, message: bytes) -> tuple[bytes, bytes]:
     r = int.from_bytes(hashlib.sha512(prefix + message).digest(), "little") % L
     r_point = _point_mul(_BASEPOINT, r)
     r_bytes = _point_encode(r_point)
-    k = int.from_bytes(
-        hashlib.sha512(r_bytes + pub_bytes + message).digest(),
-        "little",
-    ) % L
+    k = (
+        int.from_bytes(
+            hashlib.sha512(r_bytes + pub_bytes + message).digest(),
+            "little",
+        )
+        % L
+    )
     s = (r + k * scalar) % L
     return r_bytes + s.to_bytes(32, "little"), pub_bytes
 
@@ -148,8 +151,8 @@ def parse_iso8601_utc(value: str) -> datetime:
         normalized = normalized[:-1] + "+00:00"
     dt = datetime.fromisoformat(normalized)
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def decode_seed_hex(raw_text: str) -> bytes:
@@ -244,7 +247,7 @@ def build_signed_bundle(
 
     signing_input = (
         domain_prefix.encode("utf-8")
-        + f"{epoch}:{seq}:{kid}:".encode("utf-8")
+        + f"{epoch}:{seq}:{kid}:".encode()
         + canonical_json_bytes(payload)
     )
     signature, derived_pub = ed25519_sign(seed, signing_input)
@@ -266,7 +269,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Sign a bundle JSON offline using RFC 8032 Ed25519."
     )
     parser.add_argument("--kid", required=True, help="Key ID in the key-ring")
-    parser.add_argument("--epoch", type=int, required=True, help="Monotonic epoch (>= 1)")
+    parser.add_argument(
+        "--epoch", type=int, required=True, help="Monotonic epoch (>= 1)"
+    )
     parser.add_argument("--seq", type=int, default=0, help="Bundle sequence (>= 0)")
     parser.add_argument(
         "--payload",
@@ -328,7 +333,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"SIGN_ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print(f"SIGNED: out={args.out} kid={bundle['kid']} epoch={bundle['epoch']} seq={bundle['seq']}")
+    print(
+        f"SIGNED: out={args.out} kid={bundle['kid']} epoch={bundle['epoch']} seq={bundle['seq']}"
+    )
     return 0
 
 

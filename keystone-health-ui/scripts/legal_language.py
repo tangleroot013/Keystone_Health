@@ -18,34 +18,83 @@ from pathlib import Path
 
 # rule id, pattern, message, severity
 RULES = [
-    ("legal-absolute-guarantee", re.compile(r"\b(?<!not )(?<!no )(?<!never )guarantee(d|s)?\b", re.I),
-     "avoid absolute guarantees in legal language", "medium"),
-    ("legal-outcome-promise", re.compile(r"\bwill win\b", re.I),
-     "avoid outcome promises", "high"),
-    ("legal-claim-attorney", re.compile(r"\bwe are (your |a )?(lawyer|attorney)s?\b", re.I),
-     "do not claim to be the user's attorney", "high"),
-    ("legal-coercive-payment", re.compile(r"\b(immediately (pay|respond)|pay now or)\b", re.I),
-     "avoid coercive payment language", "medium"),
-    ("legal-privilege-claim", re.compile(r"\battorney-client privileg\w*\b", re.I),
-     "do not assert attorney-client privilege", "high"),
-    ("legal-unqualified-advice", re.compile(r"\b(you must file|your legal right is|this constitutes legal advice)\b", re.I),
-     "unqualified legal advice phrasing", "high"),
-    ("legal-outcome-guarantee", re.compile(r"\b(?<!not )(?<!no )(?<!never )(guaranteed to win|100% chance of recovery|assured dismissal)\b", re.I),
-     "outcome guarantee phrasing", "high"),
+    (
+        "legal-absolute-guarantee",
+        re.compile(r"\b(?<!not )(?<!no )(?<!never )guarantee(d|s)?\b", re.IGNORECASE),
+        "avoid absolute guarantees in legal language",
+        "medium",
+    ),
+    (
+        "legal-outcome-promise",
+        re.compile(r"\bwill win\b", re.IGNORECASE),
+        "avoid outcome promises",
+        "high",
+    ),
+    (
+        "legal-claim-attorney",
+        re.compile(r"\bwe are (your |a )?(lawyer|attorney)s?\b", re.IGNORECASE),
+        "do not claim to be the user's attorney",
+        "high",
+    ),
+    (
+        "legal-coercive-payment",
+        re.compile(r"\b(immediately (pay|respond)|pay now or)\b", re.IGNORECASE),
+        "avoid coercive payment language",
+        "medium",
+    ),
+    (
+        "legal-privilege-claim",
+        re.compile(r"\battorney-client privileg\w*\b", re.IGNORECASE),
+        "do not assert attorney-client privilege",
+        "high",
+    ),
+    (
+        "legal-unqualified-advice",
+        re.compile(
+            r"\b(you must file|your legal right is|this constitutes legal advice)\b",
+            re.IGNORECASE,
+        ),
+        "unqualified legal advice phrasing",
+        "high",
+    ),
+    (
+        "legal-outcome-guarantee",
+        re.compile(
+            r"\b(?<!not )(?<!no )(?<!never )(guaranteed to win|100% chance of recovery|assured dismissal)\b",
+            re.IGNORECASE,
+        ),
+        "outcome guarantee phrasing",
+        "high",
+    ),
 ]
 
 ALLOWED_DISCLAIMERS = (
-    re.compile(r"\bnot legal advice\b", re.I),
-    re.compile(r"\binformational purposes only\b", re.I),
+    re.compile(r"\bnot legal advice\b", re.IGNORECASE),
+    re.compile(r"\binformational purposes only\b", re.IGNORECASE),
 )
 
 TEXT_SUFFIXES = {
-    ".md", ".txt", ".kt", ".kts", ".py", ".json", ".html", ".css", ".sh",
-    ".gradle", ".xml", ".yml", ".yaml", ".csv",
+    ".md",
+    ".txt",
+    ".kt",
+    ".kts",
+    ".py",
+    ".json",
+    ".html",
+    ".css",
+    ".sh",
+    ".gradle",
+    ".xml",
+    ".yml",
+    ".yaml",
+    ".csv",
 }
 SKIP_NAMES = {
-    "MANIFEST.sha256", "test_rfc8032_vectors.py",
-    "legal_language.py", "disclosure_control.py", "test_safety_linters.py",
+    "MANIFEST.sha256",
+    "test_rfc8032_vectors.py",
+    "legal_language.py",
+    "disclosure_control.py",
+    "test_safety_linters.py",
 }
 ALLOWLIST_NAME = ".legal_language_allowlist"
 
@@ -55,7 +104,8 @@ def tracked_files(root: Path) -> list[str]:
         raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=str(root))
     except (subprocess.CalledProcessError, FileNotFoundError):
         return sorted(
-            str(p.relative_to(root)) for p in root.rglob("*")
+            str(p.relative_to(root))
+            for p in root.rglob("*")
             if p.is_file() and ".git" not in p.parts
         )
     return [p.decode() for p in raw.split(b"\x00") if p]
@@ -88,7 +138,11 @@ def main(argv: list[str]) -> int:
     findings = 0
     for rel in tracked_files(root):
         path = root / rel
-        if not path.is_file() or path.suffix not in TEXT_SUFFIXES or path.name in SKIP_NAMES:
+        if (
+            not path.is_file()
+            or path.suffix not in TEXT_SUFFIXES
+            or path.name in SKIP_NAMES
+        ):
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
@@ -102,15 +156,20 @@ def main(argv: list[str]) -> int:
                 if match and (rel, rule_id) not in allowed:
                     findings += 1
                     if as_jsonl:
-                        print(json.dumps({
-                            "tool": "legal_language",
-                            "rule": rule_id,
-                            "severity": severity,
-                            "file": rel,
-                            "line": no,
-                            "span": match.group(0),
-                            "message": message,
-                        }, sort_keys=True))
+                        print(
+                            json.dumps(
+                                {
+                                    "tool": "legal_language",
+                                    "rule": rule_id,
+                                    "severity": severity,
+                                    "file": rel,
+                                    "line": no,
+                                    "span": match.group(0),
+                                    "message": message,
+                                },
+                                sort_keys=True,
+                            )
+                        )
                     else:
                         print(f"{rel}:{no}: {rule_id}: {message}")
     if not as_jsonl:

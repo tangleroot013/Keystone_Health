@@ -2913,28 +2913,30 @@ import pytest
 import requests
 from bs4 import BeautifulSoup
 
+
 class TestCitationAccuracy:
-    
     def test_usc_section_exists(self, citation="42 U.S.C. § 300gg-111"):
         """Verify USC sections are still valid."""
         url = f"https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title42-section{self.extract_number(citation)}"
         response = requests.get(url, timeout=5)
         assert response.status_code == 200, f"Citation {citation} not found"
-    
+
     def test_cfr_section_exists(self, citation="45 C.F.R. § 149.410"):
         """Verify eCFR sections are still valid."""
         url = f"https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-B/part-149/section-149.{self.extract_subsection(citation)}"
         response = requests.get(url, timeout=5)
         assert response.status_code == 200
-    
+
     def test_no_removed_citations(self):
         """Ensure removed citations don't reappear in templates."""
         removed = ["42 U.S.C. § 300gg-41", "Act 252", "Pa. Stat. § 28-725"]
         for template in glob.glob("templates/**/*.txt", recursive=True):
-            with open(template, 'r') as f:
+            with open(template, "r") as f:
                 content = f.read()
                 for citation in removed:
-                    assert citation not in content, f"Removed citation '{citation}' found in {template}"
+                    assert citation not in content, (
+                        f"Removed citation '{citation}' found in {template}"
+                    )
 ```
 
 ```python
@@ -2947,21 +2949,24 @@ Run before every release.
 import pandas as pd
 import pytest
 
+
 def test_csv_parses_correctly():
     df = pd.read_csv("spreadsheets/csv/no_surprises_dispute_tracker.csv")
-    
+
     # Verify expected column count
     expected_columns = 8  # Phase, Milestone, Target Date, etc.
-    assert len(df.columns) == expected_columns, f"Expected {expected_columns} columns, got {len(df.columns)}"
-    
+    assert len(df.columns) == expected_columns, (
+        f"Expected {expected_columns} columns, got {len(df.columns)}"
+    )
+
     # Verify no rows have NaN in critical fields
     critical_fields = ["Phase", "Milestone"]
     for field in critical_fields:
         assert df[field].isna().sum() == 0, f"Missing values in {field}"
-    
+
     # Verify date fields parse as dates
     for col in ["Target Date", "Date Completed"]:
-        df[col] = pd.to_datetime(df[col], errors='coerce')
+        df[col] = pd.to_datetime(df[col], errors="coerce")
         assert df[col].notna().sum() > 0, f"All dates invalid in {col}"
 ```
 
@@ -4611,11 +4616,13 @@ PHASES = {
     },
 }
 
+
 def calculate_deadline(start_date_str, offset_days):
     """Calculate calendar date for a given phase offset."""
     start = datetime.strptime(start_date_str, "%Y-%m-%d")
     deadline = start + timedelta(days=offset_days)
     return deadline.strftime("%A, %B %d, %Y")
+
 
 def send_email(subject, body, recipient):
     """Send reminder email via SMTP."""
@@ -4636,16 +4643,17 @@ def send_email(subject, body, recipient):
     except Exception as e:
         print(f"✗ Failed to send email: {e}")
 
+
 def generate_reminder_body(phase_name, deadline, offset_days, start_date):
     """Generate reminder email body with action items."""
-    
+
     if offset_days <= 30:
         urgency = "URGENT"
     elif offset_days <= 60:
         urgency = "ACTION REQUIRED"
     else:
         urgency = "REMINDER"
-    
+
     body = f"""
 ================================================================================
     NO SURPRISES ACT DISPUTE TRACKER — {urgency} ALERT
@@ -4659,7 +4667,7 @@ Days Since Start: {offset_days}
                         IMMEDIATE ACTION ITEMS
 ═══════════════════════════════════════════════════════════════════════════════
 """
-    
+
     if offset_days == 0:
         body += """
 • Print the dispute letter templates (saved in your documents folder)
@@ -4729,7 +4737,7 @@ SAVE BOTH COMPLAINMENT NUMBERS IN YOUR SPREADSHEET!
 • Retain originals in fireproof safe or safety deposit box
 • If unresolved, consult attorney specializing in medical debt
 """
-    
+
     body += f"""
 ═══════════════════════════════════════════════════════════════════════════════
                             RESOURCES
@@ -4754,57 +4762,74 @@ TRACKING SPREADSHEET:
 """
     return body
 
+
 def main():
-    parser = argparse.ArgumentParser(description="No Surprises Act Dispute Reminder Bot")
-    parser.add_argument("--start-date", required=True, help="Dispute start date (YYYY-MM-DD)")
-    parser.add_argument("--email", required=True, help="Email address to send reminders to")
+    parser = argparse.ArgumentParser(
+        description="No Surprises Act Dispute Reminder Bot"
+    )
+    parser.add_argument(
+        "--start-date", required=True, help="Dispute start date (YYYY-MM-DD)"
+    )
+    parser.add_argument(
+        "--email", required=True, help="Email address to send reminders to"
+    )
     args = parser.parse_args()
 
     today = datetime.now().date()
     start = datetime.strptime(args.start_date, "%Y-%m-%d").date()
-    
+
     print(f"Checking for overdue/upcoming reminders...\n")
     print(f"Today's Date: {today.strftime('%B %d, %Y')}")
     print(f"Dispute Start: {start.strftime('%B %d, %Y')}")
     print("=" * 80 + "\n")
-    
+
     reminders_sent = []
-    
+
     for phase_key, phase_data in PHASES.items():
         deadline_date = start + timedelta(days=phase_data["offset_days"])
-        
+
         # Calculate reminder date
         if phase_data["reminder_before"] == 0:
             reminder_date = deadline_date
         else:
-            reminder_date = deadline_date - timedelta(days=phase_data["reminder_before"])
-        
+            reminder_date = deadline_date - timedelta(
+                days=phase_data["reminder_before"]
+            )
+
         # Check if today matches reminder date or is past due
         if today >= reminder_date:
             days_elapsed = (today - reminder_date).days
-            
-            subject = f"[NSA Dispute] {phase_data['name']} {'OVERDUE by '+str(days_elapsed)+' day(s)' if days_elapsed > 0 else '(DUE TODAY)'}"
+
+            subject = f"[NSA Dispute] {phase_data['name']} {'OVERDUE by ' + str(days_elapsed) + ' day(s)' if days_elapsed > 0 else '(DUE TODAY)'}"
             body = generate_reminder_body(
                 phase_data["name"],
                 deadline_date.strftime("%A, %B %d, %Y"),
                 phase_data["offset_days"],
-                start.strftime("%Y-%m-%d")
+                start.strftime("%Y-%m-%d"),
             )
-            
+
             print(f"Sending reminder: {phase_data['name']}")
             send_email(subject, body, args.email)
             reminders_sent.append(phase_key)
-    
+
     if not reminders_sent:
-        print("✓ No reminders due today. Next reminder:", 
-              min([(start + timedelta(days=p["offset_days"]), k) 
-                   for k, p in PHASES.items() if (start + timedelta(days=p["offset_days"])) > today],
-                  key=lambda x: x[0])[1])
-    
-    print(f"\n{'='*80}")
+        print(
+            "✓ No reminders due today. Next reminder:",
+            min(
+                [
+                    (start + timedelta(days=p["offset_days"]), k)
+                    for k, p in PHASES.items()
+                    if (start + timedelta(days=p["offset_days"])) > today
+                ],
+                key=lambda x: x[0],
+            )[1],
+        )
+
+    print(f"\n{'=' * 80}")
     print(f"Total reminders processed: {len(reminders_sent)}")
     print(f"Run this script daily to stay on top of deadlines!")
-    print(f"{'='*80}")
+    print(f"{'=' * 80}")
+
 
 if __name__ == "__main__":
     main()

@@ -14,14 +14,18 @@ from ..registry import default_registry
     description="PA Act 68 (CO-50/N130) medical necessity, 4-month IRO deadline, 2025 TiC gap, and 42 Pa.C.S. § 8127 wage garnishment ban",
     order=25,
 )
-def evaluate_pa_iro_act68(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFinding]:
+def evaluate_pa_iro_act68(
+    claim: SanitizedClaim, config: dict[str, Any]
+) -> list[AuditFinding]:
     """Evaluate Pennsylvania-specific IRO, Act 68, ERISA, and wage garnishment protections."""
     if claim.state != "PA":
         return []
 
     cfg = config.get("statutory_limits", {}).get("pa_iro_act68", {})
     ext_months = int(cfg.get("external_review_months", 4))
-    act68_citation = str(cfg.get("act68_citation", "40 P.S. § 991.2101 et seq. (PA Act 68 of 1998)"))
+    act68_citation = str(
+        cfg.get("act68_citation", "40 P.S. § 991.2101 et seq. (PA Act 68 of 1998)")
+    )
     wg_citation = str(cfg.get("wage_garnishment_ban_citation", "42 Pa.C.S. § 8127"))
     iro_url = str(cfg.get("iro_portal_url", "https://www.pa.gov/reviewmyclaim"))
     int_pct = str(cfg.get("tic_2025_internal_overturn_pct", "35.7"))
@@ -49,7 +53,9 @@ def evaluate_pa_iro_act68(claim: SanitizedClaim, config: dict[str, Any]) -> list
                     "to the PA Attorney General."
                 ),
                 recommended_template=(
-                    "A-1" if claim.debt_holder_type == "third_party_collector" else "A-2"
+                    "A-1"
+                    if claim.debt_holder_type == "third_party_collector"
+                    else "A-2"
                 ),
                 evidence={"bank_levy_residual_risk": True},
             )
@@ -58,7 +64,9 @@ def evaluate_pa_iro_act68(claim: SanitizedClaim, config: dict[str, Any]) -> list
     # 2. Act 68 of 1998 (CO-50 + N130 / uncited medical-necessity denial)
     carc = claim.carc_code.strip().upper()
     rarc = claim.rarc_code.strip().upper()
-    is_med_necessity = carc in {"CO-50", "50", "PR-50", "OA-50"} or "50" == carc.split("-")[-1]
+    is_med_necessity = (
+        carc in {"CO-50", "50", "PR-50", "OA-50"} or "50" == carc.split("-")[-1]
+    )
     lacks_criteria = ("N130" in rarc) or (not claim.medical_necessity_criteria_cited)
 
     if is_med_necessity and lacks_criteria:

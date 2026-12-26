@@ -12,10 +12,10 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from med_audit import rules as _loaded_rules  # noqa: F401
 from med_audit.config_loader import load_audit_config
 from med_audit.models import AuditFinding, RawClaimInput, SanitizedClaim
 from med_audit.registry import RuleRegistry, default_registry
-from med_audit import rules as _loaded_rules  # noqa: F401
 from med_audit.sanitizer import PiiSanitizer
 
 
@@ -97,7 +97,9 @@ class TestRegulatoryRules(unittest.TestCase):
         self.assertIn("irs_501r_fap_not_disclosed", ids)
         self.assertIn("irs_501r_agb_cap_exceeded", ids)
 
-        agb_finding = next(f for f in findings if f.rule_id == "irs_501r_agb_cap_exceeded")
+        agb_finding = next(
+            f for f in findings if f.rule_id == "irs_501r_agb_cap_exceeded"
+        )
         self.assertEqual(agb_finding.potential_overcharge, Decimal("800.00"))
 
     def test_nsa_balance_billing_consent_idr_and_batching(self) -> None:
@@ -160,7 +162,9 @@ class TestRegulatoryRules(unittest.TestCase):
         findings = self._eval(raw)
         ids = {f.rule_id for f in findings}
         self.assertIn("variance_mpfs_markup_outlier", ids)
-        mpfs_finding = next(f for f in findings if f.rule_id == "variance_mpfs_markup_outlier")
+        mpfs_finding = next(
+            f for f in findings if f.rule_id == "variance_mpfs_markup_outlier"
+        )
         self.assertEqual(mpfs_finding.potential_overcharge, Decimal("1200.00"))
 
     def test_pa_iro_act68_and_wage_garnishment_ban(self) -> None:

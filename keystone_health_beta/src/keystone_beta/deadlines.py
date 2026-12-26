@@ -6,10 +6,11 @@ import csv
 import json
 import os
 import tempfile
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from keystone_beta.auditor import PA_SOL_YEARS, add_years
 
@@ -36,7 +37,9 @@ class DeadlineSummaryRecord:
         return asdict(self)
 
 
-def evaluate_claim_deadlines(claim: dict[str, Any], as_of: date) -> DeadlineSummaryRecord:
+def evaluate_claim_deadlines(
+    claim: dict[str, Any], as_of: date
+) -> DeadlineSummaryRecord:
     """Compute PA 4-year SOL and IRS 501(r) 240-day FAP deadlines for a claim."""
     claim_id = str(claim.get("claim_id", "UNKNOWN"))
     rating_area = str(claim.get("rating_area", "RA4")).upper()
@@ -103,7 +106,9 @@ def evaluate_claim_deadlines(claim: dict[str, Any], as_of: date) -> DeadlineSumm
 def _atomic_write_text(target_path: Path, content: str) -> Path:
     target_path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(target_path.parent, 0o700)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target_path.name}.", dir=str(target_path.parent))
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{target_path.name}.", dir=str(target_path.parent)
+    )
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:

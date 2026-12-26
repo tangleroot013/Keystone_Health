@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 import json
+
 """Situation-based entry routing.
 
 Maps plain-language problem statements ("I got a $2,300 bill after an ER
@@ -7,8 +9,6 @@ visit") to ordered next steps and the add-on modules that handle each part,
 so users never need taxonomy navigation.
 """
 
-
-from . import pathways
 
 ROUTES: dict[str, dict[str, object]] = {
     "er_surprise_bill": {
@@ -48,7 +48,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="pa-scenario-router",
         description="Route a PA health insurance or billing situation to a guidance pathway.",
     )
-    parser.add_argument("situation", nargs="+", help="Description of the situation or billing issue")
+    parser.add_argument(
+        "situation", nargs="+", help="Description of the situation or billing issue"
+    )
     parser.add_argument("--json", action="store_true", help="Output result as JSON")
     args = parser.parse_args(argv)
 
@@ -66,7 +68,11 @@ def main(argv: list[str] | None = None) -> int:
         for step in result.get("steps", []):
             if isinstance(step, dict):
                 ref = f" [{step['reference']}]" if step.get("reference") else ""
-                rule = f" (rule: {step['deadline_rule']})" if step.get("deadline_rule") else ""
+                rule = (
+                    f" (rule: {step['deadline_rule']})"
+                    if step.get("deadline_rule")
+                    else ""
+                )
                 print(f"  {step.get('step', '?')}. {step.get('action', '')}{rule}{ref}")
     return 0
 

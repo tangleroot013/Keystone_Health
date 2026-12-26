@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import fields, is_dataclass
-from datetime import date, timedelta
 import importlib
 import inspect
 import json
 import math
+from datetime import date, timedelta
 from pathlib import Path
-import pytest
 
 
 def _load(name: str):
@@ -108,7 +106,7 @@ def _build_audit_findings(ledger_mod, raw_rows: list[dict]):
             except ModuleNotFoundError:
                 continue
             if hasattr(mod, "AuditFinding"):
-                finding_cls = getattr(mod, "AuditFinding")
+                finding_cls = mod.AuditFinding
                 break
 
     if finding_cls is None:
@@ -138,6 +136,7 @@ def _build_audit_findings(ledger_mod, raw_rows: list[dict]):
 # ---------------------------------------------------------------------------
 # 1. PIIScrubber: salt handling, empty/whitespace inputs, fail-closed checks
 # ---------------------------------------------------------------------------
+
 
 def test_scrubber_empty_and_whitespace_inputs(monkeypatch):
     scrubber_mod = _load("scrubber")
@@ -195,6 +194,7 @@ def test_scrubber_missing_or_blank_salt_fails_closed(monkeypatch):
 # 2. Ledger persistence: write_jsonl_ledger append & reload integrity
 # ---------------------------------------------------------------------------
 
+
 def test_ledger_persistence_across_reloads(tmp_path: Path):
     ledger_mod = _load("ledger")
     ledger_file = tmp_path / "audit_ledger.jsonl"
@@ -239,7 +239,9 @@ def test_ledger_persistence_across_reloads(tmp_path: Path):
             fn(ledger_file, findings)
 
     assert ledger_file.exists()
-    lines = [ln for ln in ledger_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    lines = [
+        ln for ln in ledger_file.read_text(encoding="utf-8").splitlines() if ln.strip()
+    ]
     assert len(lines) == 2
 
     parsed = [json.loads(ln) for ln in lines]
@@ -250,6 +252,7 @@ def test_ledger_persistence_across_reloads(tmp_path: Path):
 # ---------------------------------------------------------------------------
 # 3. Malformed ingest inputs via load_claims_batch
 # ---------------------------------------------------------------------------
+
 
 def test_ingest_rejects_malformed_json_and_missing_fields(tmp_path: Path):
     ingest_mod = _load("ingest")
@@ -281,6 +284,7 @@ def test_ingest_rejects_malformed_json_and_missing_fields(tmp_path: Path):
 # ---------------------------------------------------------------------------
 # 4. Deadlines & Statute of Limitations (SOL) boundary conditions
 # ---------------------------------------------------------------------------
+
 
 def test_deadlines_and_sol_boundary_conditions():
     deadlines_mod = _load("deadlines")
@@ -314,6 +318,7 @@ def test_deadlines_and_sol_boundary_conditions():
 # 5. Report output: HTML rendering, escaping, and non-empty output
 # ---------------------------------------------------------------------------
 
+
 def test_report_renders_valid_html_and_escapes_special_chars(tmp_path: Path):
     report_mod = _load("report")
 
@@ -346,7 +351,9 @@ def test_report_renders_valid_html_and_escapes_special_chars(tmp_path: Path):
         except TypeError:
             continue
 
-    html_text = out_path.read_text(encoding="utf-8") if out_path.exists() else str(rendered)
+    html_text = (
+        out_path.read_text(encoding="utf-8") if out_path.exists() else str(rendered)
+    )
     assert len(html_text.strip()) > 0
     assert "<script>alert(1)</script>" not in html_text
     assert (
@@ -356,6 +363,8 @@ def test_report_renders_valid_html_and_escapes_special_chars(tmp_path: Path):
         or "<table" in html_text.lower()
         or "<section" in html_text.lower()
     )
+
+
 def test_interactive_prompts_feedback_and_eof_safety(monkeypatch, capsys):
     tui_mod = _load("tui")
 
@@ -375,7 +384,9 @@ def test_interactive_prompts_feedback_and_eof_safety(monkeypatch, capsys):
         {"claim_id": "CLM-9001", "risk_level": "RED", "pricing_tier": "ELEVATED"},
         {"claim_id": "CLM-9002", "risk_level": "GREEN", "pricing_tier": "STANDARD"},
     ]
-    code = tui_mod.run_interactive_session(sample_records, ledger_path="/tmp/ledger.jsonl")
+    code = tui_mod.run_interactive_session(
+        sample_records, ledger_path="/tmp/ledger.jsonl"
+    )
     out = capsys.readouterr().out
     assert code == 0
     assert "Invalid selection 'bogus'" in out

@@ -86,9 +86,13 @@ def main(
     p_audit.add_argument("--file", required=True, dest="rel_file")
 
     p_rates = sub.add_parser("format-rates")
-    p_rates.add_argument("file_pos", nargs="?", default=None, help="HTML file, or - for stdin (default)")
+    p_rates.add_argument(
+        "file_pos", nargs="?", default=None, help="HTML file, or - for stdin (default)"
+    )
     p_rates.add_argument("--file", required=False, dest="rel_file", default=None)
-    p_rates.add_argument("--output", default=None, help="write formatted output to this file")
+    p_rates.add_argument(
+        "--output", default=None, help="write formatted output to this file"
+    )
     p_rates.add_argument("--max-lines", type=int, default=50)
 
     args = parser.parse_args(argv)
@@ -100,8 +104,12 @@ def main(
             max_line_chars=args.max_line_chars,
             max_path_depth=args.max_path_depth,
         )
-    perms = permissions if permissions is not None else MiniAppPermissions(
-        local_read=True, network_access=bool(args.allow_network)
+    perms = (
+        permissions
+        if permissions is not None
+        else MiniAppPermissions(
+            local_read=True, network_access=bool(args.allow_network)
+        )
     )
 
     try:
@@ -118,7 +126,9 @@ def main(
             if not manifest.is_file():
                 print(f"MANIFEST_NOT_FOUND: {manifest}", file=sys.stderr)
                 return 1
-            results = verify_artifacts(args.export_dir, manifest, bounds=bounds, permissions=perms)
+            results = verify_artifacts(
+                args.export_dir, manifest, bounds=bounds, permissions=perms
+            )
             has_issue = False
             for r in results:
                 print(f"{r.status}\t{r.rel_path}")
@@ -127,7 +137,9 @@ def main(
             return 2 if has_issue else 0
 
         if args.command in ("inspect", "preview"):
-            lines = preview_artifact(args.export_dir, args.rel_file, bounds=bounds, permissions=perms)
+            lines = preview_artifact(
+                args.export_dir, args.rel_file, bounds=bounds, permissions=perms
+            )
             for line in lines:
                 print(line)
             return 0
@@ -174,7 +186,9 @@ def main(
                 if out_path.is_symlink():
                     out_path = out_path.resolve()
                 try:
-                    _write_text_atomic(out_path, "\n".join(lines) + ("\n" if lines else ""))
+                    _write_text_atomic(
+                        out_path, "\n".join(lines) + ("\n" if lines else "")
+                    )
                 except OSError as exc:
                     print(f"OUTPUT_ERROR: {exc}", file=sys.stderr)
                     return 1

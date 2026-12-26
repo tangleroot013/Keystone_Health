@@ -8,8 +8,8 @@ import re
 import tempfile
 import unicodedata
 from dataclasses import asdict, is_dataclass
-from datetime import date, datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -22,10 +22,28 @@ ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 RAW_PII_KEYS = frozenset(
     {
-        "ssn", "social_security_number", "patient_name", "full_name", "first_name", "last_name",
-        "dob", "date_of_birth", "birth_date", "email", "phone", "phone_number", "address",
-        "street_address", "mrn", "medical_record_number", "account_number", "policy_number",
-        "member_id", "credit_card", "patient_id", "claim_id",
+        "ssn",
+        "social_security_number",
+        "patient_name",
+        "full_name",
+        "first_name",
+        "last_name",
+        "dob",
+        "date_of_birth",
+        "birth_date",
+        "email",
+        "phone",
+        "phone_number",
+        "address",
+        "street_address",
+        "mrn",
+        "medical_record_number",
+        "account_number",
+        "policy_number",
+        "member_id",
+        "credit_card",
+        "patient_id",
+        "claim_id",
     }
 )
 
@@ -36,9 +54,16 @@ PII_VALUE_PATTERNS = (
 )
 
 BASE_REQUIRED = (
-    "record_hash_id", "subject_pseudonym", "statute_domain", "statute_ref",
-    "variance_pct", "variance_tier", "billed_decimal", "benchmark_decimal",
-    "legal_adjudication_status", "notes",
+    "record_hash_id",
+    "subject_pseudonym",
+    "statute_domain",
+    "statute_ref",
+    "variance_pct",
+    "variance_tier",
+    "billed_decimal",
+    "benchmark_decimal",
+    "legal_adjudication_status",
+    "notes",
 )
 
 
@@ -79,7 +104,9 @@ def _parse_exact_decimal(value: Any, field_name: str) -> Decimal:
     if isinstance(value, bool) or value is None:
         raise LedgerValidationError(f"{field_name} must be a Decimal or numeric string")
     if isinstance(value, float):
-        raise LedgerValidationError(f"{field_name} rejects binary float; pass Decimal or decimal string")
+        raise LedgerValidationError(
+            f"{field_name} rejects binary float; pass Decimal or decimal string"
+        )
     if isinstance(value, Decimal):
         dec = value
     elif isinstance(value, int):
@@ -87,13 +114,17 @@ def _parse_exact_decimal(value: Any, field_name: str) -> Decimal:
     elif isinstance(value, str):
         raw = unicodedata.normalize("NFKC", value).strip()
         if not DEC_PATTERN.match(raw):
-            raise LedgerValidationError(f"{field_name} must match canonical decimal format")
+            raise LedgerValidationError(
+                f"{field_name} must match canonical decimal format"
+            )
         try:
             dec = Decimal(raw)
         except InvalidOperation as exc:
             raise LedgerValidationError(f"{field_name} invalid Decimal") from exc
     else:
-        raise LedgerValidationError(f"{field_name} unsupported type: {type(value).__name__}")
+        raise LedgerValidationError(
+            f"{field_name} unsupported type: {type(value).__name__}"
+        )
 
     if not dec.is_finite():
         raise LedgerValidationError(f"{field_name} must be finite")
@@ -183,10 +214,14 @@ def validate_and_normalize_record(record: Any) -> dict[str, Any]:
 
     status = raw_dict["legal_adjudication_status"]
     if status != "unadjudicated_variance_only":
-        raise LedgerValidationError("legal_adjudication_status must be 'unadjudicated_variance_only'")
+        raise LedgerValidationError(
+            "legal_adjudication_status must be 'unadjudicated_variance_only'"
+        )
 
     billed_dec = _parse_exact_decimal(raw_dict["billed_decimal"], "billed_decimal")
-    benchmark_dec = _parse_exact_decimal(raw_dict["benchmark_decimal"], "benchmark_decimal")
+    benchmark_dec = _parse_exact_decimal(
+        raw_dict["benchmark_decimal"], "benchmark_decimal"
+    )
 
     variance_pct_raw = raw_dict["variance_pct"]
     if isinstance(variance_pct_raw, float):
@@ -216,7 +251,12 @@ def validate_and_normalize_record(record: Any) -> dict[str, Any]:
 
     if domain == "FDCPA":
         role = raw_dict.get("collector_role", "unknown")
-        if role not in {"third_party_agency", "debt_buyer", "attorney_collector", "unknown"}:
+        if role not in {
+            "third_party_agency",
+            "debt_buyer",
+            "attorney_collector",
+            "unknown",
+        }:
             raise LedgerValidationError(f"Invalid collector_role: {role}")
         window = raw_dict.get("dispute_window_flag", "unknown")
         if window not in {"within_30d", "expired", "unknown"}:
@@ -224,27 +264,48 @@ def validate_and_normalize_record(record: Any) -> dict[str, Any]:
         normalized["collector_role"] = role
         normalized["validation_notice_sent"] = raw_dict.get("validation_notice_sent")
         normalized["dispute_window_flag"] = window
-        normalized["representation_flags"] = _normalize_value(raw_dict.get("representation_flags", ()), "representation_flags")
+        normalized["representation_flags"] = _normalize_value(
+            raw_dict.get("representation_flags", ()), "representation_flags"
+        )
 
     elif domain == "NSA":
         cat = raw_dict.get("service_category", "other")
-        if cat not in {"emergency", "non_emergency_ancillary", "air_ambulance", "other"}:
+        if cat not in {
+            "emergency",
+            "non_emergency_ancillary",
+            "air_ambulance",
+            "other",
+        }:
             raise LedgerValidationError(f"Invalid service_category: {cat}")
         qpa = raw_dict.get("qpa_decimal")
         normalized["service_category"] = cat
-        normalized["qpa_decimal"] = format(_parse_exact_decimal(qpa, "qpa_decimal"), "f") if qpa is not None else None
+        normalized["qpa_decimal"] = (
+            format(_parse_exact_decimal(qpa, "qpa_decimal"), "f")
+            if qpa is not None
+            else None
+        )
         normalized["idr_eligible"] = raw_dict.get("idr_eligible")
-        normalized["balance_bill_prohibited_flag"] = raw_dict.get("balance_bill_prohibited_flag")
+        normalized["balance_bill_prohibited_flag"] = raw_dict.get(
+            "balance_bill_prohibited_flag"
+        )
 
     elif domain == "PA_5525A":
         window_years = raw_dict.get("limitations_window_years", 4)
-        if isinstance(window_years, bool) or not isinstance(window_years, int) or window_years < 1:
+        if (
+            isinstance(window_years, bool)
+            or not isinstance(window_years, int)
+            or window_years < 1
+        ):
             raise LedgerValidationError("limitations_window_years must be integer >= 1")
         tolling = raw_dict.get("tolling_indicator", "unknown")
         if tolling not in {"none", "claimed", "unknown"}:
             raise LedgerValidationError(f"Invalid tolling_indicator: {tolling}")
-        normalized["service_date_iso"] = _validate_iso_date(raw_dict.get("service_date_iso", ""), "service_date_iso")
-        normalized["accrual_date_iso"] = _validate_iso_date(raw_dict.get("accrual_date_iso", ""), "accrual_date_iso")
+        normalized["service_date_iso"] = _validate_iso_date(
+            raw_dict.get("service_date_iso", ""), "service_date_iso"
+        )
+        normalized["accrual_date_iso"] = _validate_iso_date(
+            raw_dict.get("accrual_date_iso", ""), "accrual_date_iso"
+        )
         normalized["limitations_window_years"] = window_years
         normalized["tolling_indicator"] = tolling
 
@@ -253,8 +314,12 @@ def validate_and_normalize_record(record: Any) -> dict[str, Any]:
         if not isinstance(inc, bool):
             raise LedgerValidationError("incorporates_fdcpa must be boolean")
         normalized["incorporates_fdcpa"] = inc
-        normalized["unfair_practice_codes"] = _normalize_value(raw_dict.get("unfair_practice_codes", ()), "unfair_practice_codes")
-        normalized["state_action_ref"] = str(raw_dict.get("state_action_ref", "")).strip()
+        normalized["unfair_practice_codes"] = _normalize_value(
+            raw_dict.get("unfair_practice_codes", ()), "unfair_practice_codes"
+        )
+        normalized["state_action_ref"] = str(
+            raw_dict.get("state_action_ref", "")
+        ).strip()
 
     elif domain == "IRC_501R":
         fap = raw_dict.get("fap_screening_status", "unknown")
@@ -264,10 +329,16 @@ def validate_and_normalize_record(record: Any) -> dict[str, Any]:
         if eca not in {"none_observed", "potential_eca", "unknown"}:
             raise LedgerValidationError(f"Invalid eca_flag: {eca}")
         agb = raw_dict.get("agb_cap_decimal")
-        normalized["hospital_org_hash"] = str(raw_dict.get("hospital_org_hash", "")).strip()
+        normalized["hospital_org_hash"] = str(
+            raw_dict.get("hospital_org_hash", "")
+        ).strip()
         normalized["fap_screening_status"] = fap
         normalized["eca_flag"] = eca
-        normalized["agb_cap_decimal"] = format(_parse_exact_decimal(agb, "agb_cap_decimal"), "f") if agb is not None else None
+        normalized["agb_cap_decimal"] = (
+            format(_parse_exact_decimal(agb, "agb_cap_decimal"), "f")
+            if agb is not None
+            else None
+        )
 
     return normalized
 
@@ -285,18 +356,26 @@ def serialize_ledger_batch(
     for idx, rec in enumerate(records):
         try:
             normalized = validate_and_normalize_record(rec)
-            accepted_lines.append(json.dumps(normalized, sort_keys=True, allow_nan=False))
+            accepted_lines.append(
+                json.dumps(normalized, sort_keys=True, allow_nan=False)
+            )
         except Exception as exc:
             quarantine_entry = {
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "timestamp_utc": datetime.now(UTC).isoformat(),
                 "source": source_label,
                 "index": idx,
                 "reason": str(exc),
-                "statute_domain": rec.get("statute_domain") if isinstance(rec, dict) else getattr(rec, "statute_domain", None),
+                "statute_domain": rec.get("statute_domain")
+                if isinstance(rec, dict)
+                else getattr(rec, "statute_domain", None),
             }
-            quarantine_lines.append(json.dumps(quarantine_entry, sort_keys=True, allow_nan=False))
+            quarantine_lines.append(
+                json.dumps(quarantine_entry, sort_keys=True, allow_nan=False)
+            )
 
-    _atomic_write_text(ledger_path, ("\n".join(accepted_lines) + "\n") if accepted_lines else "")
+    _atomic_write_text(
+        ledger_path, ("\n".join(accepted_lines) + "\n") if accepted_lines else ""
+    )
 
     existing_q = ""
     if quarantine_path.exists():

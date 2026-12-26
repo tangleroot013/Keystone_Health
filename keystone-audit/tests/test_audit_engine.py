@@ -176,9 +176,7 @@ class NoSurprisesActTests(unittest.TestCase):
         self.assertIn("NSA-APPLIES", codes)
         self.assertIn("NSA-BALANCE-BILLING", codes)
         balance = next(
-            finding
-            for finding in findings
-            if finding.code == "NSA-BALANCE-BILLING"
+            finding for finding in findings if finding.code == "NSA-BALANCE-BILLING"
         )
         self.assertEqual(balance.severity, Severity.HIGH)
         self.assertEqual(balance.facts["total_allowed_cents"], "100000")
@@ -220,9 +218,7 @@ class NoSurprisesActTests(unittest.TestCase):
     def test_missing_allowed_amount_reports_gap(self):
         record = make_record(
             provider=oon_provider(),
-            service_lines=(
-                ServiceLine(cpt="99284", patient_resp_cents=1000),
-            ),
+            service_lines=(ServiceLine(cpt="99284", patient_resp_cents=1000),),
         )
         findings = rule_no_surprises_act(record, make_config())
         codes = [finding.code for finding in findings]
@@ -258,9 +254,7 @@ class NonprofitHospitalTests(unittest.TestCase):
         codes = [finding.code for finding in findings]
         self.assertIn("501R-ECA-PREMATURE", codes)
         premature = next(
-            finding
-            for finding in findings
-            if finding.code == "501R-ECA-PREMATURE"
+            finding for finding in findings if finding.code == "501R-ECA-PREMATURE"
         )
         self.assertEqual(premature.facts["earliest_eca_date"], "2024-08-28")
 
@@ -313,9 +307,7 @@ class NonprofitHospitalTests(unittest.TestCase):
 
 class PricingTests(unittest.TestCase):
     def setUp(self):
-        self.schedule = FeeSchedule.from_mapping(
-            {"99284": 10000, "99285": 20000}
-        )
+        self.schedule = FeeSchedule.from_mapping({"99284": 10000, "99285": 20000})
 
     def test_no_service_lines(self):
         self.assertEqual(
@@ -339,9 +331,7 @@ class PricingTests(unittest.TestCase):
 
     def test_units_multiply_benchmark(self):
         record = make_record(
-            service_lines=(
-                ServiceLine(cpt="99284", units=2, charge_cents=30000),
-            )
+            service_lines=(ServiceLine(cpt="99284", units=2, charge_cents=30000),)
         )
         [finding] = rule_mpfs_pricing(record, make_config(), self.schedule)
         self.assertEqual(finding.code, "MPFS-OK")

@@ -25,12 +25,14 @@ def _load_diff_module() -> object:
     if env_path:
         candidates.append(Path(env_path))
     here = Path(__file__).resolve().parent
-    candidates.extend([
-        here / "diff_apk_entries.py",
-        here.parent / "diff_apk_entries.py",
-        here / "apk_diff.py",
-        Path.cwd() / "diff_apk_entries.py",
-    ])
+    candidates.extend(
+        [
+            here / "diff_apk_entries.py",
+            here.parent / "diff_apk_entries.py",
+            here / "apk_diff.py",
+            Path.cwd() / "diff_apk_entries.py",
+        ]
+    )
 
     for candidate in candidates:
         if candidate.is_file():
@@ -88,8 +90,20 @@ class TestApkEntryDiff(unittest.TestCase):
     def test_identical_apks_ignore_signing_blocks(self) -> None:
         dt = (2026, 1, 15, 12, 0, 0)
         base_entries = [
-            ("AndroidManifest.xml", b"<manifest/>", dt, zipfile.ZIP_DEFLATED, _posix_attr(0o644)),
-            ("lib/arm64-v8a/libchaquopy.so", b"\x7fELF", dt, zipfile.ZIP_STORED, _posix_attr(0o755)),
+            (
+                "AndroidManifest.xml",
+                b"<manifest/>",
+                dt,
+                zipfile.ZIP_DEFLATED,
+                _posix_attr(0o644),
+            ),
+            (
+                "lib/arm64-v8a/libchaquopy.so",
+                b"\x7fELF",
+                dt,
+                zipfile.ZIP_STORED,
+                _posix_attr(0o755),
+            ),
         ]
         apk_a = self.root / "a.apk"
         apk_b = self.root / "b.apk"
@@ -97,16 +111,40 @@ class TestApkEntryDiff(unittest.TestCase):
             apk_a,
             base_entries
             + [
-                ("META-INF/MANIFEST.MF", b"sig-a", dt, zipfile.ZIP_DEFLATED, _posix_attr(0o644)),
-                ("META-INF/CERT.RSA", b"rsa-a", dt, zipfile.ZIP_STORED, _posix_attr(0o644)),
+                (
+                    "META-INF/MANIFEST.MF",
+                    b"sig-a",
+                    dt,
+                    zipfile.ZIP_DEFLATED,
+                    _posix_attr(0o644),
+                ),
+                (
+                    "META-INF/CERT.RSA",
+                    b"rsa-a",
+                    dt,
+                    zipfile.ZIP_STORED,
+                    _posix_attr(0o644),
+                ),
             ],
         )
         _write_apk(
             apk_b,
             base_entries
             + [
-                ("META-INF/MANIFEST.MF", b"sig-b", dt, zipfile.ZIP_DEFLATED, _posix_attr(0o644)),
-                ("META-INF/CERT.EC", b"ec-b", dt, zipfile.ZIP_STORED, _posix_attr(0o644)),
+                (
+                    "META-INF/MANIFEST.MF",
+                    b"sig-b",
+                    dt,
+                    zipfile.ZIP_DEFLATED,
+                    _posix_attr(0o644),
+                ),
+                (
+                    "META-INF/CERT.EC",
+                    b"ec-b",
+                    dt,
+                    zipfile.ZIP_STORED,
+                    _posix_attr(0o644),
+                ),
             ],
         )
 
@@ -130,11 +168,27 @@ class TestApkEntryDiff(unittest.TestCase):
         apk_b = self.root / "b.apk"
         _write_apk(
             apk_a,
-            [("META-INF/CERT.RSA", b"cert-1", dt, zipfile.ZIP_STORED, _posix_attr(0o644))],
+            [
+                (
+                    "META-INF/CERT.RSA",
+                    b"cert-1",
+                    dt,
+                    zipfile.ZIP_STORED,
+                    _posix_attr(0o644),
+                )
+            ],
         )
         _write_apk(
             apk_b,
-            [("META-INF/CERT.RSA", b"cert-2", dt, zipfile.ZIP_STORED, _posix_attr(0o644))],
+            [
+                (
+                    "META-INF/CERT.RSA",
+                    b"cert-2",
+                    dt,
+                    zipfile.ZIP_STORED,
+                    _posix_attr(0o644),
+                )
+            ],
         )
 
         rc, stdout, _ = self._run_cli(
@@ -151,21 +205,39 @@ class TestApkEntryDiff(unittest.TestCase):
         apk_b = self.root / "b.apk"
         _write_apk(
             apk_a,
-            [("assets/app.py", b"print(1)\n", dt, zipfile.ZIP_DEFLATED, _posix_attr(0o644))],
+            [
+                (
+                    "assets/app.py",
+                    b"print(1)\n",
+                    dt,
+                    zipfile.ZIP_DEFLATED,
+                    _posix_attr(0o644),
+                )
+            ],
         )
         _write_apk(
             apk_b,
-            [("assets/app.py", b"print(2)\n", dt, zipfile.ZIP_DEFLATED, _posix_attr(0o644))],
+            [
+                (
+                    "assets/app.py",
+                    b"print(2)\n",
+                    dt,
+                    zipfile.ZIP_DEFLATED,
+                    _posix_attr(0o644),
+                )
+            ],
         )
 
-        rc, stdout, _ = self._run_cli([
-            str(apk_a),
-            str(apk_b),
-            "--ignore-timestamps",
-            "--ignore-modes",
-            "--ignore-compression",
-            "--json",
-        ])
+        rc, stdout, _ = self._run_cli(
+            [
+                str(apk_a),
+                str(apk_b),
+                "--ignore-timestamps",
+                "--ignore-modes",
+                "--ignore-compression",
+                "--json",
+            ]
+        )
         self.assertEqual(rc, 1)
         parsed = json.loads(stdout)
         self.assertFalse(parsed["gate_matches"])
@@ -210,23 +282,27 @@ class TestApkEntryDiff(unittest.TestCase):
         self.assertFalse(report["gate_matches"])
 
         # Partial ignore flags still fail while remaining diffs are active
-        rc, _, _ = self._run_cli([
-            str(apk_a),
-            str(apk_b),
-            "--ignore-timestamps",
-            "--ignore-modes",
-        ])
+        rc, _, _ = self._run_cli(
+            [
+                str(apk_a),
+                str(apk_b),
+                "--ignore-timestamps",
+                "--ignore-modes",
+            ]
+        )
         self.assertEqual(rc, 1)
 
         # Ignoring all three metadata categories passes the gate
-        rc, stdout, _ = self._run_cli([
-            str(apk_a),
-            str(apk_b),
-            "--ignore-timestamps",
-            "--ignore-modes",
-            "--ignore-compression",
-            "--json",
-        ])
+        rc, stdout, _ = self._run_cli(
+            [
+                str(apk_a),
+                str(apk_b),
+                "--ignore-timestamps",
+                "--ignore-modes",
+                "--ignore-compression",
+                "--json",
+            ]
+        )
         self.assertEqual(rc, 0)
         relaxed = json.loads(stdout)
         self.assertTrue(relaxed["gate_matches"])

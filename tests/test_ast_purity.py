@@ -31,13 +31,20 @@ class PipelineModulesAstStdlibPurityTestCase(unittest.TestCase):
         stdlib_roots = set(sys.stdlib_module_names)
         existing_files = [p for p in PIPELINE_MODULES if p.exists()]
         if not existing_files:
-            self.skipTest("None of the configured PIPELINE_MODULES exist in current directory")
+            self.skipTest(
+                "None of the configured PIPELINE_MODULES exist in current directory"
+            )
 
         for path in existing_files:
             with self.subTest(module=str(path)):
                 roots = _collect_imported_roots(path)
                 disallowed = {
-                    root for root in roots
+                    root
+                    for root in roots
                     if root not in stdlib_roots and root not in ALLOWED_LOCAL_ROOTS
                 }
-                self.assertEqual(disallowed, set(), f"{path} imports non-stdlib roots: {sorted(disallowed)}")
+                self.assertEqual(
+                    disallowed,
+                    set(),
+                    f"{path} imports non-stdlib roots: {sorted(disallowed)}",
+                )

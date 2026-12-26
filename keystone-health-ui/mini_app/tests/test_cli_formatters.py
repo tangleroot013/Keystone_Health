@@ -22,16 +22,21 @@ class CliFormatterSubcommandTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-                rc = cli_main([
-                    "--export-dir",
-                    str(export_dir),
-                    "--max-preview-lines",
-                    "1",
-                    "format-audit",
-                    "--file",
-                    "audit.jsonl",
-                ])
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "--max-preview-lines",
+                        "1",
+                        "format-audit",
+                        "--file",
+                        "audit.jsonl",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(stderr_buf.getvalue(), "")
@@ -48,14 +53,19 @@ class CliFormatterSubcommandTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-                rc = cli_main([
-                    "--export-dir",
-                    str(export_dir),
-                    "format-audit",
-                    "--file",
-                    "bad.jsonl",
-                ])
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-audit",
+                        "--file",
+                        "bad.jsonl",
+                    ]
+                )
 
             self.assertEqual(rc, 3)
             self.assertIn("BOUNDS_ERROR:", stderr_buf.getvalue())
@@ -75,16 +85,21 @@ class CliFormatterSubcommandTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-                rc = cli_main([
-                    "--export-dir",
-                    str(export_dir),
-                    "format-rates",
-                    "--file",
-                    "rates.html",
-                    "--max-lines",
-                    "2",
-                ])
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "format-rates",
+                        "--file",
+                        "rates.html",
+                        "--max-lines",
+                        "2",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(stderr_buf.getvalue(), "")
@@ -102,16 +117,21 @@ class CliFormatterSubcommandTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-                rc = cli_main([
-                    "--export-dir",
-                    str(export_dir),
-                    "--max-file-bytes",
-                    "16",
-                    "format-rates",
-                    "--file",
-                    "big_rates.html",
-                ])
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "--max-file-bytes",
+                        "16",
+                        "format-rates",
+                        "--file",
+                        "big_rates.html",
+                    ]
+                )
 
             self.assertEqual(rc, 3)
             self.assertIn("BOUNDS_ERROR:", stderr_buf.getvalue())

@@ -1271,9 +1271,9 @@ def run_validation(schema_path: str, data_path: str) -> bool:
     Returns True if validation passes; False otherwise.
     """
     try:
-        with open(schema_path, 'r', encoding='utf-8') as sf:
+        with open(schema_path, "r", encoding="utf-8") as sf:
             schema_json = json.load(sf)
-        with open(data_path, 'r', encoding='utf-8') as df:
+        with open(data_path, "r", encoding="utf-8") as df:
             audit_yaml = yaml.safe_load(df)
 
         validate(instance=audit_yaml, schema=schema_json)
@@ -1290,8 +1290,11 @@ def run_validation(schema_path: str, data_path: str) -> bool:
         return False
     except (ValidationError, SchemaError) as err:
         print(f"SCHEMA VALIDATION FAILURE: {err.message}", file=sys.stderr)
-        if hasattr(err, 'path') and err.path:
-            print(f"  Affected path: {'/'.join(str(p) for p in err.path)}", file=sys.stderr)
+        if hasattr(err, "path") and err.path:
+            print(
+                f"  Affected path: {'/'.join(str(p) for p in err.path)}",
+                file=sys.stderr,
+            )
         return False
     except Exception as ex:
         print(f"EXECUTION ERROR: {str(ex)}", file=sys.stderr)
@@ -1305,12 +1308,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--schema",
         default="schema/quarterly_audit.schema.json",
-        help="Path to JSON schema file"
+        help="Path to JSON schema file",
     )
     parser.add_argument(
-        "--data",
-        default="audit/quarterly_audit.yaml",
-        help="Path to YAML audit file"
+        "--data", default="audit/quarterly_audit.yaml", help="Path to YAML audit file"
     )
     args = parser.parse_args()
 
@@ -1572,6 +1573,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, Any, List
 
+
 def load_retention_classes(config_path: Path) -> Dict[str, Any]:
     """Load retention class definitions."""
     # Simplified inline definition for portability
@@ -1585,7 +1587,10 @@ def load_retention_classes(config_path: Path) -> Dict[str, Any]:
         "CLAIM-10Y": {"years": 10, "trigger": "violation_date"},
     }
 
-def calculate_expiry(record: Dict[str, Any], retention_class: str, classes: Dict[str, Any]) -> Optional[datetime]:
+
+def calculate_expiry(
+    record: Dict[str, Any], retention_class: str, classes: Dict[str, Any]
+) -> Optional[datetime]:
     """Calculate expiry date based on retention class trigger."""
     if retention_class not in classes:
         return None
@@ -1600,19 +1605,23 @@ def calculate_expiry(record: Dict[str, Any], retention_class: str, classes: Dict
 
     try:
         if isinstance(trigger_date, str):
-            dt = datetime.fromisoformat(trigger_date.replace('Z', '+00:00'))
+            dt = datetime.fromisoformat(trigger_date.replace("Z", "+00:00"))
         else:
             dt = trigger_date
         return dt + timedelta(days=years * 365)
     except (ValueError, TypeError):
         return None
 
+
 def run_retention_check(mode: str, evidence_dir: Path, classes: Dict[str, Any]) -> bool:
     """Run retention migration verification."""
     print(f"[RETENTION MIGRATION] Mode: {mode}")
 
     if mode not in ["dry-run", "execute"]:
-        print(f"ERROR: Invalid mode '{mode}'. Use 'dry-run' or 'execute'.", file=sys.stderr)
+        print(
+            f"ERROR: Invalid mode '{mode}'. Use 'dry-run' or 'execute'.",
+            file=sys.stderr,
+        )
         return False
 
     # Load all records
@@ -1620,14 +1629,18 @@ def run_retention_check(mode: str, evidence_dir: Path, classes: Dict[str, Any]) 
     if evidence_dir.exists():
         for record_file in evidence_dir.glob("**/*.json"):
             try:
-                with open(record_file, 'r', encoding='utf-8') as f:
+                with open(record_file, "r", encoding="utf-8") as f:
                     record = json.load(f)
                     records.append(record)
             except json.JSONDecodeError as je:
-                print(f"WARNING: Skip {record_file} (invalid JSON): {je}", file=sys.stderr)
+                print(
+                    f"WARNING: Skip {record_file} (invalid JSON): {je}", file=sys.stderr
+                )
                 continue
     else:
-        print(f"INFO: Evidence directory not found ({evidence_dir}), using empty baseline")
+        print(
+            f"INFO: Evidence directory not found ({evidence_dir}), using empty baseline"
+        )
 
     print(f"[RETENTION MIGRATION] Loaded {len(records)} records for analysis")
 
@@ -1640,27 +1653,34 @@ def run_retention_check(mode: str, evidence_dir: Path, classes: Dict[str, Any]) 
         if ret_class not in classes:
             misclassifications += 1
             if mode == "execute":
-                print(f"WARNING: Unknown retention class '{ret_class}' on record {record.get('event_id')}")
+                print(
+                    f"WARNING: Unknown retention class '{ret_class}' on record {record.get('event_id')}"
+                )
 
         expiry = calculate_expiry(record, ret_class, classes)
         if expiry:
             year_key = expiry.strftime("%Y")
             expiry_counts[year_key] = expiry_counts.get(year_key, 0) + 1
 
-    print(f"[RETENTION MIGRATION] Retention Policy Rule: Minimum 6 years ePHI retention enforced.")
+    print(
+        f"[RETENTION MIGRATION] Retention Policy Rule: Minimum 6 years ePHI retention enforced."
+    )
     print(f"[RETENTION MIGRATION] Immutability Lock Status: ENABLED.")
     print(f"[RETENTION MIGRATION] Expiry Distribution:")
     for year in sorted(expiry_counts.keys()):
         print(f"  {year}: {expiry_counts[year]} records")
 
     if misclassifications > 0:
-        print(f"[RETENTION MIGRATION] MISCLASSIFICATIONS DETECTED: {misclassifications}")
+        print(
+            f"[RETENTION MIGRATION] MISCLASSIFICATIONS DETECTED: {misclassifications}"
+        )
         if mode == "dry-run":
             print("[RETENTION MIGRATION] Run with --mode execute to apply corrections")
         else:
             print("[RETENTION MIGRATION] Corrections logged as new events")
 
     return True
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
@@ -1670,20 +1690,21 @@ if __name__ == "__main__":
         "--mode",
         default="dry-run",
         choices=["dry-run", "execute"],
-        help="Mode: dry-run shows proposed changes, execute applies them"
+        help="Mode: dry-run shows proposed changes, execute applies them",
     )
     parser.add_argument(
         "--evidence-dir",
         default="/compliance/evidence",
-        help="Path to evidence store directory"
+        help="Path to evidence store directory",
     )
     parser.add_argument(
-        "--map-file",
-        help="Path to retention migration YAML (optional)"
+        "--map-file", help="Path to retention migration YAML (optional)"
     )
     args = parser.parse_args()
 
-    classes = load_retention_classes(Path(__file__).parent / ".." / "references" / "retention_classes.yaml")
+    classes = load_retention_classes(
+        Path(__file__).parent / ".." / "references" / "retention_classes.yaml"
+    )
     evidence_path = Path(args.evidence_dir)
 
     ok = run_retention_check(args.mode, evidence_path, classes)
@@ -1712,10 +1733,15 @@ from typing import List, Tuple
 
 try:
     import requests
+
     HAS_REQUESTS = True
 except ImportError:
     HAS_REQUESTS = False
-    print("WARNING: requests library not installed. Skipping HTTP status checks.", file=sys.stderr)
+    print(
+        "WARNING: requests library not installed. Skipping HTTP status checks.",
+        file=sys.stderr,
+    )
+
 
 def check_local_file(path: str) -> Tuple[bool, str]:
     """Check if a local file exists."""
@@ -1723,6 +1749,7 @@ def check_local_file(path: str) -> Tuple[bool, str]:
     if full_path.exists():
         return True, "OK"
     return False, f"File not found: {path}"
+
 
 def check_url(url: str, timeout: int = 10) -> Tuple[bool, str]:
     """Check HTTP status code of a URL."""
@@ -1740,13 +1767,14 @@ def check_url(url: str, timeout: int = 10) -> Tuple[bool, str]:
     except requests.RequestException as e:
         return False, f"Request error: {str(e)[:50]}"
 
+
 def extract_urls_from_md(md_path: Path) -> List[str]:
     """Extract URLs from markdown file."""
     urls = []
-    url_pattern = r'https?://[^\s\)\"]+'
+    url_pattern = r"https?://[^\s\)\"]+"
 
     try:
-        with open(md_path, 'r', encoding='utf-8') as f:
+        with open(md_path, "r", encoding="utf-8") as f:
             content = f.read()
             urls = re.findall(url_pattern, content)
     except IOError as e:
@@ -1754,12 +1782,13 @@ def extract_urls_from_md(md_path: Path) -> List[str]:
 
     return list(set(urls))
 
+
 def extract_urls_from_csv(csv_path: Path) -> List[str]:
     """Extract URLs from CSV Primary_Citation_URL column."""
     urls = []
 
     try:
-        with open(csv_path, 'r', encoding='utf-8') as f:
+        with open(csv_path, "r", encoding="utf-8") as f:
             reader = csv.DictReader(f)
             for row in reader:
                 url_col = row.get("Primary_Citation_URL")
@@ -1771,6 +1800,7 @@ def extract_urls_from_csv(csv_path: Path) -> List[str]:
 
     return list(set(urls))
 
+
 def check_file_references(required_paths: List[str]) -> List[Tuple[str, bool, str]]:
     """Check existence of required repository files."""
     results = []
@@ -1778,6 +1808,7 @@ def check_file_references(required_paths: List[str]) -> List[Tuple[str, bool, st
         exists, msg = check_local_file(path)
         results.append((path, exists, msg))
     return results
+
 
 def check_all():
     """Run all link and file checks."""
@@ -1831,6 +1862,7 @@ def check_all():
 
     return len(failures) == 0
 
+
 if __name__ == "__main__":
     success = check_all()
 
@@ -1862,10 +1894,12 @@ import yaml
 from datetime import datetime
 from pathlib import Path
 
+
 def load_audit(yaml_path: Path):
     """Load audit YAML file."""
-    with open(yaml_path, 'r', encoding='utf-8') as f:
+    with open(yaml_path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
 
 def generate_html_report(audit_data: dict, output_path: Path) -> bool:
     """Generate HTML compliance report."""
@@ -1875,7 +1909,7 @@ def generate_html_report(audit_data: dict, output_path: Path) -> bool:
 
     total_assertions = sum(len(c.get("assertions", [])) for c in controls)
 
-    html_content = f'''<!DOCTYPE html>
+    html_content = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -1901,7 +1935,7 @@ def generate_html_report(audit_data: dict, output_path: Path) -> bool:
     <p><strong>Total Assertions:</strong> {total_assertions}</p>
 
     <h2>Control Tiers</h2>
-'''
+"""
 
     for control in controls:
         control_id = control.get("id", "Unknown")
@@ -1909,47 +1943,48 @@ def generate_html_report(audit_data: dict, output_path: Path) -> bool:
         tier = control.get("tier", "?")
         assertions = control.get("assertions", [])
 
-        html_content += f'''
+        html_content += f"""
     <h3>{control_id}: {control_title} (Tier {tier})</h3>
     <table>
         <tr><th>Assert ID</th><th>Claim</th><th>Basis</th><th>Citation</th></tr>
-'''
+"""
         for assertion in assertions:
             aid = assertion.get("id", "?")
             claim = assertion.get("claim", "No claim")
             basis = assertion.get("basis", "?")
             cit = assertion.get("citation", "N/A")
-            html_content += f'        <tr><td>{aid}</td><td>{claim}</td><td>{basis}</td><td>{cit}</td></tr>\n'
+            html_content += f"        <tr><td>{aid}</td><td>{claim}</td><td>{basis}</td><td>{cit}</td></tr>\n"
 
-        html_content += '''    </table>
-'''
+        html_content += """    </table>
+"""
 
-    html_content += '''
+    html_content += (
+        """
     <hr>
     <p><small>Report generated by tools/generate_compliance_report.py</small></p>
-    <p><small>Generated at: ''' + datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC") + '''</small></p>
+    <p><small>Generated at: """
+        + datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+        + """</small></p>
 </body>
 </html>
-'''
+"""
+    )
 
-    with open(output_path, 'w', encoding='utf-8') as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         f.write(html_content)
 
     return True
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Generate compliance summary report from quarterly audit YAML."
     )
     parser.add_argument(
-        "--output",
-        default="compliance_report.html",
-        help="Output file path"
+        "--output", default="compliance_report.html", help="Output file path"
     )
     parser.add_argument(
-        "--input",
-        default="audit/quarterly_audit.yaml",
-        help="Input audit YAML file"
+        "--input", default="audit/quarterly_audit.yaml", help="Input audit YAML file"
     )
     args = parser.parse_args()
 

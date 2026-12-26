@@ -8,12 +8,12 @@ import hashlib
 import hmac
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 # Statutory thresholds and PY2027 PA marketplace reference metrics
@@ -48,12 +48,20 @@ SSN_PATTERN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 NPI_PATTERN = re.compile(r"\b[12]\d{9}\b")
 EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-MD_KV_RE = re.compile(r"^\s*[-*#|\s]*([A-Za-z0-9_ -]{2,40})\s*[:|]\s*\$?([0-9]+(?:\.[0-9]+)?)\s*\|?\s*$")
+MD_KV_RE = re.compile(
+    r"^\s*[-*#|\s]*([A-Za-z0-9_ -]{2,40})\s*[:|]\s*\$?([0-9]+(?:\.[0-9]+)?)\s*\|?\s*$"
+)
 
 FMV_KEYS = ("fmv", "fmv_amount", "fair_market_value", "allowed_amount")
 BASE_RATE_KEYS = ("base_rate", "mpfs_base_rate")
 MODIFIER_KEYS = ("modifier", "npi_modifier")
-BILLED_KEYS = ("billed_amount", "billed", "actual_rate", "actual_amount", "charged_amount")
+BILLED_KEYS = (
+    "billed_amount",
+    "billed",
+    "actual_rate",
+    "actual_amount",
+    "charged_amount",
+)
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
 TIER_PRIORITY = {
     "CRITICAL_OVERCHARGE": 0,
@@ -162,7 +170,7 @@ def hmac_token(value: str, salt: str, label: str) -> str:
     """Derive deterministic short HMAC-SHA256 pseudonym token."""
     digest = hmac.new(
         salt.encode("utf-8"),
-        f"{label}:{value}".encode("utf-8"),
+        f"{label}:{value}".encode(),
         hashlib.sha256,
     ).hexdigest()
     return f"[{label}:{digest[:12]}]"
@@ -224,7 +232,9 @@ def _to_float(val: Any) -> float | None:
     return None
 
 
-def _extract_from_mapping(mapping: dict[str, Any], source_label: str) -> list[dict[str, Any]]:
+def _extract_from_mapping(
+    mapping: dict[str, Any], source_label: str
+) -> list[dict[str, Any]]:
     lowered = {str(k).strip().lower().replace(" ", "_"): v for k, v in mapping.items()}
     fmv_val: float | None = None
     for key in FMV_KEYS:
@@ -259,7 +269,12 @@ def _extract_from_mapping(mapping: dict[str, Any], source_label: str) -> list[di
     findings: list[dict[str, Any]] = []
     if fmv_val is not None and fmv_val > 0 and billed_val is not None:
         v = classify_variance(billed_val, fmv_val)
-        record_id = str(mapping.get("code") or mapping.get("cpt") or mapping.get("id") or source_label)
+        record_id = str(
+            mapping.get("code")
+            or mapping.get("cpt")
+            or mapping.get("id")
+            or source_label
+        )
         findings.append(
             {
                 "source": source_label,
@@ -291,7 +306,11 @@ def extract_rate_findings(file_path: Path, workspace_dir: Path) -> list[dict[str
     except OSError:
         return []
 
-    rel_label = str(file_path.relative_to(workspace_dir)) if file_path.is_relative_to(workspace_dir) else file_path.name
+    rel_label = (
+        str(file_path.relative_to(workspace_dir))
+        if file_path.is_relative_to(workspace_dir)
+        else file_path.name
+    )
     suffix = file_path.suffix.lower()
 
     if suffix == ".json":
@@ -323,7 +342,9 @@ def extract_rate_findings(file_path: Path, workspace_dir: Path) -> list[dict[str
     return []
 
 
-def scan_workspace_rates(workspace_dir: Path, max_files: int = 200) -> list[dict[str, Any]]:
+def scan_workspace_rates(
+    workspace_dir: Path, max_files: int = 200
+) -> list[dict[str, Any]]:
     """Crawl workspace .json and .md files for rate pairs and return variance findings sorted by risk."""
     if not workspace_dir.exists() or not workspace_dir.is_dir():
         return []
@@ -332,7 +353,9 @@ def scan_workspace_rates(workspace_dir: Path, max_files: int = 200) -> list[dict
     scanned = 0
 
     for root, dirs, files in os.walk(workspace_dir):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        dirs[:] = sorted(
+            d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")
+        )
         for fname in sorted(files):
             if fname.startswith("."):
                 continue
@@ -491,10 +514,16 @@ def _inspect_git_repo(repo_dir: Path) -> tuple[bool, str, bool]:
     return True, branch, dirty
 
 
-def extract_finding_context(file_path: Path, record_id: str, salt: str, max_chars: int = 120) -> str:
+def extract_finding_context(
+    file_path: Path, record_id: str, salt: str, max_chars: int = 120
+) -> str:
     """Return a PII-scrubbed single-line context snippet for record_id in file_path."""
     try:
-        if not file_path.exists() or not file_path.is_file() or file_path.stat().st_size > 2_000_000:
+        if (
+            not file_path.exists()
+            or not file_path.is_file()
+            or file_path.stat().st_size > 2_000_000
+        ):
             return "context unavailable"
         lines = file_path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -516,12 +545,20 @@ def extract_finding_context(file_path: Path, record_id: str, salt: str, max_char
         start_line_no = 1
 
     selected = next(
-        ((i, line) for i, line in enumerate(window) if any(k in line.lower() for k in strong_keys)),
+        (
+            (i, line)
+            for i, line in enumerate(window)
+            if any(k in line.lower() for k in strong_keys)
+        ),
         None,
     )
     if selected is None:
         selected = next(
-            ((i, line) for i, line in enumerate(window) if any(k in line.lower() for k in fallback_keys)),
+            (
+                (i, line)
+                for i, line in enumerate(window)
+                if any(k in line.lower() for k in fallback_keys)
+            ),
             None,
         )
 
@@ -535,7 +572,6 @@ def extract_finding_context(file_path: Path, record_id: str, salt: str, max_char
 
     scrubbed = scrub_pii(context, salt)
     return " ".join(scrubbed.split())[:max_chars]
-
 
 
 def inspect_workspace(workspace_dir: Path) -> dict[str, Any]:
@@ -581,7 +617,11 @@ def render_summary_report(workspace_dir: Path) -> str:
     """Return a plain-text forensic summary suitable for CLI or TUI export."""
     ws = inspect_workspace(workspace_dir)
     rate_findings = scan_workspace_rates(workspace_dir)
-    flagged = [f for f in rate_findings if f["tier"] in {"CRITICAL_OVERCHARGE", "POTENTIAL_AUDIT"}]
+    flagged = [
+        f
+        for f in rate_findings
+        if f["tier"] in {"CRITICAL_OVERCHARGE", "POTENTIAL_AUDIT"}
+    ]
     lines = [
         "KEYSTONE HEALTH FORENSIC NAVIGATOR — TERMUX SUMMARY",
         f"Workspace: {ws['workspace']} ({ws['repo_count']} directories)",
@@ -602,7 +642,11 @@ def render_summary_report(workspace_dir: Path) -> str:
     ]
     for repo in ws["repos"]:
         dirty_tag = "*" if repo.get("git_dirty") else ""
-        branch_info = f"{repo.get('git_branch', 'none')}{dirty_tag}" if repo["has_git"] else "no-git"
+        branch_info = (
+            f"{repo.get('git_branch', 'none')}{dirty_tag}"
+            if repo["has_git"]
+            else "no-git"
+        )
         lines.append(
             f"  - {repo['name']}: git={branch_info} "
             f"manifest_lines={repo['manifest_lines']} "
@@ -617,12 +661,18 @@ def render_summary_report(workspace_dir: Path) -> str:
     return "\n".join(lines)
 
 
-def check_citations_synergy(workspace_dir: Path, auditor_script: Path | None = None) -> tuple[str, int]:
+def check_citations_synergy(
+    workspace_dir: Path, auditor_script: Path | None = None
+) -> tuple[str, int]:
     """Run keystone-cit.py audit against workspace_dir; returns (message, status_code)."""
     script = auditor_script
     if script is None:
-        local_candidate = workspace_dir / "keystone-citation-auditor" / "keystone-cit.py"
-        sibling_candidate = workspace_dir.parent / "keystone-citation-auditor" / "keystone-cit.py"
+        local_candidate = (
+            workspace_dir / "keystone-citation-auditor" / "keystone-cit.py"
+        )
+        sibling_candidate = (
+            workspace_dir.parent / "keystone-citation-auditor" / "keystone-cit.py"
+        )
         if local_candidate.exists():
             script = local_candidate
         elif sibling_candidate.exists():
@@ -635,7 +685,14 @@ def check_citations_synergy(workspace_dir: Path, auditor_script: Path | None = N
 
     try:
         result = subprocess.run(
-            [sys.executable, str(script), "audit", str(workspace_dir), "--style", "all"],
+            [
+                sys.executable,
+                str(script),
+                "audit",
+                str(workspace_dir),
+                "--style",
+                "all",
+            ],
             capture_output=True,
             text=True,
             timeout=10,
@@ -683,7 +740,9 @@ class ForensicTUI:
         )
 
         # Tab 2: PII Scrubber state
-        self.pii_input = "Patient SSN 123-45-6789 NPI 1234567893 contact test@example.org"
+        self.pii_input = (
+            "Patient SSN 123-45-6789 NPI 1234567893 contact test@example.org"
+        )
         self.pii_output = scrub_pii(self.pii_input, self.salt)
 
         # Tab 3: LMP State Ledger state
@@ -714,7 +773,12 @@ class ForensicTUI:
                     return loaded
             except json.JSONDecodeError:
                 pass
-        return {"version": 0, "prev_hash": "GENESIS", "chain_hash": "GENESIS", "payload": {}}
+        return {
+            "version": 0,
+            "prev_hash": "GENESIS",
+            "chain_hash": "GENESIS",
+            "payload": {},
+        }
 
     def _save_lmp_state(self) -> None:
         lock_path = self.workspace_dir / ".keystone_lmp.lock"
@@ -739,7 +803,9 @@ class ForensicTUI:
             prefix = f"{label} [{initial}]: "[: max(10, width - 20)]
             self.stdscr.addstr(prompt_y, 1, prefix)
             self.stdscr.refresh()
-            raw = self.stdscr.getstr(prompt_y, len(prefix) + 1, max(10, width - len(prefix) - 4))
+            raw = self.stdscr.getstr(
+                prompt_y, len(prefix) + 1, max(10, width - len(prefix) - 4)
+            )
             val = raw.decode("utf-8", errors="replace").strip()
             return val if val else initial
         finally:
@@ -748,9 +814,13 @@ class ForensicTUI:
     def _edit_active_tab(self) -> None:
         if self.tab_idx == 0:
             try:
-                self.base_rate = float(self._prompt("MPFS Base Rate ($)", str(self.base_rate)))
+                self.base_rate = float(
+                    self._prompt("MPFS Base Rate ($)", str(self.base_rate))
+                )
                 self.modifier = float(self._prompt("NPI Modifier", str(self.modifier)))
-                self.billed_amount = float(self._prompt("Billed Amount ($)", str(self.billed_amount)))
+                self.billed_amount = float(
+                    self._prompt("Billed Amount ($)", str(self.billed_amount))
+                )
                 self.fmv_result = classify_variance(
                     self.billed_amount, compute_fmv(self.base_rate, self.modifier)
                 )
@@ -763,9 +833,15 @@ class ForensicTUI:
             self.status_msg = "PII scrubbed with deterministic HMAC-SHA256."
         elif self.tab_idx == 2:
             try:
-                self.next_version = int(self._prompt("Incoming version v_in", str(self.next_version)))
-                self.lmp_payload_note = self._prompt("Payload note", self.lmp_payload_note)
-                self.status_msg = f"Staged LMP v_in={self.next_version}; press [a] to apply."
+                self.next_version = int(
+                    self._prompt("Incoming version v_in", str(self.next_version))
+                )
+                self.lmp_payload_note = self._prompt(
+                    "Payload note", self.lmp_payload_note
+                )
+                self.status_msg = (
+                    f"Staged LMP v_in={self.next_version}; press [a] to apply."
+                )
             except ValueError:
                 self.status_msg = "Version v_in must be an integer."
 
@@ -801,11 +877,11 @@ class ForensicTUI:
                 self.base_rate = fmv_val
                 self.modifier = 1.0
                 self.billed_amount = billed_val
-                self.fmv_result = classify_variance(self.billed_amount, compute_fmv(self.base_rate, self.modifier))
-                self.tab_idx = 0
-                self.status_msg = (
-                    f"Loaded {selected['record_id']} ({selected['source']}) into FMV Audit -> {self.fmv_result['tier']}"
+                self.fmv_result = classify_variance(
+                    self.billed_amount, compute_fmv(self.base_rate, self.modifier)
                 )
+                self.tab_idx = 0
+                self.status_msg = f"Loaded {selected['record_id']} ({selected['source']}) into FMV Audit -> {self.fmv_result['tier']}"
             else:
                 self.citation_status = check_citations_synergy(self.workspace_dir)
                 self.status_msg = self.citation_status[0]
@@ -817,7 +893,11 @@ class ForensicTUI:
 
     def draw(self) -> None:
         self.stdscr.erase()
-        header_attr = curses.color_pair(COLOR_PAIR_HEADER) | curses.A_BOLD if self.colors_enabled else curses.A_BOLD
+        header_attr = (
+            curses.color_pair(COLOR_PAIR_HEADER) | curses.A_BOLD
+            if self.colors_enabled
+            else curses.A_BOLD
+        )
         header = " | ".join(
             f"[{t}]" if idx == self.tab_idx else f" {t} "
             for idx, t in enumerate(self.TABS)
@@ -828,24 +908,54 @@ class ForensicTUI:
         if self.tab_idx == 0:
             r = self.fmv_result
             tier_attr = variance_color_attr(r["tier"], self.colors_enabled)
-            self._draw_line(3, "Forensic Pricing Auditor — FMV = Base * Modifier (45 CFR § 149 / NSA)")
-            self._draw_line(4, f"MPFS Base Rate: ${self.base_rate:.2f} | NPI Modifier: {self.modifier:.4f}")
-            self._draw_line(5, f"Computed FMV:   ${r['fmv']:.2f} | Billed Amount: ${r['billed']:.2f}")
-            self._draw_line(6, f"Variance:       {r['variance_pct']}% | Risk Tier: {r['tier']}", tier_attr)
-            self._draw_line(8, "Thresholds: Pass (<15%) | Potential Audit (15%-40%) | Critical Overcharge (>40%)")
+            self._draw_line(
+                3,
+                "Forensic Pricing Auditor — FMV = Base * Modifier (45 CFR § 149 / NSA)",
+            )
+            self._draw_line(
+                4,
+                f"MPFS Base Rate: ${self.base_rate:.2f} | NPI Modifier: {self.modifier:.4f}",
+            )
+            self._draw_line(
+                5,
+                f"Computed FMV:   ${r['fmv']:.2f} | Billed Amount: ${r['billed']:.2f}",
+            )
+            self._draw_line(
+                6,
+                f"Variance:       {r['variance_pct']}% | Risk Tier: {r['tier']}",
+                tier_attr,
+            )
+            self._draw_line(
+                8,
+                "Thresholds: Pass (<15%) | Potential Audit (15%-40%) | Critical Overcharge (>40%)",
+            )
         elif self.tab_idx == 1:
-            self._draw_line(3, "Local-First PII Scrubber (HMAC-SHA256 Pseudonymization)")
+            self._draw_line(
+                3, "Local-First PII Scrubber (HMAC-SHA256 Pseudonymization)"
+            )
             self._draw_line(4, f"Input:   {self.pii_input}")
             self._draw_line(6, f"Scrubbed:{self.pii_output}")
         elif self.tab_idx == 2:
-            self._draw_line(3, "Layered Memory Protocol (LMP) — Strict Ordering Rule: v_in > v_t")
-            self._draw_line(4, f"Current Version (v_t): {self.lmp_state.get('version', 0)}")
-            self._draw_line(5, f"Chain Hash:            {str(self.lmp_state.get('chain_hash', 'GENESIS'))[:24]}...")
-            self._draw_line(6, f"Staged v_in:           {self.next_version} | Note: {self.lmp_payload_note}")
+            self._draw_line(
+                3, "Layered Memory Protocol (LMP) — Strict Ordering Rule: v_in > v_t"
+            )
+            self._draw_line(
+                4, f"Current Version (v_t): {self.lmp_state.get('version', 0)}"
+            )
+            self._draw_line(
+                5,
+                f"Chain Hash:            {str(self.lmp_state.get('chain_hash', 'GENESIS'))[:24]}...",
+            )
+            self._draw_line(
+                6,
+                f"Staged v_in:           {self.next_version} | Note: {self.lmp_payload_note}",
+            )
             self._draw_line(8, f"Last Transition:       {self.lmp_last_msg}")
         elif self.tab_idx == 3:
             m = PY2027_METRICS
-            self._draw_line(3, "Pennsylvania PY2027 Market Rate & Pennie Audit Snapshot")
+            self._draw_line(
+                3, "Pennsylvania PY2027 Market Rate & Pennie Audit Snapshot"
+            )
             self._draw_line(
                 4,
                 f"Individual: {m['individual_approved_pct']}% approved (req {m['individual_requested_pct']}%)",
@@ -864,16 +974,32 @@ class ForensicTUI:
             )
             y = 9
             for carrier, rates in m["carriers"].items():
-                req_str = f"req {rates['requested_pct']}%" if "requested_pct" in rates else "approved only"
-                self._draw_line(y, f"  - {carrier}: {rates['approved_pct']}% approved ({req_str})")
+                req_str = (
+                    f"req {rates['requested_pct']}%"
+                    if "requested_pct" in rates
+                    else "approved only"
+                )
+                self._draw_line(
+                    y, f"  - {carrier}: {rates['approved_pct']}% approved ({req_str})"
+                )
                 y += 1
         elif self.tab_idx == 4:
             ws = inspect_workspace(self.workspace_dir)
             rate_findings = scan_workspace_rates(self.workspace_dir)
-            flagged = [f for f in rate_findings if f["tier"] in {"CRITICAL_OVERCHARGE", "POTENTIAL_AUDIT"}]
+            flagged = [
+                f
+                for f in rate_findings
+                if f["tier"] in {"CRITICAL_OVERCHARGE", "POTENTIAL_AUDIT"}
+            ]
             self._draw_line(3, f"Workspace: {ws['workspace']}")
-            self._draw_line(4, f"Build Gate: {ws['workerd_status']} | Rate Pairs: {len(rate_findings)} ({len(flagged)} flagged)")
-            cit_msg, cit_code = self.citation_status or ("Citations: press [a] to run audit.", -1)
+            self._draw_line(
+                4,
+                f"Build Gate: {ws['workerd_status']} | Rate Pairs: {len(rate_findings)} ({len(flagged)} flagged)",
+            )
+            cit_msg, cit_code = self.citation_status or (
+                "Citations: press [a] to run audit.",
+                -1,
+            )
             cit_attr = curses.A_NORMAL
             if self.colors_enabled:
                 if cit_code == 0:
@@ -885,7 +1011,9 @@ class ForensicTUI:
             self._draw_line(5, cit_msg, cit_attr)
             y = 7
             for repo in ws["repos"][:6]:
-                branch_txt = repo.get("git_branch", "none") if repo["has_git"] else "no-git"
+                branch_txt = (
+                    repo.get("git_branch", "none") if repo["has_git"] else "no-git"
+                )
                 self._draw_line(
                     y,
                     f"  - {repo['name']}: git={branch_txt} | ok={repo['manifest_verified']} err={repo['manifest_issues']}",

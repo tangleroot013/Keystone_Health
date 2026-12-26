@@ -8,7 +8,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 import requests
-
 from medical_debt_cms import (
     _idempotency_key,
     build_payload,
@@ -69,8 +68,10 @@ def test_build_payload(mock_session: Mock):
     item = SAMPLE_DEBTS[0]
     redacted_acct = redact_account_id(item["account_id"])
     redacted_doc = redact_account_id(item["document_id"])
-    key = _idempotency_key(redacted_acct, item["violation_type"], item["action_deadline"])
-    fixed_now = dt.datetime(2026, 11, 5, 12, 0, 0, tzinfo=dt.timezone.utc)
+    key = _idempotency_key(
+        redacted_acct, item["violation_type"], item["action_deadline"]
+    )
+    fixed_now = dt.datetime(2026, 11, 5, 12, 0, 0, tzinfo=dt.UTC)
     with patch("medical_debt_cms.current_date", return_value=fixed_now):
         payload = build_payload(
             account_id=item["account_id"],

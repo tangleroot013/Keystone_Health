@@ -94,10 +94,9 @@ def _scalar_mult(k: int, point):
 
 
 def _point_equal(p1, p2) -> bool:
-    return (
-        (p1[0] * p2[2]) % _P == (p2[0] * p1[2]) % _P
-        and (p1[1] * p2[2]) % _P == (p2[1] * p1[2]) % _P
-    )
+    return (p1[0] * p2[2]) % _P == (p2[0] * p1[2]) % _P and (p1[1] * p2[2]) % _P == (
+        p2[1] * p1[2]
+    ) % _P
 
 
 def _decode_point(encoded):
@@ -122,10 +121,13 @@ def verify_pure(public_key, signature, message) -> bool:
     s = int.from_bytes(signature[32:], "little")
     if a_pt is None or r_pt is None or s >= _L:
         return False
-    k = int.from_bytes(
-        hashlib.sha512(signature[:32] + public_key + message).digest(),
-        "little",
-    ) % _L
+    k = (
+        int.from_bytes(
+            hashlib.sha512(signature[:32] + public_key + message).digest(),
+            "little",
+        )
+        % _L
+    )
     lhs = _scalar_mult(s, _B)
     rhs = _point_add(r_pt, _scalar_mult(k, a_pt))
     return _point_equal(lhs, rhs)

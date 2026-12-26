@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from .models import CENT, ZERO, parse_iso_date, to_decimal
-
 
 NON_LEGAL_GUARDRAIL = (
     "Project BLACKBOX performs automated chronological and arithmetic reconciliation only. "
@@ -126,7 +125,9 @@ def reconstruct_timeline(
             "doc_type": d.doc_type,
             "event_date": d.event_date.isoformat(),
             "source": d.source,
-            "stated_balance": str(d.stated_balance) if d.stated_balance is not None else None,
+            "stated_balance": str(d.stated_balance)
+            if d.stated_balance is not None
+            else None,
             "payment_amount": str(d.payment_amount),
             "carc_code": d.carc_code,
             "citation": d.citation,
@@ -141,7 +142,9 @@ def reconstruct_timeline(
 
     for doc in ordered:
         if doc.payment_amount > ZERO:
-            payments_since_prev = (payments_since_prev + doc.payment_amount).quantize(CENT)
+            payments_since_prev = (payments_since_prev + doc.payment_amount).quantize(
+                CENT
+            )
 
         if doc.stated_balance is not None:
             if prev_bal_doc is not None and prev_bal_doc.stated_balance is not None:
@@ -162,7 +165,10 @@ def reconstruct_timeline(
                             citation=f"{prev_bal_doc.citation} vs. {doc.citation}",
                         )
                     )
-                elif payments_since_prev > ZERO and doc.stated_balance > expected_after_payments:
+                elif (
+                    payments_since_prev > ZERO
+                    and doc.stated_balance > expected_after_payments
+                ):
                     contradictions.append(
                         ContradictionFinding(
                             finding_type="uncredited_payment",
@@ -216,7 +222,9 @@ def reconstruct_timeline(
         )
 
     # Confidence score: 0.40 base + up to 0.40 for core doc diversity - 0.10 per missing record (clamped [0.1, 0.99])
-    core_present = len(doc_types & {"bill", "eob", "collection_notice", "payment_record"})
+    core_present = len(
+        doc_types & {"bill", "eob", "collection_notice", "payment_record"}
+    )
     raw_conf = 0.40 + (0.15 * core_present) - (0.08 * len(missing_records))
     confidence = round(max(0.10, min(0.99, raw_conf)), 2)
 

@@ -8,7 +8,6 @@ import hashlib
 import re
 import subprocess
 import sys
-from typing import Dict, List, Tuple
 
 MANIFEST_PATH = "MANIFEST.sha256"
 HOOK_PATH = ".githooks/pre-push"
@@ -27,7 +26,7 @@ def included(rel: str) -> bool:
     return rel.rsplit("/", 1)[-1] not in EXCLUDED_NAMES
 
 
-def git_bytes(args: List[str]) -> bytes:
+def git_bytes(args: list[str]) -> bytes:
     proc = subprocess.run(
         ["git", *args],
         stdout=subprocess.PIPE,
@@ -42,17 +41,17 @@ def git_bytes(args: List[str]) -> bytes:
     return proc.stdout
 
 
-def list_refs(pattern: str) -> List[str]:
+def list_refs(pattern: str) -> list[str]:
     out = git_bytes(["for-each-ref", "--format=%(refname)", pattern]).decode("utf-8")
     refs = [line.strip() for line in out.splitlines() if line.strip()]
     refs.sort(key=lambda s: s.encode("utf-8"))
     return refs
 
 
-def read_tree_blobs(ref: str) -> Dict[str, Tuple[str, bytes]]:
+def read_tree_blobs(ref: str) -> dict[str, tuple[str, bytes]]:
     """Return {path: (mode, raw_bytes)} for regular files/executables in ref."""
     raw = git_bytes(["ls-tree", "-r", "-z", ref])
-    entries: Dict[str, Tuple[str, bytes]] = {}
+    entries: dict[str, tuple[str, bytes]] = {}
     for record in raw.split(b"\x00"):
         if not record:
             continue
@@ -72,7 +71,7 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def parse_manifest(blob: bytes) -> Tuple[List[Tuple[str, str]], Dict[str, str]]:
+def parse_manifest(blob: bytes) -> tuple[list[tuple[str, str]], dict[str, str]]:
     text = blob.decode("utf-8")
     if text and not text.endswith("\n"):
         raise ValueError("MANIFEST.sha256 must end with a single newline")
@@ -80,8 +79,8 @@ def parse_manifest(blob: bytes) -> Tuple[List[Tuple[str, str]], Dict[str, str]]:
     if not lines:
         raise ValueError("MANIFEST.sha256 is empty")
 
-    rows: List[Tuple[str, str]] = []
-    mapping: Dict[str, str] = {}
+    rows: list[tuple[str, str]] = []
+    mapping: dict[str, str] = {}
     for idx, line in enumerate(lines, start=1):
         match = MANIFEST_LINE_RE.match(line)
         if not match:
@@ -145,7 +144,7 @@ def main() -> int:
 
     try:
         baseline_hook_digest = verify_ref(args.baseline_ref)
-        failures: List[str] = []
+        failures: list[str] = []
         for ref in refs:
             try:
                 hook_digest = verify_ref(ref)

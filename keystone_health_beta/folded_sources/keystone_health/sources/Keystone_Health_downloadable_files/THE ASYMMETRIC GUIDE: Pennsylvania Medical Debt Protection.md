@@ -122,6 +122,7 @@
 ```python
 from datetime import datetime
 
+
 def generate_fdcpa_dispute_letter(
     patient_name: str,
     debtor_address: str,
@@ -129,7 +130,7 @@ def generate_fdcpa_dispute_letter(
     collector_address: str,
     account_number: str,
     disputed_amount: float,
-    is_nsa_violation: bool = True
+    is_nsa_violation: bool = True,
 ) -> str:
     """FDCPA § 809(b) validation dispute + cease communication demand."""
     today = datetime.now().strftime("%B %d, %Y")
@@ -141,10 +142,10 @@ def generate_fdcpa_dispute_letter(
         "(Case Number: _________) and the Pennsylvania Insurance Department."
         if is_nsa_violation
         else "The underlying charges are currently undergoing formal administrative appeal "
-             "through the Pennsylvania Insurance Department external review process."
+        "through the Pennsylvania Insurance Department external review process."
     )
 
-    return f'''{today}
+    return f"""{today}
 
 {patient_name}
 {debtor_address}
@@ -184,7 +185,7 @@ actual damages, statutory damages up to $1,000, and attorney's fees under 15 U.S
 Sincerely,
 
 {patient_name}
-'''
+"""
 ```
 
 ---

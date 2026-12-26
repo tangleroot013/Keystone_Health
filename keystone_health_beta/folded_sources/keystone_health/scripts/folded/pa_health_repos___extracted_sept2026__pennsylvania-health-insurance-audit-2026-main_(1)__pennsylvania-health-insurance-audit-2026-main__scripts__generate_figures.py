@@ -4,6 +4,7 @@ Renders aggregate reports (data/private/*.csv) as static SVG figures
 into docs/figures/. Pure standard library - no dependencies.
 Figures carry a source watermark noting synthetic vs. real data provenance.
 """
+
 import csv
 from pathlib import Path
 
@@ -65,7 +66,9 @@ def render_hbar_svg(title, subtitle, items, value_fmt, stem, footer_note):
             f'<text x="{txt_x:.1f}" y="{y + bar_h - 11}" font-size="13" fill="{AXIS_COLOR}" '
             f'text-anchor="{anchor}">{esc(value_fmt.format(value))}</text>'
         )
-    parts.append(f'<text x="{label_w}" y="{height - 8}" font-size="11" fill="#999">{esc(footer_note)}</text>')
+    parts.append(
+        f'<text x="{label_w}" y="{height - 8}" font-size="11" fill="#999">{esc(footer_note)}</text>'
+    )
     parts.append("</svg>")
 
     svg_path = FIGURES_DIR / f"{stem}.svg"
@@ -88,7 +91,9 @@ def main():
         made += render_hbar_svg(
             "Weighted Avg Rate Change by Rating Area",
             f"Largest move: {top[0]} at {top[1]:+.1f}% (weighted by covered lives)",
-            items, "{:+.1f}%", "carrier_rate_change_by_area",
+            items,
+            "{:+.1f}%",
+            "carrier_rate_change_by_area",
             "SOURCE: data/private/carrier_aggregates_2026.csv - synthetic fixtures unless real data loaded.",
         )
 
@@ -110,7 +115,9 @@ def main():
         made += render_hbar_svg(
             "Termination Rate by Rating Area",
             f"Highest: {top[0]} at {top[1]:.2f}%",
-            items, "{:.2f}%", "termination_rate_by_area",
+            items,
+            "{:.2f}%",
+            "termination_rate_by_area",
             "Termination rate = terminations / total enrollees. SOURCE: county_termination_aggregates_2026.csv.",
         )
 
@@ -124,13 +131,17 @@ def main():
         made += render_hbar_svg(
             "Weighted Avg Monthly Rate by Rating Area",
             f"Highest: {top[0]} at ${top[1]:,.2f}",
-            items, "${:,.2f}", "audit_rates_by_area",
+            items,
+            "${:,.2f}",
+            "audit_rates_by_area",
             "SOURCE: data/private/audit_aggregates_2026.csv - synthetic fixtures unless real data loaded.",
         )
 
     print(f"\n{made} figure(s) written to docs/figures/")
     if made == 0:
-        print("No aggregates found. Generate reports first: bash tests/fixtures/run_fixtures.sh")
+        print(
+            "No aggregates found. Generate reports first: bash tests/fixtures/run_fixtures.sh"
+        )
 
 
 if __name__ == "__main__":

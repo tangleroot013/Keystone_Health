@@ -241,7 +241,10 @@ class CliFixtureTests(unittest.TestCase):
 
     def test_invalid_inputs_return_two(self) -> None:
         code, _, stderr = run_cli(
-            "--fixture", str(FIXTURES / "expired_contract.json"), "--as-of", "not-a-date"
+            "--fixture",
+            str(FIXTURES / "expired_contract.json"),
+            "--as-of",
+            "not-a-date",
         )
         self.assertEqual(2, code)
         self.assertIn("--as-of", stderr)

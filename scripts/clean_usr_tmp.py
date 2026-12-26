@@ -31,12 +31,19 @@ def is_protected(entry: Path) -> bool:
         st = entry.lstat()
     except OSError:
         return True
-    if stat.S_ISSOCK(st.st_mode) or stat.S_ISFIFO(st.st_mode) or stat.S_ISBLK(st.st_mode) or stat.S_ISCHR(st.st_mode):
+    if (
+        stat.S_ISSOCK(st.st_mode)
+        or stat.S_ISFIFO(st.st_mode)
+        or stat.S_ISBLK(st.st_mode)
+        or stat.S_ISCHR(st.st_mode)
+    ):
         return True
     return False
 
 
-def collect_stale_entries(root: Path, max_age_hours: float) -> list[tuple[Path, int, float]]:
+def collect_stale_entries(
+    root: Path, max_age_hours: float
+) -> list[tuple[Path, int, float]]:
     if not root.exists() or not root.is_dir():
         return []
     cutoff = time.time() - (max_age_hours * 3600.0)
@@ -106,16 +113,28 @@ def _delete_entry(entry: Path) -> tuple[bool, str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Dry-run and confirmed cleanup for stale /usr/tmp entries.")
-    parser.add_argument("--root", type=Path, default=resolve_tmp_root(), help="Target tmp directory")
-    parser.add_argument("--hours", type=float, default=24.0, help="Age threshold in hours (default: 24)")
-    parser.add_argument("--apply", action="store_true", help="Prompt for explicit DELETE confirmation after dry-run")
+    parser = argparse.ArgumentParser(
+        description="Dry-run and confirmed cleanup for stale /usr/tmp entries."
+    )
+    parser.add_argument(
+        "--root", type=Path, default=resolve_tmp_root(), help="Target tmp directory"
+    )
+    parser.add_argument(
+        "--hours", type=float, default=24.0, help="Age threshold in hours (default: 24)"
+    )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Prompt for explicit DELETE confirmation after dry-run",
+    )
     args = parser.parse_args()
 
     root = args.root
     stale = collect_stale_entries(root, args.hours)
 
-    print(f"Target: {root} | Threshold: >{args.hours:g}h | Mode: {'CONFIRM_APPLY' if args.apply else 'DRY_RUN'}")
+    print(
+        f"Target: {root} | Threshold: >{args.hours:g}h | Mode: {'CONFIRM_APPLY' if args.apply else 'DRY_RUN'}"
+    )
     if not stale:
         print("No stale scratch artifacts found.")
         return 0
@@ -124,16 +143,22 @@ def main() -> int:
     for entry, size_bytes, age_hours in stale:
         total_bytes += size_bytes
         kind = "dir" if entry.is_dir() else "file"
-        print(f"  [{kind}] {entry}  size={_human_bytes(size_bytes)}  age={age_hours:.1f}h")
+        print(
+            f"  [{kind}] {entry}  size={_human_bytes(size_bytes)}  age={age_hours:.1f}h"
+        )
 
     print(f"Total candidates: {len(stale)} ({_human_bytes(total_bytes)})")
 
     if not args.apply:
-        print("Dry-run only. Re-run with --apply to be prompted for explicit confirmation.")
+        print(
+            "Dry-run only. Re-run with --apply to be prompted for explicit confirmation."
+        )
         return 0
 
     if not sys.stdin.isatty():
-        print("Refusing deletion without interactive TTY confirmation.", file=sys.stderr)
+        print(
+            "Refusing deletion without interactive TTY confirmation.", file=sys.stderr
+        )
         return 2
 
     reply = input("Type DELETE to permanently remove the listed artifacts: ").strip()

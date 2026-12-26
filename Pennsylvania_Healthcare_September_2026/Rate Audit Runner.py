@@ -1,6 +1,7 @@
 """
 04_audit.py – Validates carrier rate CSV input files.
 """
+
 import csv
 import sys
 from pathlib import Path
@@ -19,6 +20,10 @@ def audit_rates(csv_path: Path) -> bool:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/fixtures/sample_approved_rates_2026.csv")
+    target = (
+        Path(sys.argv[1])
+        if len(sys.argv) > 1
+        else Path("data/fixtures/sample_approved_rates_2026.csv")
+    )
     if not audit_rates(target):
         sys.exit(1)

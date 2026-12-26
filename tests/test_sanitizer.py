@@ -37,7 +37,9 @@ class TestPiiSanitizer(unittest.TestCase):
         res3 = s3.sanitize(raw)
 
         self.assertEqual(res1.sanitized_claim.mrn_token, res2.sanitized_claim.mrn_token)
-        self.assertNotEqual(res1.sanitized_claim.mrn_token, res3.sanitized_claim.mrn_token)
+        self.assertNotEqual(
+            res1.sanitized_claim.mrn_token, res3.sanitized_claim.mrn_token
+        )
         self.assertTrue(res1.sanitized_claim.mrn_token.startswith("MRN-"))
         self.assertTrue(res1.sanitized_claim.member_token.startswith("MEM-"))
         self.assertTrue(res1.sanitized_claim.address_token.startswith("ADDR-"))
@@ -45,7 +47,15 @@ class TestPiiSanitizer(unittest.TestCase):
 
         # Ensure raw PII never leaks into SanitizedClaim or token audit log
         serialized = repr(res1.sanitized_claim) + repr(res1.token_audit_log)
-        for secret in ("Jordan Mercer", "412 Penn Ave", "MRN-8841209", "MEM-550192", "ACCT-991044", "1986-04-19", "4821"):
+        for secret in (
+            "Jordan Mercer",
+            "412 Penn Ave",
+            "MRN-8841209",
+            "MEM-550192",
+            "ACCT-991044",
+            "1986-04-19",
+            "4821",
+        ):
             self.assertNotIn(secret, serialized)
 
         # Ensure identity context preserves raw values for letter rendering

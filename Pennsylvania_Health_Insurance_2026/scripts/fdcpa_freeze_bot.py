@@ -4,15 +4,15 @@
 import argparse
 import logging
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
 
-def generate_report(results: List[Dict[str, Any]], invalid_count: int) -> str:
+def generate_report(results: list[dict[str, Any]], invalid_count: int) -> str:
     """Generate a formatted text report from validation results."""
-    report_lines: List[str] = []
+    report_lines: list[str] = []
     if invalid_count > 0:
         report_lines.append("FAILED URLS:")
         report_lines.append("-" * 60)
@@ -29,7 +29,9 @@ def generate_report(results: List[Dict[str, Any]], invalid_count: int) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Validate all CI and documentation URLs.")
+    parser = argparse.ArgumentParser(
+        description="Validate all CI and documentation URLs."
+    )
     parser.add_argument(
         "--files",
         nargs="+",

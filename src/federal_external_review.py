@@ -113,7 +113,9 @@ def normalize_exhaustion(facts: Mapping[str, Any]) -> bool | None:
         return True
 
     raw = facts.get("internalAppealExhausted")
-    token = ("TRUE" if raw else "FALSE") if isinstance(raw, bool) else _normalize_token(raw)
+    token = (
+        ("TRUE" if raw else "FALSE") if isinstance(raw, bool) else _normalize_token(raw)
+    )
     if token in EXHAUSTED_STATES:
         return True
     if token in NOT_EXHAUSTED_STATES:
@@ -121,7 +123,9 @@ def normalize_exhaustion(facts: Mapping[str, Any]) -> bool | None:
     return None
 
 
-def resolve_self_funded_federal_external_review(facts: Mapping[str, Any]) -> TrackStatus:
+def resolve_self_funded_federal_external_review(
+    facts: Mapping[str, Any],
+) -> TrackStatus:
     """Resolve FEDERAL_EXTERNAL_REVIEW to 'Applicable', 'Excluded', or 'Indeterminate'.
 
     Evaluates `grandfatheredStatus`, `denialBasis` and `internalAppealExhausted`
@@ -137,7 +141,9 @@ def resolve_self_funded_federal_external_review(facts: Mapping[str, Any]) -> Tra
         return "Indeterminate"  # e.g. level-funded: needs a human call
 
     grandfathered = _normalize_token(facts.get("grandfatheredStatus"))
-    voluntary_review = _normalize_optional_bool(facts.get("voluntaryExternalReviewOffered"))
+    voluntary_review = _normalize_optional_bool(
+        facts.get("voluntaryExternalReviewOffered")
+    )
 
     if grandfathered == "GRANDFATHERED":
         if voluntary_review is False:
@@ -172,5 +178,7 @@ def apply_self_funded_federal_review(
 ) -> dict[str, TrackStatus]:
     """Update or construct a track map with the resolved FEDERAL_EXTERNAL_REVIEW status."""
     resolved = dict(tracks) if tracks is not None else {}
-    resolved["FEDERAL_EXTERNAL_REVIEW"] = resolve_self_funded_federal_external_review(facts)
+    resolved["FEDERAL_EXTERNAL_REVIEW"] = resolve_self_funded_federal_external_review(
+        facts
+    )
     return resolved

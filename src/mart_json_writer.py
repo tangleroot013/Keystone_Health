@@ -76,9 +76,7 @@ def write_ledger_mart_json(
 
     target = Path(output_path)
     if str(target) in ("", ".") or target.is_dir():
-        raise ValueError(
-            f"Output path must be a file path, not a directory: {target}"
-        )
+        raise ValueError(f"Output path must be a file path, not a directory: {target}")
 
     parent = target.parent if str(target.parent) else Path(".")
     _enforce_dir_mode_0700(parent)

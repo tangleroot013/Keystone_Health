@@ -19,10 +19,10 @@ from __future__ import annotations
 
 import csv
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
-from typing import Iterable
 
 CENT = Decimal("0.01")
 FOUR_DP = Decimal("0.0001")
@@ -117,7 +117,7 @@ PA_RATING_AREA_COUNTIES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _to_decimal(value: Decimal | int | float | str, field_name: str) -> Decimal:
+def _to_decimal(value: Decimal | float | str, field_name: str) -> Decimal:
     """Convert numeric input to Decimal; reject booleans, NaN/Infinity, and negatives."""
     if isinstance(value, bool):
         raise ValueError(f"{field_name} cannot be a boolean.")
@@ -127,7 +127,7 @@ def _to_decimal(value: Decimal | int | float | str, field_name: str) -> Decimal:
         raise ValueError(f"{field_name} must be a decimal number.") from exc
     if not dec.is_finite():
         raise ValueError(f"{field_name} must be a finite number.")
-    if dec < Decimal("0"):
+    if dec < Decimal(0):
         raise ValueError(f"{field_name} cannot be negative.")
     return dec
 
@@ -213,9 +213,7 @@ def _require_columns(
 
 
 def _is_blank_row(row: dict[str, str | None]) -> bool:
-    return all(
-        value is None or not str(value).strip() for value in row.values()
-    )
+    return all(value is None or not str(value).strip() for value in row.values())
 
 
 def _row_value(
@@ -223,9 +221,7 @@ def _row_value(
 ) -> str:
     raw = row.get(column)
     if raw is None or not str(raw).strip():
-        raise ValueError(
-            f"{source} row {row_index}: missing value for '{column}'."
-        )
+        raise ValueError(f"{source} row {row_index}: missing value for '{column}'.")
     return str(raw).strip()
 
 
@@ -244,7 +240,7 @@ def _optional_row_decimal(
 ) -> Decimal:
     raw = row.get(column)
     if raw is None or not str(raw).strip():
-        return Decimal("0")
+        return Decimal(0)
     return _row_decimal(row, column, row_index, source=source)
 
 
@@ -272,7 +268,7 @@ class GPCIMultiplier:
             raise ValueError("plan_year must be non-empty.")
 
         for attr in ("work_gpci", "pe_gpci", "mp_gpci"):
-            if getattr(self, attr) <= Decimal("0"):
+            if getattr(self, attr) <= Decimal(0):
                 raise ValueError(f"{attr} must be greater than zero.")
 
 
@@ -440,15 +436,15 @@ def calculate_fmv(
     gpci: GPCIMultiplier,
     is_facility: bool = False,
     *,
-    conversion_factor: Decimal | int | float | str = Decimal("32.3465"),
-    fmv_multiplier: Decimal | int | float | str = Decimal("1.0"),
+    conversion_factor: Decimal | float | str = Decimal("32.3465"),
+    fmv_multiplier: Decimal | float | str = Decimal("1.0"),
 ) -> FMVCalculationResult:
     """Compute GPCI-adjusted RVUs, base MPFS fee, and Fair Market Value."""
     cf = _to_decimal(conversion_factor, "conversion_factor")
     fmv_mult = _to_decimal(fmv_multiplier, "fmv_multiplier")
-    if cf <= Decimal("0"):
+    if cf <= Decimal(0):
         raise ValueError("conversion_factor must be greater than zero.")
-    if fmv_mult <= Decimal("0"):
+    if fmv_mult <= Decimal(0):
         raise ValueError("fmv_multiplier must be greater than zero.")
 
     pe_rvu = item.pe_rvu_for_setting(is_facility=is_facility)
@@ -510,9 +506,7 @@ def load_mpfs_schedule_csv(
                 continue
             code = _row_value(row, "hcpcs_code", row_index, source=source)
             non_facility = (
-                _row_decimal(
-                    row, "non_facility_pe_rvu", row_index, source=source
-                )
+                _row_decimal(row, "non_facility_pe_rvu", row_index, source=source)
                 if "non_facility_pe_rvu" in required
                 else _optional_row_decimal(
                     row, "non_facility_pe_rvu", row_index, source=source
@@ -547,8 +541,8 @@ def calculate_batch_fmv(
     gpci: GPCIMultiplier,
     is_facility: bool = False,
     *,
-    conversion_factor: Decimal | int | float | str = Decimal("32.3465"),
-    fmv_multiplier: Decimal | int | float | str = Decimal("1.0"),
+    conversion_factor: Decimal | float | str = Decimal("32.3465"),
+    fmv_multiplier: Decimal | float | str = Decimal("1.0"),
 ) -> list[FMVCalculationResult]:
     """Calculate FMV across an iterable of MPFS items for one rating area."""
     return [
@@ -568,8 +562,8 @@ def summarize_by_rating_area(
     registry: PARatingAreaRegistry,
     is_facility: bool = False,
     *,
-    conversion_factor: Decimal | int | float | str = Decimal("32.3465"),
-    fmv_multiplier: Decimal | int | float | str = Decimal("1.0"),
+    conversion_factor: Decimal | float | str = Decimal("32.3465"),
+    fmv_multiplier: Decimal | float | str = Decimal("1.0"),
 ) -> dict[str, FMVCalculationResult]:
     """Compute FMV across all registered rating areas RA1 through RA9."""
     results: dict[str, FMVCalculationResult] = {}

@@ -82,9 +82,7 @@ def calculate_fmv(
     modifier: Decimal = Decimal("1.0"),
 ) -> Decimal:
     return money(
-        Decimal(str(base_rate))
-        * Decimal(str(gpci_multiplier))
-        * Decimal(str(modifier))
+        Decimal(str(base_rate)) * Decimal(str(gpci_multiplier)) * Decimal(str(modifier))
     )
 
 

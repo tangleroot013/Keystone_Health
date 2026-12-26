@@ -22,10 +22,10 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
-from typing import Iterable
 
 from src.audit_types import AuditRule, AuditViolation, ClaimRecord
 
@@ -91,7 +91,7 @@ class PASB1071OutpatientCoinsuranceRule:
             rate = Decimal(str(max_coinsurance_rate))
         except InvalidOperation as exc:
             raise ValueError("max_coinsurance_rate must be a decimal rate") from exc
-        if not rate.is_finite() or rate < Decimal("0") or rate > Decimal("1"):
+        if not rate.is_finite() or rate < Decimal(0) or rate > Decimal(1):
             raise ValueError("max_coinsurance_rate must be between 0 and 1")
         self.max_coinsurance_rate = rate
 
@@ -107,7 +107,9 @@ class PASB1071OutpatientCoinsuranceRule:
 
         allowed_base = getattr(record, "allowed_amount", None)
         if allowed_base is None:
-            allowed_base = fmv_amount if fmv_amount > Decimal("0.00") else record.billed_amount
+            allowed_base = (
+                fmv_amount if fmv_amount > Decimal("0.00") else record.billed_amount
+            )
         allowed_decimal = Decimal(str(allowed_base))
         if not allowed_decimal.is_finite() or allowed_decimal <= Decimal("0.00"):
             return None
@@ -123,10 +125,10 @@ class PASB1071OutpatientCoinsuranceRule:
         )
 
         if actual_rate > self.max_coinsurance_rate:
-            actual_pct = (actual_rate * Decimal("100")).quantize(
+            actual_pct = (actual_rate * Decimal(100)).quantize(
                 TWO_PLACES, rounding=ROUND_HALF_UP
             )
-            cap_pct = (self.max_coinsurance_rate * Decimal("100")).quantize(
+            cap_pct = (self.max_coinsurance_rate * Decimal(100)).quantize(
                 TWO_PLACES, rounding=ROUND_HALF_UP
             )
             return AuditViolation(
@@ -177,7 +179,10 @@ class NCCIPTPModifierRule:
         }
 
         for raw_primary, raw_secondary in cobilled_pairs:
-            pair = (str(raw_primary).strip().upper(), str(raw_secondary).strip().upper())
+            pair = (
+                str(raw_primary).strip().upper(),
+                str(raw_secondary).strip().upper(),
+            )
             for edit in self._edits_by_pair.get(pair, []):
                 if not edit.is_active_on(record.service_date):
                     continue
@@ -215,9 +220,7 @@ def build_extended_rules(
 ) -> list[AuditRule]:
     return [
         PASB1071OutpatientCoinsuranceRule(max_coinsurance_rate=max_coinsurance_rate),
-        NCCIPTPModifierRule(
-            edits=ncci_edits, allowed_modifiers=allowed_modifiers
-        ),
+        NCCIPTPModifierRule(edits=ncci_edits, allowed_modifiers=allowed_modifiers),
     ]
 
 
@@ -331,9 +334,7 @@ def parse_ncci_ptp_rows(lines: Iterable[str]) -> list[NCCIPEPEdit]:
     return edits
 
 
-def parse_ncci_ptp_file(
-    path: str | Path, encoding: str = "utf-8"
-) -> list[NCCIPEPEdit]:
+def parse_ncci_ptp_file(path: str | Path, encoding: str = "utf-8") -> list[NCCIPEPEdit]:
     """Read a tab-delimited CMS NCCI PTP file from disk into NCCIPEPEdit instances."""
     file_path = Path(path)
     with file_path.open("r", encoding=encoding, newline="") as handle:

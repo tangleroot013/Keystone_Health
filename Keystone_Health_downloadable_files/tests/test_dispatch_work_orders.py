@@ -10,7 +10,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 import requests
-
 from medical_debt_cms import (
     _idempotency_key,
     build_payload,
@@ -50,7 +49,10 @@ def mock_session():
     ],
 )
 def test_classify_risk(violation_type: str, expected_tier: str):
-    assert classify_risk({"account_id": "ACC-1003", "violation_type": violation_type}) == expected_tier
+    assert (
+        classify_risk({"account_id": "ACC-1003", "violation_type": violation_type})
+        == expected_tier
+    )
 
 
 def test_build_payload():
@@ -62,7 +64,7 @@ def test_build_payload():
         item["violation_type"],
         item["action_deadline"],
     )
-    fixed_now = dt.datetime(2026, 11, 5, 12, 0, 0, tzinfo=dt.timezone.utc)
+    fixed_now = dt.datetime(2026, 11, 5, 12, 0, 0, tzinfo=dt.UTC)
     with patch("medical_debt_cms.current_date", return_value=fixed_now):
         result = build_payload(
             account_id=item["account_id"],
@@ -86,14 +88,20 @@ def test_post_with_retry(mock_session: Mock, capsys: pytest.CaptureFixture[str])
     url = "https://test.example.com/dispatch"
     payload = {"foo": "bar"}
 
-    assert post_with_retry(mock_session, url, payload, max_retries=1, backoff=0.0) is True
+    assert (
+        post_with_retry(mock_session, url, payload, max_retries=1, backoff=0.0) is True
+    )
 
     import medical_debt_cms
+
     mock_time = Mock()
     http_err = requests.HTTPError("503 Server Error")
     mock_session.post.return_value.raise_for_status.side_effect = http_err
     with patch.object(medical_debt_cms, "time", mock_time, create=True):
-        assert post_with_retry(mock_session, url, payload, max_retries=2, backoff=2.0) is False
+        assert (
+            post_with_retry(mock_session, url, payload, max_retries=2, backoff=2.0)
+            is False
+        )
         mock_time.sleep.assert_called_once_with(2.0)
     out = capsys.readouterr().out
     assert "[WARN]" in out

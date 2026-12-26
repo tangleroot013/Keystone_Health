@@ -4,6 +4,7 @@ Bundles role-tagged vault records (bill, EOB, denial letter, etc.) into a
 packet manifest whose digest covers the canonical document set and live
 vault file digests, so post-intake tampering is detected during assembly.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -34,7 +35,7 @@ def assemble(vault: EvidenceVault, roles: dict[str, str]) -> dict[str, object]:
     """
     records = {
         r["file"]: r
-        for r in vault._records().get("records", [])  # noqa: SLF001
+        for r in vault._records().get("records", [])
         if isinstance(r, dict) and "file" in r
     }
     vault_dir = Path(getattr(vault, "vault_dir", getattr(vault, "root", "")))
@@ -46,7 +47,9 @@ def assemble(vault: EvidenceVault, roles: dict[str, str]) -> dict[str, object]:
         if rec is None:
             raise ValueError(f"file not in vault: {filename!r}")
         stored_path = vault_dir / filename
-        current_sha256 = _file_sha256(stored_path) if stored_path.is_file() else rec["sha256"]
+        current_sha256 = (
+            _file_sha256(stored_path) if stored_path.is_file() else rec["sha256"]
+        )
         documents.append(
             {
                 "role": role,

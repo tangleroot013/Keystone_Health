@@ -3,10 +3,8 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Optional
 
 import pytest
-
 from src.sol_rule import (
     FindingSeverity,
     StatuteOfLimitationsRule,
@@ -20,15 +18,19 @@ from src.sol_rule import (
 class AuditRecord:
     breach_date: date
     audit_as_of_date: date
-    last_payment_date: Optional[date] = None
-    written_ack_date: Optional[date] = None
+    last_payment_date: date | None = None
+    written_ack_date: date | None = None
     tolling_pause_days: int = 0
 
 
 def _expected_expiration(rec: AuditRecord, sol_years: int) -> tuple[date, date]:
-    activity_dates = [d for d in (rec.last_payment_date, rec.written_ack_date) if d is not None]
+    activity_dates = [
+        d for d in (rec.last_payment_date, rec.written_ack_date) if d is not None
+    ]
     accrual_date = max([rec.breach_date, *activity_dates])
-    exp_date = add_years_clamped(accrual_date, sol_years) + timedelta(days=rec.tolling_pause_days)
+    exp_date = add_years_clamped(accrual_date, sol_years) + timedelta(
+        days=rec.tolling_pause_days
+    )
     return accrual_date, exp_date
 
 

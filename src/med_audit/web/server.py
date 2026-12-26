@@ -15,7 +15,6 @@ from ..intake import claim_from_mapping, parse_csv_claims, parse_json_claims
 from ..telemetry import TelemetryStore
 from ..templates import TEMPLATE_CATALOG, render_letter
 
-
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
@@ -50,7 +49,7 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
     class AuditRequestHandler(BaseHTTPRequestHandler):
         server_version = "MedAuditHTTP/1.0"
 
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+        def log_message(self, format: str, *args: Any) -> None:
             # Keep server output concise unless debugging.
             return
 
@@ -80,7 +79,7 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                 raise ValueError("JSON request body must be an object")
             return parsed
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             parsed_url = urlparse(self.path)
             path = parsed_url.path
 
@@ -124,9 +123,7 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                     else []
                 )
                 samples_csv = (
-                    csv_file.read_text(encoding="utf-8")
-                    if csv_file.exists()
-                    else ""
+                    csv_file.read_text(encoding="utf-8") if csv_file.exists() else ""
                 )
                 self._send_json(
                     HTTPStatus.OK,
@@ -148,7 +145,7 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
             mime = MIME_TYPES.get(candidate.suffix.lower(), "application/octet-stream")
             self._send_bytes(HTTPStatus.OK, mime, candidate.read_bytes())
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             path = urlparse(self.path).path
             try:
                 body = self._read_json_body()
@@ -161,9 +158,13 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                     claim_data = body.get("claim", body)
                     raw_claim = claim_from_mapping(claim_data, 1)
                     enabled_list = body.get("enabled_rules")
-                    enabled_set = set(enabled_list) if isinstance(enabled_list, list) else None
+                    enabled_set = (
+                        set(enabled_list) if isinstance(enabled_list, list) else None
+                    )
 
-                    report, identity = app.engine.audit(raw_claim, enabled_rules=enabled_set)
+                    report, identity = app.engine.audit(
+                        raw_claim, enabled_rules=enabled_set
+                    )
                     letters = [
                         render_letter(tid, raw_claim, identity, report)
                         for tid in report.recommended_templates
@@ -181,7 +182,9 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                     fmt = str(body.get("format", "json")).lower()
                     content = body.get("content", "")
                     enabled_list = body.get("enabled_rules")
-                    enabled_set = set(enabled_list) if isinstance(enabled_list, list) else None
+                    enabled_set = (
+                        set(enabled_list) if isinstance(enabled_list, list) else None
+                    )
 
                     if fmt == "csv":
                         claims = parse_csv_claims(str(content))
@@ -190,7 +193,9 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                             content = json.dumps(content)
                         claims = parse_json_claims(str(content))
                     else:
-                        raise ValueError("Unsupported batch format; expected 'json' or 'csv'")
+                        raise ValueError(
+                            "Unsupported batch format; expected 'json' or 'csv'"
+                        )
 
                     results = []
                     band_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
@@ -198,7 +203,9 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                         report, identity = app.engine.audit(
                             raw_claim, enabled_rules=enabled_set
                         )
-                        band_counts[report.risk_band] = band_counts.get(report.risk_band, 0) + 1
+                        band_counts[report.risk_band] = (
+                            band_counts.get(report.risk_band, 0) + 1
+                        )
                         letters = [
                             render_letter(tid, raw_claim, identity, report)
                             for tid in report.recommended_templates
@@ -239,13 +246,18 @@ def make_handler(app: AuditWebApp) -> type[BaseHTTPRequestHandler]:
                     event = app.telemetry.record_opt_in(body)
                     self._send_json(
                         HTTPStatus.OK,
-                        {"recorded": asdict(event), "summary": app.telemetry.query_aggregated()},
+                        {
+                            "recorded": asdict(event),
+                            "summary": app.telemetry.query_aggregated(),
+                        },
                     )
                 except Exception as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
 
-            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown API route: {path}"})
+            self._send_json(
+                HTTPStatus.NOT_FOUND, {"error": f"Unknown API route: {path}"}
+            )
 
     return AuditRequestHandler
 
@@ -265,7 +277,9 @@ def run_server(host: str = "127.0.0.1", port: int = 8765) -> None:
     """Start the HTTP server and block until interrupted."""
     server = create_server(host=host, port=port)
     actual_host, actual_port = server.server_address[:2]
-    print(f"Medical Debt Forensic Audit Web App running at http://{actual_host}:{actual_port}")
+    print(
+        f"Medical Debt Forensic Audit Web App running at http://{actual_host}:{actual_port}"
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

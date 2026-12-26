@@ -52,8 +52,28 @@ class TestEOBReconciler(unittest.TestCase):
                 """
             )
             rows = [
-                ("99213", "Office visit, moderate", "office_visit", 200.0, 250.0, 310.0, 0, "PA HCI 2026", "2026-06-30"),
-                ("99284", "Emergency dept visit, high", "emergency", 500.0, 650.0, 800.0, 1, "CMS Open Payments 2025", "2025-12-31"),
+                (
+                    "99213",
+                    "Office visit, moderate",
+                    "office_visit",
+                    200.0,
+                    250.0,
+                    310.0,
+                    0,
+                    "PA HCI 2026",
+                    "2026-06-30",
+                ),
+                (
+                    "99284",
+                    "Emergency dept visit, high",
+                    "emergency",
+                    500.0,
+                    650.0,
+                    800.0,
+                    1,
+                    "CMS Open Payments 2025",
+                    "2025-12-31",
+                ),
             ]
             conn.executemany(
                 "INSERT INTO cpt_benchmarks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -192,7 +212,9 @@ class TestEOBReconciler(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 4, proc.stderr)
         self.assertTrue(out_jsonl.is_file())
-        parsed_records = [json.loads(ln) for ln in out_jsonl.read_text(encoding="utf-8").splitlines()]
+        parsed_records = [
+            json.loads(ln) for ln in out_jsonl.read_text(encoding="utf-8").splitlines()
+        ]
         self.assertEqual(len(parsed_records), 3)
         self.assertEqual(parsed_records[0]["record_type"], "summary")
         self.assertFalse(parsed_records[0]["ok"])

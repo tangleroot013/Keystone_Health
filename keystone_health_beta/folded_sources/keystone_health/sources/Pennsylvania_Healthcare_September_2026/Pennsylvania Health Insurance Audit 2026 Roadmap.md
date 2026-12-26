@@ -59,25 +59,27 @@ Expanding Carter's atomic PII scanner into a full local pre-commit hook (`.git/h
 pii_phi_scanner.py - Pre-Commit Security Engine
 Scans repository text files for potential PII/PHI before git commit staging.
 """
+
 import sys
 import os
 import re
 
 PATTERNS = {
-    "SSN": r'\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b',
-    "EMAIL": r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b',
-    "NPI (Provider ID)": r'\b[1-2]\d{9}\b',
-    "MEMBER_ID": r'\b[A-Z]{3}\d{8,11}\b',
-    "FEIN (Tax ID)": r'\b\d{2}-\d{7}\b'
+    "SSN": r"\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b",
+    "EMAIL": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b",
+    "NPI (Provider ID)": r"\b[1-2]\d{9}\b",
+    "MEMBER_ID": r"\b[A-Z]{3}\d{8,11}\b",
+    "FEIN (Tax ID)": r"\b\d{2}-\d{7}\b",
 }
 
 EXCLUDED_DIRS = {".git", ".opsec_logs", "node_modules", "__pycache__"}
 ALLOWED_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".yaml", ".yml", ".py", ".sh"}
 
+
 def scan_repository():
     violations = 0
     print("[*] Launching OPSEC PII/PHI Scan...")
-    
+
     for root, dirs, files in os.walk("."):
         dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
         for file in files:
@@ -85,22 +87,27 @@ def scan_repository():
             if ext in ALLOWED_EXTENSIONS:
                 path = os.path.join(root, file)
                 try:
-                    with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+                    with open(path, "r", encoding="utf-8", errors="ignore") as f:
                         for line_num, line in enumerate(f, 1):
                             for label, pattern in PATTERNS.items():
                                 matches = re.findall(pattern, line)
                                 if matches:
-                                    print(f"[!] ALERT [{label}] in {path}:{line_num} -> Match: {matches[0][:4]}***")
+                                    print(
+                                        f"[!] ALERT [{label}] in {path}:{line_num} -> Match: {matches[0][:4]}***"
+                                    )
                                     violations += 1
                 except Exception as e:
                     print(f"[x] Error reading {path}: {e}")
 
     if violations > 0:
-        print(f"\n[CRITICAL] OPSEC Scan failed with {violations} violation(s). Commit aborted.")
+        print(
+            f"\n[CRITICAL] OPSEC Scan failed with {violations} violation(s). Commit aborted."
+        )
         sys.exit(1)
     else:
         print("[+] OPSEC Scan Passed: Zero PII/PHI detected.")
         sys.exit(0)
+
 
 if __name__ == "__main__":
     scan_repository()

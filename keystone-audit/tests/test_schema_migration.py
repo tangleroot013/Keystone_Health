@@ -56,11 +56,10 @@ class SchemaVersionMigrationTests(unittest.TestCase):
 
     def test_invalid_schema_version_is_rejected(self) -> None:
         for bad in (1.3, "abc", "2.0", ""):
-            with self.subTest(bad=bad):
-                with self.assertRaises(SchemaError):
-                    self._parse(
-                        {"record_id": "REC-6", "source_type": "eob", "schema_version": bad}
-                    )
+            with self.subTest(bad=bad), self.assertRaises(SchemaError):
+                self._parse(
+                    {"record_id": "REC-6", "source_type": "eob", "schema_version": bad}
+                )
 
 
 if __name__ == "__main__":

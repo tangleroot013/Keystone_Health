@@ -114,9 +114,7 @@ def verify_manifest(manifest_path: Path) -> IntegrityReport:
             try:
                 canonical = canonicalize_json_bytes(obj)
                 if canonical != raw_bytes:
-                    errors.append(
-                        f"RFC 8785 canonicalization mismatch in {filename}"
-                    )
+                    errors.append(f"RFC 8785 canonicalization mismatch in {filename}")
             except Exception as exc:
                 errors.append(f"RFC 8785 canonicalization error in {filename}: {exc}")
 

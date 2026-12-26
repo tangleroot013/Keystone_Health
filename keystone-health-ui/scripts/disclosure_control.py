@@ -27,12 +27,16 @@ SSN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 # A structured identifier: a MRN/ACCT/POLICY prefix followed by at least four
 # alphanumerics that include a digit (so prose such as policy_id or
 # policy_identifier is not mistaken for an identifier).
-MRN = re.compile(r"\b(?:MRN|ACCT|POLICY)[-_:#\s]*([A-Za-z0-9]{4,})\b", re.I)
+MRN = re.compile(r"\b(?:MRN|ACCT|POLICY)[-_:#\s]*([A-Za-z0-9]{4,})\b", re.IGNORECASE)
 DISCLOSURE_TOKEN = re.compile(r"\[DISCLOSURE:(?:REDACTED|HASHED|SYNTHETIC)\]")
-LEGAL_TOPIC = re.compile(r"\b(appeal|statute|statutory|dispute|attorney)\b", re.I)
+LEGAL_TOPIC = re.compile(
+    r"\b(appeal|statute|statutory|dispute|attorney)\b", re.IGNORECASE
+)
 STATUTE_CITE = re.compile(r"\b\d+\s+(P\.S\.|U\.S\.C\.|C\.F\.R\.|Pa\.C\.S\.)|§")
-DISCLAIMER = re.compile(r"not legal advice", re.I)
-VERIFY_HINT = re.compile(r"(verify|confirm).{0,60}(current|latest|text|version)", re.I | re.S)
+DISCLAIMER = re.compile(r"not legal advice", re.IGNORECASE)
+VERIFY_HINT = re.compile(
+    r"(verify|confirm).{0,60}(current|latest|text|version)", re.IGNORECASE | re.DOTALL
+)
 
 ALLOWLIST_NAME = ".disclosure_control_allowlist"
 SKIP_NAMES = {"MANIFEST.sha256", "test_safety_linters.py"}
@@ -41,7 +45,11 @@ SKIP_NAMES = {"MANIFEST.sha256", "test_safety_linters.py"}
 def _marker_covers(line: str, start: int, end: int, prev_line: str) -> bool:
     """True when a [DISCLOSURE:...] marker is adjacent to the identifier span."""
     for marker in DISCLOSURE_TOKEN.finditer(line):
-        between = line[end:marker.start()] if marker.start() >= end else line[marker.end():start]
+        between = (
+            line[end : marker.start()]
+            if marker.start() >= end
+            else line[marker.end() : start]
+        )
         if between.strip(" \t,;:|-") == "":
             return True
     if prev_line and DISCLOSURE_TOKEN.search(prev_line) and not line[:start].strip():
@@ -54,7 +62,8 @@ def tracked_files(root: Path) -> list[str]:
         raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=str(root))
     except (subprocess.CalledProcessError, FileNotFoundError):
         return sorted(
-            str(p.relative_to(root)) for p in root.rglob("*")
+            str(p.relative_to(root))
+            for p in root.rglob("*")
             if p.is_file() and ".git" not in p.parts
         )
     return [p.decode() for p in raw.split(b"\x00") if p]
@@ -85,19 +94,26 @@ def main(argv: list[str]) -> int:
     allowed = load_allowlist(root)
     findings = 0
 
-    def emit(rule_id: str, rel: str, line: int, severity: str, span: str, message: str) -> None:
+    def emit(
+        rule_id: str, rel: str, line: int, severity: str, span: str, message: str
+    ) -> None:
         nonlocal findings
         findings += 1
         if as_jsonl:
-            print(json.dumps({
-                "tool": "disclosure_control",
-                "rule": rule_id,
-                "severity": severity,
-                "file": rel,
-                "line": line,
-                "span": span,
-                "message": message,
-            }, sort_keys=True))
+            print(
+                json.dumps(
+                    {
+                        "tool": "disclosure_control",
+                        "rule": rule_id,
+                        "severity": severity,
+                        "file": rel,
+                        "line": line,
+                        "span": span,
+                        "message": message,
+                    },
+                    sort_keys=True,
+                )
+            )
         else:
             print(f"{rel}:{line}: {rule_id}: {message}")
 
@@ -116,8 +132,14 @@ def main(argv: list[str]) -> int:
         for no, line in enumerate(lines, 1):
             match = SSN.search(line)
             if match and (rel, "disclosure-ssn") not in allowed:
-                emit("disclosure-ssn", rel, no, "high", match.group(0),
-                     "SSN-shaped number is forbidden")
+                emit(
+                    "disclosure-ssn",
+                    rel,
+                    no,
+                    "high",
+                    match.group(0),
+                    "SSN-shaped number is forbidden",
+                )
             prev_line = lines[no - 2] if no > 1 else ""
             for mrn in MRN.finditer(line):
                 if (
@@ -128,18 +150,42 @@ def main(argv: list[str]) -> int:
                     and not _marker_covers(line, mrn.start(), mrn.end(), prev_line)
                     and (rel, "disclosure-identifier") not in allowed
                 ):
-                    emit("disclosure-identifier", rel, no, "high", mrn.group(0),
-                         "identifier missing an approved [DISCLOSURE:...] marker")
+                    emit(
+                        "disclosure-identifier",
+                        rel,
+                        no,
+                        "high",
+                        mrn.group(0),
+                        "identifier missing an approved [DISCLOSURE:...] marker",
+                    )
 
         if path.suffix == ".md":
-            if LEGAL_TOPIC.search(text) and not DISCLAIMER.search(text) \
-                    and (rel, "disclosure-missing-disclaimer") not in allowed:
-                emit("disclosure-missing-disclaimer", rel, 1, "medium", "",
-                     "legal-topic document needs a 'not legal advice' disclaimer")
-            if STATUTE_CITE.search(text) and not VERIFY_HINT.search(text) \
-                    and (rel, "disclosure-missing-statute-verify") not in allowed:
-                emit("disclosure-missing-statute-verify", rel, 1, "low", "",
-                     "statute citation needs a verify-current-text note")
+            if (
+                LEGAL_TOPIC.search(text)
+                and not DISCLAIMER.search(text)
+                and (rel, "disclosure-missing-disclaimer") not in allowed
+            ):
+                emit(
+                    "disclosure-missing-disclaimer",
+                    rel,
+                    1,
+                    "medium",
+                    "",
+                    "legal-topic document needs a 'not legal advice' disclaimer",
+                )
+            if (
+                STATUTE_CITE.search(text)
+                and not VERIFY_HINT.search(text)
+                and (rel, "disclosure-missing-statute-verify") not in allowed
+            ):
+                emit(
+                    "disclosure-missing-statute-verify",
+                    rel,
+                    1,
+                    "low",
+                    "",
+                    "statute citation needs a verify-current-text note",
+                )
 
     if not as_jsonl:
         print(f"disclosure_control: {findings} violation(s)")

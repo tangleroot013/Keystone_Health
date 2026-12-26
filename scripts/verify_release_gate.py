@@ -19,7 +19,7 @@ import re
 import stat
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -85,8 +85,8 @@ def _parse_utc_timestamp(value: Any) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def verify_provenance(path: Path) -> tuple[str, dict[str, Any], list[str]]:
@@ -96,7 +96,9 @@ def verify_provenance(path: Path) -> tuple[str, dict[str, Any], list[str]]:
         return "input_error", {}, [problem]
 
     try:
-        raw_lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        raw_lines = [
+            ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()
+        ]
     except OSError as exc:
         return "input_error", {}, [f"provenance: unreadable {path} ({exc})"]
     if not raw_lines:
@@ -118,17 +120,23 @@ def verify_provenance(path: Path) -> tuple[str, dict[str, Any], list[str]]:
         ts_raw = row.get("timestamp_utc")
         ts = _parse_utc_timestamp(ts_raw)
         if ts is None:
-            errors.append(f"provenance: line {idx} invalid timestamp_utc (must be ISO-8601)")
+            errors.append(
+                f"provenance: line {idx} invalid timestamp_utc (must be ISO-8601)"
+            )
         else:
             if prev_ts is not None and ts < prev_ts:
-                errors.append(f"provenance: line {idx} non-monotonic timestamp ({ts_raw})")
+                errors.append(
+                    f"provenance: line {idx} non-monotonic timestamp ({ts_raw})"
+                )
             prev_ts = ts
 
         counts: dict[str, int] = {}
         for cnt_key in ("curated_count", "quarantined_count"):
             val = row.get(cnt_key)
             if isinstance(val, bool) or not isinstance(val, int) or val < 0:
-                errors.append(f"provenance: line {idx} invalid {cnt_key} (must be int >= 0)")
+                errors.append(
+                    f"provenance: line {idx} invalid {cnt_key} (must be int >= 0)"
+                )
             else:
                 counts[cnt_key] = val
 
@@ -181,7 +189,9 @@ def _walk_files(root: Path) -> list[str]:
     return sorted(found)
 
 
-def verify_manifest(root: Path, manifest_path: Path) -> tuple[str, dict[str, Any], list[str]]:
+def verify_manifest(
+    root: Path, manifest_path: Path
+) -> tuple[str, dict[str, Any], list[str]]:
     errors: list[str] = []
     problem = _input_error(manifest_path, "manifest")
     if problem:
@@ -206,7 +216,9 @@ def verify_manifest(root: Path, manifest_path: Path) -> tuple[str, dict[str, Any
         if not SHA256_RE.match(digest):
             errors.append(f"manifest: line {lineno} invalid sha256 for {rel}")
         if not rel or rel == manifest_path.name:
-            errors.append(f"manifest: line {lineno} invalid/self-referential path {rel!r}")
+            errors.append(
+                f"manifest: line {lineno} invalid/self-referential path {rel!r}"
+            )
         if rel in expected:
             errors.append(f"manifest: duplicate entry {rel}")
         expected[rel] = digest
@@ -237,14 +249,22 @@ def verify_manifest(root: Path, manifest_path: Path) -> tuple[str, dict[str, Any
 
     missing = sorted(set(actual) - set(expected))
     extra = sorted(set(expected) - set(actual))
-    mismatched = sorted(rel for rel in (set(expected) & set(actual)) if expected[rel] != actual[rel])
+    mismatched = sorted(
+        rel for rel in (set(expected) & set(actual)) if expected[rel] != actual[rel]
+    )
 
     if missing:
-        errors.append(f"manifest: files missing from manifest ({len(missing)}): {', '.join(missing[:5])}")
+        errors.append(
+            f"manifest: files missing from manifest ({len(missing)}): {', '.join(missing[:5])}"
+        )
     if extra:
-        errors.append(f"manifest: manifest entries without file ({len(extra)}): {', '.join(extra[:5])}")
+        errors.append(
+            f"manifest: manifest entries without file ({len(extra)}): {', '.join(extra[:5])}"
+        )
     if mismatched:
-        errors.append(f"manifest: digest mismatches ({len(mismatched)}): {', '.join(mismatched[:5])}")
+        errors.append(
+            f"manifest: digest mismatches ({len(mismatched)}): {', '.join(mismatched[:5])}"
+        )
 
     summary = {
         "manifest_entries": len(expected),
@@ -257,7 +277,9 @@ def verify_manifest(root: Path, manifest_path: Path) -> tuple[str, dict[str, Any
     return ("pass" if not errors else "fail"), summary, errors
 
 
-def verify_apk(apk_path: Path, expected_sha256: str | None) -> tuple[str, dict[str, Any], list[str]]:
+def verify_apk(
+    apk_path: Path, expected_sha256: str | None
+) -> tuple[str, dict[str, Any], list[str]]:
     errors: list[str] = []
     problem = _input_error(apk_path, "apk")
     if problem:
@@ -280,7 +302,9 @@ def verify_apk(apk_path: Path, expected_sha256: str | None) -> tuple[str, dict[s
         else:
             matched = actual_sha == norm_expected
             if not matched:
-                errors.append(f"apk: sha256 mismatch actual={actual_sha} expected={norm_expected}")
+                errors.append(
+                    f"apk: sha256 mismatch actual={actual_sha} expected={norm_expected}"
+                )
 
     summary = {
         "path": str(apk_path),
@@ -293,11 +317,25 @@ def verify_apk(apk_path: Path, expected_sha256: str | None) -> tuple[str, dict[s
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Side-by-side release gate verifier.")
-    parser.add_argument("--repo-root", type=Path, required=True, help="Repository root containing MANIFEST.sha256")
-    parser.add_argument("--manifest", type=Path, help="Override path to MANIFEST.sha256")
-    parser.add_argument("--provenance", type=Path, required=True, help="Path to manifests/provenance.jsonl")
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        required=True,
+        help="Repository root containing MANIFEST.sha256",
+    )
+    parser.add_argument(
+        "--manifest", type=Path, help="Override path to MANIFEST.sha256"
+    )
+    parser.add_argument(
+        "--provenance",
+        type=Path,
+        required=True,
+        help="Path to manifests/provenance.jsonl",
+    )
     parser.add_argument("--apk", type=Path, required=True, help="Path to APK artifact")
-    parser.add_argument("--apk-sha256", default="", help="Expected 64-hex SHA-256 for APK")
+    parser.add_argument(
+        "--apk-sha256", default="", help="Expected 64-hex SHA-256 for APK"
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
     args = parser.parse_args(argv)
 
@@ -319,7 +357,11 @@ def main(argv: list[str] | None = None) -> int:
         "passed": exit_code == 0,
         "exit_code": exit_code,
         "gates": {
-            "provenance": {"status": prov_status, "summary": prov_sum, "errors": prov_err},
+            "provenance": {
+                "status": prov_status,
+                "summary": prov_sum,
+                "errors": prov_err,
+            },
             "manifest": {"status": man_status, "summary": man_sum, "errors": man_err},
             "apk": {"status": apk_status, "summary": apk_sum, "errors": apk_err},
         },

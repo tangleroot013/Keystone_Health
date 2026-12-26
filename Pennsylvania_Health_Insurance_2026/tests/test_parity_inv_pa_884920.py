@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
-import pytest
+from typing import Any
 
+import pytest
 from src.engine import (
-    ForensicAuditEngine,
     V2_SEVERITY_MAP,
+    ForensicAuditEngine,
 )
 from src.rules_ns501r import CharityCare501rRule, NoSurprisesActRule
 from src.sol_rule import AuditFinding, BaseAuditRule, FindingSeverity
@@ -30,7 +30,7 @@ class _SolParityRule(BaseAuditRule):
     statute_citation: str = "42 Pa.C.S. § 5525(a)"
     sol_triggered: bool = True
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         if not self.sol_triggered:
             return None
         demanded = float(getattr(record, "consumer_cost_share_demanded", 0.0) or 0.0)
@@ -45,9 +45,9 @@ class _SolParityRule(BaseAuditRule):
         )
 
 
-def _v2_procedural_reference_audit(claim: _ParityClaimRecord) -> Dict[str, Any]:
+def _v2_procedural_reference_audit(claim: _ParityClaimRecord) -> dict[str, Any]:
     """Reference v2 parity output on INV-PA-884920 using v2 trigger fields."""
-    findings: List[Dict[str, Any]] = []
+    findings: list[dict[str, Any]] = []
 
     if claim.sol_check_applies:
         findings.append(
@@ -100,7 +100,9 @@ def _sample_claim() -> _ParityClaimRecord:
     )
 
 
-def test_inv_pa_884920_parity_and_full_rule_trail(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_inv_pa_884920_parity_and_full_rule_trail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PA_AUDIT_HMAC_SECRET", "unit-test-hmac-secret")
 
     claim = _sample_claim()
@@ -125,7 +127,9 @@ def test_inv_pa_884920_parity_and_full_rule_trail(monkeypatch: pytest.MonkeyPatc
     assert all(entry["status"] == "EVALUATED" for entry in new_report["rule_trail"])
 
 
-def test_engine_records_skipped_configured_off_in_trail(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_engine_records_skipped_configured_off_in_trail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PA_AUDIT_HMAC_SECRET", "unit-test-hmac-secret")
 
     disabled_501r = CharityCare501rRule()
@@ -139,7 +143,9 @@ def test_engine_records_skipped_configured_off_in_trail(monkeypatch: pytest.Monk
     )
     claim = _sample_claim()
     report = engine.audit_claim(claim)
-    trail_by_rule = {entry["rule_id"]: entry["status"] for entry in report["rule_trail"]}
+    trail_by_rule = {
+        entry["rule_id"]: entry["status"] for entry in report["rule_trail"]
+    }
 
     assert trail_by_rule["NSA_BALANCE_BILL_CHECK"] == "EVALUATED"
     assert trail_by_rule["501R_CHARITY_CHECK"] == "SKIPPED_CONFIGURED_OFF"
@@ -150,11 +156,13 @@ class _BoomRule(BaseAuditRule):
     rule_id: str = "BOOM_RULE"
     statute_citation: str = "45 C.F.R. §§ 149.410, 149.420"
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         raise RuntimeError("simulated evaluator failure")
 
 
-def test_engine_records_error_in_trail_and_continues_healthy_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_engine_records_error_in_trail_and_continues_healthy_rules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PA_AUDIT_HMAC_SECRET", "unit-test-hmac-secret")
 
     engine = ForensicAuditEngine(
@@ -173,12 +181,14 @@ def test_engine_records_error_in_trail_and_continues_healthy_rules(monkeypatch: 
     assert report["findings"][0]["rule_id"] == "NSA_BALANCE_BILL_CHECK"
 
 
-def test_engine_dispatches_registered_template_renderers(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_engine_dispatches_registered_template_renderers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PA_AUDIT_HMAC_SECRET", "unit-test-hmac-secret")
 
-    called_with: List[tuple[str, str]] = []
+    called_with: list[tuple[str, str]] = []
 
-    def _render_template_c(finding_dict: Dict[str, Any], claim_record: Any) -> str:
+    def _render_template_c(finding_dict: dict[str, Any], claim_record: Any) -> str:
         cid = getattr(claim_record, "claim_id", "")
         called_with.append(("TEMPLATE_C", cid))
         return f"NOTICE[TEMPLATE_C]: claim={cid} rule={finding_dict['rule_id']}"
@@ -200,7 +210,9 @@ def test_engine_dispatches_registered_template_renderers(monkeypatch: pytest.Mon
     assert rendered_notices[0].startswith("NOTICE[TEMPLATE_C]: claim=INV-PA-884920")
 
 
-def test_render_finding_missing_or_none_template_explicit_handling(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_render_finding_missing_or_none_template_explicit_handling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PA_AUDIT_HMAC_SECRET", "unit-test-hmac-secret")
 
     from src.engine import TemplateNotFoundError

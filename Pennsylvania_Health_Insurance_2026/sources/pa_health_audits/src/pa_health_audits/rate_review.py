@@ -65,33 +65,55 @@ def validate_rate_review_data(payload: Any) -> PY2027RateBaseline:
         raise ValueError("jurisdiction must be a non-empty string")
 
     indiv = _require_mapping(root.get("individual_market"), "individual_market")
-    indiv_req = _require_non_negative_number(indiv.get("requested_pct"), "individual_market.requested_pct")
-    indiv_app = _require_non_negative_number(indiv.get("approved_pct"), "individual_market.approved_pct")
+    indiv_req = _require_non_negative_number(
+        indiv.get("requested_pct"), "individual_market.requested_pct"
+    )
+    indiv_app = _require_non_negative_number(
+        indiv.get("approved_pct"), "individual_market.approved_pct"
+    )
 
     small = _require_mapping(root.get("small_group_market"), "small_group_market")
-    small_req = _require_non_negative_number(small.get("requested_pct"), "small_group_market.requested_pct")
-    small_app = _require_non_negative_number(small.get("approved_pct"), "small_group_market.approved_pct")
+    small_req = _require_non_negative_number(
+        small.get("requested_pct"), "small_group_market.requested_pct"
+    )
+    small_app = _require_non_negative_number(
+        small.get("approved_pct"), "small_group_market.approved_pct"
+    )
 
-    denied_usd = _require_non_negative_number(root.get("denied_increases_usd"), "denied_increases_usd")
+    denied_usd = _require_non_negative_number(
+        root.get("denied_increases_usd"), "denied_increases_usd"
+    )
 
     pennie = _require_mapping(root.get("pennie_enrollment"), "pennie_enrollment")
-    peak_2025 = _require_non_negative_int(pennie.get("peak_2025"), "pennie_enrollment.peak_2025")
-    sept_2026 = _require_non_negative_int(pennie.get("september_2026"), "pennie_enrollment.september_2026")
+    peak_2025 = _require_non_negative_int(
+        pennie.get("peak_2025"), "pennie_enrollment.peak_2025"
+    )
+    sept_2026 = _require_non_negative_int(
+        pennie.get("september_2026"), "pennie_enrollment.september_2026"
+    )
 
     oop = _require_mapping(root.get("oop_maximum_2027_usd"), "oop_maximum_2027_usd")
-    oop_self = _require_positive_number(oop.get("self_only"), "oop_maximum_2027_usd.self_only")
-    oop_family = _require_positive_number(oop.get("family"), "oop_maximum_2027_usd.family")
+    oop_self = _require_positive_number(
+        oop.get("self_only"), "oop_maximum_2027_usd.self_only"
+    )
+    oop_family = _require_positive_number(
+        oop.get("family"), "oop_maximum_2027_usd.family"
+    )
     if oop_family < oop_self:
         raise ValueError("oop_maximum_2027_usd.family must be >= self_only")
 
-    carriers_raw = _require_mapping(root.get("carrier_adjustments_pct"), "carrier_adjustments_pct")
+    carriers_raw = _require_mapping(
+        root.get("carrier_adjustments_pct"), "carrier_adjustments_pct"
+    )
     carriers: dict[str, dict[str, float]] = {}
     for carrier_name, metrics in carriers_raw.items():
         if not isinstance(carrier_name, str) or not carrier_name.strip():
             raise ValueError("carrier name must be a non-empty string")
         m_dict = _require_mapping(metrics, f"carrier_adjustments_pct.{carrier_name}")
         if not m_dict:
-            raise ValueError(f"carrier_adjustments_pct.{carrier_name} must not be empty")
+            raise ValueError(
+                f"carrier_adjustments_pct.{carrier_name} must not be empty"
+            )
         parsed_metrics: dict[str, float] = {}
         for metric_key, metric_val in m_dict.items():
             parsed_metrics[metric_key] = _require_non_negative_number(

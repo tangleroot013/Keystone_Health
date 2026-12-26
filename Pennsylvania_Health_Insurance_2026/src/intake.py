@@ -76,7 +76,11 @@ def normalize_claim_row(row: dict[str, Any], sanitizer: PIISanitizer) -> ClaimRe
     dos_raw = row.get("date_of_service")
     if not dos_raw:
         raise ValueError(f"Missing date_of_service for claim {claim_id}")
-    dos = dos_raw if isinstance(dos_raw, date) else date.fromisoformat(str(dos_raw).strip())
+    dos = (
+        dos_raw
+        if isinstance(dos_raw, date)
+        else date.fromisoformat(str(dos_raw).strip())
+    )
 
     billed_amount = _parse_float(row.get("billed_amount"), "billed_amount")
     paid_amount = _parse_float(row.get("paid_amount", 0.0), "paid_amount")
@@ -224,7 +228,9 @@ class AggregatedAuditReport:
 
 
 class ClaimIntakeAuditor:
-    def __init__(self, sanitizer: PIISanitizer, engine: AuditEngine | None = None) -> None:
+    def __init__(
+        self, sanitizer: PIISanitizer, engine: AuditEngine | None = None
+    ) -> None:
         self.sanitizer = sanitizer
         self.engine = engine or AuditEngine()
 
@@ -234,7 +240,9 @@ class ClaimIntakeAuditor:
     def aggregate(self, records: list[ClaimRecord]) -> AggregatedAuditReport:
         provider_map: dict[str, ProviderSummary] = {}
         rule_map: dict[str, RuleSummary] = {}
-        provider_rule_tallies: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        provider_rule_tallies: dict[str, dict[str, int]] = defaultdict(
+            lambda: defaultdict(int)
+        )
 
         total_billed = 0.0
         total_paid = 0.0
@@ -289,7 +297,9 @@ class ClaimIntakeAuditor:
             by_rule=rule_map,
         )
 
-    def audit_path(self, target: str | Path) -> tuple[list[ClaimRecord], AggregatedAuditReport]:
+    def audit_path(
+        self, target: str | Path
+    ) -> tuple[list[ClaimRecord], AggregatedAuditReport]:
         records = self.load_batch(target)
         report = self.aggregate(records)
         return records, report
@@ -298,7 +308,9 @@ class ClaimIntakeAuditor:
 def write_report_atomic(report: AggregatedAuditReport, output_path: str | Path) -> Path:
     dest = Path(output_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=".intake_report_", suffix=".json", dir=str(dest.parent))
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=".intake_report_", suffix=".json", dir=str(dest.parent)
+    )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(report.to_dict(), handle, indent=2)

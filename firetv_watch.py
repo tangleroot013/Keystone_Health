@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Poll Fire TV 192.168.0.169:5555, adb connect when ADB debugging turns on."""
+
 import socket
 import subprocess
 import time
@@ -7,7 +8,9 @@ from pathlib import Path
 
 HOST = "192.168.0.169"
 PORT = 5555
-STATUS = Path("/data/user/0/ai.antigem/files/home/Keystone_Health/firetv_adb_status.txt")
+STATUS = Path(
+    "/data/user/0/ai.antigem/files/home/Keystone_Health/firetv_adb_status.txt"
+)
 DEADLINE_SECONDS = 20 * 60
 
 
@@ -38,7 +41,9 @@ def run(cmd, timeout=20):
         return None
 
 
-STATUS.write_text(f"watcher started {time.strftime('%Y-%m-%d %H:%M:%S')} polling {HOST}:{PORT}\n")
+STATUS.write_text(
+    f"watcher started {time.strftime('%Y-%m-%d %H:%M:%S')} polling {HOST}:{PORT}\n"
+)
 log(f"polling {HOST}:{PORT} for up to {DEADLINE_SECONDS // 60} minutes...")
 
 start = time.time()
@@ -77,7 +82,12 @@ if out:
     log(f"final devices: {out.stdout.strip()}")
     print(out.stdout, flush=True)
 
-for prop in ("ro.product.manufacturer", "ro.product.model", "ro.build.version.release", "ro.build.id"):
+for prop in (
+    "ro.product.manufacturer",
+    "ro.product.model",
+    "ro.build.version.release",
+    "ro.build.id",
+):
     out = run(["adb", "-s", f"{HOST}:{PORT}", "shell", "getprop", prop])
     if out:
         log(f"getprop {prop} = {out.stdout.strip()!r} {out.stderr.strip()!r}")

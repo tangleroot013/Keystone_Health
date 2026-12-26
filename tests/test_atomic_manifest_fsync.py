@@ -28,7 +28,9 @@ class AtomicManifestFsyncTests(unittest.TestCase):
 
     def _leftovers(self) -> list[str]:
         return sorted(
-            p.name for p in self.root.iterdir() if p.name.startswith(".MANIFEST.sha256.")
+            p.name
+            for p in self.root.iterdir()
+            if p.name.startswith(".MANIFEST.sha256.")
         )
 
     def test_writes_lines_with_0600_on_posix(self) -> None:
@@ -41,7 +43,9 @@ class AtomicManifestFsyncTests(unittest.TestCase):
 
     def test_fchmod_permission_error_is_ignored(self) -> None:
         with mock.patch("os.fchmod", side_effect=OSError(errno.EPERM, "not permitted")):
-            atomic_write_manifest_fsync(str(self.target), [f"{DIGEST}  backups/a.bundle"])
+            atomic_write_manifest_fsync(
+                str(self.target), [f"{DIGEST}  backups/a.bundle"]
+            )
         self.assertEqual(f"{DIGEST}  backups/a.bundle\n", self.target.read_text())
 
     def test_fchmod_other_error_propagates_and_cleans_temp(self) -> None:

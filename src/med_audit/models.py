@@ -5,9 +5,8 @@ from __future__ import annotations
 import calendar
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
-
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")

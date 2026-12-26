@@ -17,7 +17,9 @@ from keystone_beta.report import write_executive_report
 from keystone_beta.tui import launch_ledger_tui
 
 
-def _sample_fixtures() -> tuple[dict[str, float], list[dict[str, object]], list[dict[str, object]]]:
+def _sample_fixtures() -> tuple[
+    dict[str, float], list[dict[str, object]], list[dict[str, object]]
+]:
     rates = {
         "99214": 130.00,
         "70553": 340.00,
@@ -76,9 +78,15 @@ def _sample_fixtures() -> tuple[dict[str, float], list[dict[str, object]], list[
 def cmd_init(data_dir: Path) -> int:
     rates, claims, ncci_pairs = _sample_fixtures()
     data_dir.mkdir(parents=True, exist_ok=True)
-    (data_dir / "mpfs_rates.json").write_text(json.dumps(rates, indent=2) + "\n", encoding="utf-8")
-    (data_dir / "sample_claims.json").write_text(json.dumps(claims, indent=2) + "\n", encoding="utf-8")
-    (data_dir / "ncci_ptp.json").write_text(json.dumps(ncci_pairs, indent=2) + "\n", encoding="utf-8")
+    (data_dir / "mpfs_rates.json").write_text(
+        json.dumps(rates, indent=2) + "\n", encoding="utf-8"
+    )
+    (data_dir / "sample_claims.json").write_text(
+        json.dumps(claims, indent=2) + "\n", encoding="utf-8"
+    )
+    (data_dir / "ncci_ptp.json").write_text(
+        json.dumps(ncci_pairs, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"Initialized sample fixtures in {data_dir}")
     return 0
 
@@ -93,7 +101,9 @@ def cmd_audit(
     rates = json.loads(rates_path.read_text(encoding="utf-8"))
     claims = load_claims_batch(claims_path)
     as_of = date.fromisoformat(as_of_str) if as_of_str else date.today()
-    ncci_checker = NCCIPTPChecker.from_json_file(ncci_path) if ncci_path else NCCIPTPChecker()
+    ncci_checker = (
+        NCCIPTPChecker.from_json_file(ncci_path) if ncci_path else NCCIPTPChecker()
+    )
 
     auditor = KeystoneForensicAuditor(as_of=as_of, ncci_checker=ncci_checker)
     findings = [auditor.audit_claim(c, rates) for c in claims]
@@ -111,16 +121,27 @@ def cmd_audit(
 
 
 def cmd_report(ledger_path: Path, output_html_path: Path, title: str) -> int:
-    out = write_executive_report(ledger_path=ledger_path, output_html_path=output_html_path, title=title)
+    out = write_executive_report(
+        ledger_path=ledger_path, output_html_path=output_html_path, title=title
+    )
     print(json.dumps({"report": str(out), "ledger": str(ledger_path)}, indent=2))
     return 0
 
 
-def cmd_deadlines(claims_path: Path, output_path: Path, as_of_str: str | None, fmt: str) -> int:
+def cmd_deadlines(
+    claims_path: Path, output_path: Path, as_of_str: str | None, fmt: str
+) -> int:
     claims = load_claims_batch(claims_path)
     as_of = date.fromisoformat(as_of_str) if as_of_str else date.today()
-    out = export_deadlines_summary(claims=claims, output_path=output_path, as_of=as_of, fmt=fmt)
-    print(json.dumps({"deadlines_report": str(out), "count": len(claims), "format": fmt}, indent=2))
+    out = export_deadlines_summary(
+        claims=claims, output_path=output_path, as_of=as_of, fmt=fmt
+    )
+    print(
+        json.dumps(
+            {"deadlines_report": str(out), "count": len(claims), "format": fmt},
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -129,31 +150,53 @@ def cmd_tui(ledger_path: Path) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="keystone-beta", description="Keystone Health Forensic Navigator Beta")
+    parser = argparse.ArgumentParser(
+        prog="keystone-beta", description="Keystone Health Forensic Navigator Beta"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_init = sub.add_parser("init", help="Write sample MPFS rates, claim fixtures, and NCCI PTP pairs")
+    p_init = sub.add_parser(
+        "init", help="Write sample MPFS rates, claim fixtures, and NCCI PTP pairs"
+    )
     p_init.add_argument("--data-dir", type=Path, default=Path("data"))
 
-    p_audit = sub.add_parser("audit", help="Audit a JSON or CSV batch of claims into a JSONL ledger")
+    p_audit = sub.add_parser(
+        "audit", help="Audit a JSON or CSV batch of claims into a JSONL ledger"
+    )
     p_audit.add_argument("--claims", type=Path, required=True)
     p_audit.add_argument("--rates", type=Path, required=True)
     p_audit.add_argument("--ncci", type=Path, default=None)
     p_audit.add_argument("--ledger", type=Path, default=Path("data/audit_ledger.jsonl"))
     p_audit.add_argument("--as-of", type=str, default=None, help="ISO date YYYY-MM-DD")
 
-    p_report = sub.add_parser("report", help="Generate standalone HTML executive summary from a JSONL ledger")
+    p_report = sub.add_parser(
+        "report", help="Generate standalone HTML executive summary from a JSONL ledger"
+    )
     p_report.add_argument("--ledger", type=Path, required=True)
-    p_report.add_argument("--output", type=Path, default=Path("data/executive_summary.html"))
-    p_report.add_argument("--title", type=str, default="Keystone Health Executive Audit Summary")
+    p_report.add_argument(
+        "--output", type=Path, default=Path("data/executive_summary.html")
+    )
+    p_report.add_argument(
+        "--title", type=str, default="Keystone Health Executive Audit Summary"
+    )
 
-    p_deadlines = sub.add_parser("deadlines", help="Export PA SOL and IRS 501(r) FAP deadline summary (JSON/CSV)")
+    p_deadlines = sub.add_parser(
+        "deadlines", help="Export PA SOL and IRS 501(r) FAP deadline summary (JSON/CSV)"
+    )
     p_deadlines.add_argument("--claims", type=Path, required=True)
-    p_deadlines.add_argument("--output", type=Path, default=Path("data/deadlines_summary.json"))
-    p_deadlines.add_argument("--as-of", type=str, default=None, help="ISO date YYYY-MM-DD")
-    p_deadlines.add_argument("--format", type=str, default="json", choices=["json", "csv"])
+    p_deadlines.add_argument(
+        "--output", type=Path, default=Path("data/deadlines_summary.json")
+    )
+    p_deadlines.add_argument(
+        "--as-of", type=str, default=None, help="ISO date YYYY-MM-DD"
+    )
+    p_deadlines.add_argument(
+        "--format", type=str, default="json", choices=["json", "csv"]
+    )
 
-    p_tui = sub.add_parser("tui", help="Browse JSONL ledger findings and risk tiers in a curses TUI")
+    p_tui = sub.add_parser(
+        "tui", help="Browse JSONL ledger findings and risk tiers in a curses TUI"
+    )
     p_tui.add_argument("--ledger", type=Path, default=Path("data/audit_ledger.jsonl"))
 
     return parser
@@ -176,7 +219,11 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-def run_interactive_cli(records: list[dict], ledger_path: str | Path | None = None) -> int:
+
+
+def run_interactive_cli(
+    records: list[dict], ledger_path: str | Path | None = None
+) -> int:
     """Entry point for interactive TUI mode from the CLI."""
     from . import tui
 

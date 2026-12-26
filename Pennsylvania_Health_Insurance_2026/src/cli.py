@@ -14,6 +14,7 @@ Exit codes:
   4  violations found and --fail-on-violation set
 Stdlib only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,13 +23,14 @@ import json
 import os
 import sys
 import tempfile
-from dataclasses import fields as dataclass_fields, is_dataclass
-from datetime import date, datetime, timezone
+from dataclasses import fields as dataclass_fields
+from dataclasses import is_dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from src.plugin_loader import ConfigValidationError, YAMLPluginLoader
 from src.engine import ForensicAuditEngine, resolve_hmac_secret
+from src.plugin_loader import ConfigValidationError, YAMLPluginLoader
 from src.sol_rule import FindingSeverity
 
 EXIT_OK, EXIT_CONFIG, EXIT_INPUT, EXIT_PARTIAL, EXIT_VIOLATIONS = 0, 1, 2, 3, 4
@@ -56,7 +58,7 @@ def _atomic_write(path: Path, text: str) -> None:
 def _next_run_dir(base: Path) -> Path:
     """UTC timestamped run dir; ordinal suffix on same-second collision.
     Never overwrites an existing run — in a forensic tool that's evidence destruction."""
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     candidate, ordinal = base / stamp, 1
     while candidate.exists():
         ordinal += 1
@@ -93,9 +95,12 @@ _RULE_RECORD_KEYS = {
 
 
 _PARITY_BOOL = {
-    "is_emergency_service", "is_oon_ancillary_at_in_network_facility",
-    "is_nonprofit_501r_hospital", "fap_screened_or_120_days_elapsed",
-    "eca_initiated", "sol_check_applies",
+    "is_emergency_service",
+    "is_oon_ancillary_at_in_network_facility",
+    "is_nonprofit_501r_hospital",
+    "fap_screened_or_120_days_elapsed",
+    "eca_initiated",
+    "sol_check_applies",
 }
 _PARITY_NUM = {"consumer_cost_share_demanded"}
 
@@ -108,21 +113,14 @@ def _build_record(payload, line_no, as_of_date=None):
     if "claim_id" in payload and (set(payload) & keys):
         bad = set(payload) - keys - {"claim_id"}
         if bad:
-            raise ValueError(
-                f"line {line_no}: unknown claim fields: {sorted(bad)}"
-            )
+            raise ValueError(f"line {line_no}: unknown claim fields: {sorted(bad)}")
         for k in _PARITY_BOOL & set(payload):
             if payload[k] is not None and not isinstance(payload[k], bool):
-                raise ValueError(
-                    f"line {line_no}: {k} must be true, false or null"
-                )
+                raise ValueError(f"line {line_no}: {k} must be true, false or null")
         v = payload.get("consumer_cost_share_demanded")
-        if v is not None and (
-            isinstance(v, bool) or not isinstance(v, (int, float))
-        ):
+        if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))):
             raise ValueError(
-                f"line {line_no}: consumer_cost_share_demanded "
-                "must be a number or null"
+                f"line {line_no}: consumer_cost_share_demanded must be a number or null"
             )
         return SimpleNamespace(**payload)
 
@@ -136,18 +134,20 @@ def _build_record(payload, line_no, as_of_date=None):
     if allowed:
         unknown = set(payload) - allowed
         if unknown:
-            raise ValueError(
-                f"line {line_no}: unknown claim fields: {sorted(unknown)}"
-            )
+            raise ValueError(f"line {line_no}: unknown claim fields: {sorted(unknown)}")
         return record_cls(**{k: v for k, v in payload.items() if k in allowed})
     return record_cls(**payload)
 
 
-def _audit_one(engine: ForensicAuditEngine, record: Any, line_no: int) -> dict[str, Any]:
+def _audit_one(
+    engine: ForensicAuditEngine, record: Any, line_no: int
+) -> dict[str, Any]:
     result = engine.audit_claim(record)
     findings = []
     for f in result.get("findings", []):
-        findings.append(f.__dict__ if hasattr(f, "__dict__") and not isinstance(f, dict) else f)
+        findings.append(
+            f.__dict__ if hasattr(f, "__dict__") and not isinstance(f, dict) else f
+        )
     violations = sum(
         1
         for f in findings
@@ -156,7 +156,8 @@ def _audit_one(engine: ForensicAuditEngine, record: Any, line_no: int) -> dict[s
     )
     return {
         "line_number": line_no,
-        "claim_ref": result.get("claim_ref") or getattr(record, "invoice_id", f"line-{line_no}"),
+        "claim_ref": result.get("claim_ref")
+        or getattr(record, "invoice_id", f"line-{line_no}"),
         "findings": findings,
         "rule_trail": result.get("rule_trail", []),
         "violation_count": violations,
@@ -192,9 +193,17 @@ def _write_run_artifacts(
         },
         "exit_code": exit_code,
     }
-    _atomic_write(run_dir / "summary.json", json.dumps(summary, indent=2, sort_keys=True) + "\n")
-    _atomic_write(run_dir / "report.jsonl", "\n".join(report_lines) + ("\n" if report_lines else ""))
-    _atomic_write(run_dir / "failed.jsonl", "\n".join(failed_lines) + ("\n" if failed_lines else ""))
+    _atomic_write(
+        run_dir / "summary.json", json.dumps(summary, indent=2, sort_keys=True) + "\n"
+    )
+    _atomic_write(
+        run_dir / "report.jsonl",
+        "\n".join(report_lines) + ("\n" if report_lines else ""),
+    )
+    _atomic_write(
+        run_dir / "failed.jsonl",
+        "\n".join(failed_lines) + ("\n" if failed_lines else ""),
+    )
     os.chmod(run_dir, 0o700)
     for p in run_dir.iterdir():
         os.chmod(p, 0o600)
@@ -213,16 +222,22 @@ def main(argv: list[str] | None = None) -> int:
         "Exit codes: 0 ok, 1 config, 2 input, 3 partial, 4 violations w/ --fail-on-violation.",
     )
     parser.add_argument("--config", required=True, help="rules_config.yaml (or .json)")
-    parser.add_argument("--claims", required=True, help="JSONL file, one claim object per line")
+    parser.add_argument(
+        "--claims", required=True, help="JSONL file, one claim object per line"
+    )
     parser.add_argument("--out", required=True, help="reports base directory")
     parser.add_argument(
         "--as-of",
         default=date.today().isoformat(),
         help="audit as-of date YYYY-MM-DD (fix for reproducible runs)",
     )
-    parser.add_argument("--jurisdiction", default="PA", help="recorded in summary; config-driven")
+    parser.add_argument(
+        "--jurisdiction", default="PA", help="recorded in summary; config-driven"
+    )
     parser.add_argument("--fail-on-violation", action="store_true")
-    parser.add_argument("--strict", action="store_true", help="fail fast on first malformed record")
+    parser.add_argument(
+        "--strict", action="store_true", help="fail fast on first malformed record"
+    )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
 
@@ -236,7 +251,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         datetime.strptime(args.as_of, "%Y-%m-%d")
     except ValueError:
-        print(f"INPUT ERROR: invalid --as-of {args.as_of!r} (want YYYY-MM-DD)", file=sys.stderr)
+        print(
+            f"INPUT ERROR: invalid --as-of {args.as_of!r} (want YYYY-MM-DD)",
+            file=sys.stderr,
+        )
         return EXIT_INPUT
 
     # Gate 2: config load (exit 1)
@@ -297,7 +315,9 @@ def main(argv: list[str] | None = None) -> int:
 
     for line in report_lines:
         trail = json.loads(line)["rule_trail"]
-        skipped_off += sum(1 for item in trail if item.get("status") == "SKIPPED_CONFIGURED_OFF")
+        skipped_off += sum(
+            1 for item in trail if item.get("status") == "SKIPPED_CONFIGURED_OFF"
+        )
 
     if strict_abort:
         exit_code = EXIT_INPUT

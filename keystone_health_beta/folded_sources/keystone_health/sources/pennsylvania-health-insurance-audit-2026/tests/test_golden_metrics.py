@@ -9,12 +9,11 @@ prose into an enforceable merge gate:
   * New API number without a golden row     -> FAIL (unknown key)
   * Removal of a verified figure            -> FAIL (missing key)
 """
+
 import json
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
-
 from src.api.main import app
 
 FIXTURE = Path(__file__).parent / "fixtures" / "key_statistics_golden.json"
@@ -55,9 +54,12 @@ def test_no_uncited_new_metrics():
     metrics = client.get("/metrics/summary").json()
 
     orphans = [
-        k for k, v in metrics.items()
-        if k not in golden and k not in EXEMPT_KEYS
-        and isinstance(v, (int, float)) and not isinstance(v, bool)
+        k
+        for k, v in metrics.items()
+        if k not in golden
+        and k not in EXEMPT_KEYS
+        and isinstance(v, (int, float))
+        and not isinstance(v, bool)
     ]
     assert not orphans, (
         f"Uncited metrics shipped to /metrics/summary: {orphans}. "
@@ -83,7 +85,7 @@ def test_golden_fixture_integrity():
     assert golden, "Golden table is empty"
     assert "Status_Report" in meta["source_document"]
     for key, spec in golden.items():
-        assert "citation" in spec and spec["citation"], (
+        assert spec.get("citation"), (
             f"Golden row '{key}' lacks a citation — unverified data cannot "
             f"enter the contract"
         )

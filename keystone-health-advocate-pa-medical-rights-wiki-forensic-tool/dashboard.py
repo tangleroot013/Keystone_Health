@@ -19,6 +19,7 @@ Rules:
 
 Exit codes: 0 ok, 1 runtime failure, 2 bad configuration.
 """
+
 import argparse
 import hashlib
 import hmac
@@ -77,7 +78,8 @@ def resolve_in_dir(base, raw):
 def safe_listdir(path):
     try:
         return sorted(
-            p.name for p in Path(path).iterdir()
+            p.name
+            for p in Path(path).iterdir()
             if p.is_file() and safe_name(p.name) is not None
         )
     except OSError:
@@ -251,13 +253,17 @@ pre{white-space:pre-wrap;overflow:auto;max-height:50vh;margin:0;font-size:.8rem}
 # app factory
 # --------------------------------------------------------------------------
 def create_app(storage=None, token=None, master_bin=None):
-    storage = Path(storage or os.environ.get("MASTER_STORAGE")
-                   or (Path.home() / ".termux_master"))
-    token = (os.environ.get("TM_DASHBOARD_TOKEN", "") if token is None else token).strip()
+    storage = Path(
+        storage or os.environ.get("MASTER_STORAGE") or (Path.home() / ".termux_master")
+    )
+    token = (
+        os.environ.get("TM_DASHBOARD_TOKEN", "") if token is None else token
+    ).strip()
     dags_dir = storage / "dags"
     logs_dir = storage / "logs"
-    master_bin = Path(master_bin or os.environ.get("MASTER_BIN")
-                      or (storage / "bin" / "master"))
+    master_bin = Path(
+        master_bin or os.environ.get("MASTER_BIN") or (storage / "bin" / "master")
+    )
     for p in (dags_dir, logs_dir):
         p.mkdir(parents=True, exist_ok=True, mode=0o700)
 
@@ -290,8 +296,12 @@ def create_app(storage=None, token=None, master_bin=None):
         if token:
             sent = request.headers.get("X-TM-Token", "")
             if not hmac.compare_digest(sent.encode(), token.encode()):
-                log.warning("auth failure: %s %s from %s",
-                            request.method, path, request.remote_addr)
+                log.warning(
+                    "auth failure: %s %s from %s",
+                    request.method,
+                    path,
+                    request.remote_addr,
+                )
                 return jsonify(error="unauthorized"), 401
         if request.method not in SAFE_METHODS:
             origin = request.headers.get("Origin")
@@ -318,7 +328,8 @@ def create_app(storage=None, token=None, master_bin=None):
         resp.headers["Content-Security-Policy"] = (
             "default-src 'none'; script-src 'nonce-%s'; style-src 'nonce-%s'; "
             "connect-src 'self'; base-uri 'none'; form-action 'none'; "
-            "frame-ancestors 'none'" % (nonce, nonce))
+            "frame-ancestors 'none'" % (nonce, nonce)
+        )
         return resp
 
     @app.route("/api/csrf-token")
@@ -354,8 +365,12 @@ def create_app(storage=None, token=None, master_bin=None):
         try:
             subprocess.Popen(  # list argv, never shell=True
                 [str(master_bin), "run", path.name],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+            )
         except OSError as exc:
             log.error("spawn failed: %s", exc)
             return jsonify(error="failed to start run"), 500
@@ -374,11 +389,13 @@ def create_app(storage=None, token=None, master_bin=None):
                 return fn()
             except Exception:
                 return None
+
         boot = probe(psutil.boot_time)
         return jsonify(
             cpu_percent=probe(lambda: psutil.cpu_percent(interval=0.1)),
             mem_percent=probe(lambda: psutil.virtual_memory().percent),
-            uptime=human_uptime(_now() - boot) if boot else None)
+            uptime=human_uptime(_now() - boot) if boot else None,
+        )
 
     return app
 
@@ -386,24 +403,32 @@ def create_app(storage=None, token=None, master_bin=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Termux Master Ultra dashboard")
     ap.add_argument("--host", default=os.environ.get("MASTER_DASH_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=int, default=os.environ.get("MASTER_DASH_PORT", "8080"))
+    ap.add_argument(
+        "--port", type=int, default=os.environ.get("MASTER_DASH_PORT", "8080")
+    )
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
 
     token = os.environ.get("TM_DASHBOARD_TOKEN", "").strip()
     if not 1 <= args.port <= 65535:
         print("error: port out of range", file=sys.stderr)
         return 2
     if token and len(token) < MIN_TOKEN_LEN:
-        print("error: TM_DASHBOARD_TOKEN must be >= %d chars. Generate one:\n"
-              "  python3 -c 'import secrets; print(secrets.token_urlsafe(24))'"
-              % MIN_TOKEN_LEN, file=sys.stderr)
+        print(
+            "error: TM_DASHBOARD_TOKEN must be >= %d chars. Generate one:\n"
+            "  python3 -c 'import secrets; print(secrets.token_urlsafe(24))'"
+            % MIN_TOKEN_LEN,
+            file=sys.stderr,
+        )
         return 2
     if args.host not in LOOPBACK and not token:
-        print("error: refusing to bind %s without TM_DASHBOARD_TOKEN" % args.host,
-              file=sys.stderr)
+        print(
+            "error: refusing to bind %s without TM_DASHBOARD_TOKEN" % args.host,
+            file=sys.stderr,
+        )
         return 2
     if not token:
         log.warning("auth DISABLED (no TM_DASHBOARD_TOKEN); loopback only")

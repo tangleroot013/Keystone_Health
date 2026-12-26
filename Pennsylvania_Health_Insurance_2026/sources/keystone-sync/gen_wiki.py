@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Generate wiki Markdown pages from the validated dataset (one-off, run in the build sandbox)."""
+
 import json
 from pathlib import Path
 
@@ -74,7 +75,7 @@ This is a **descriptive cross-sectional synthesis**: counts, percentage changes,
 
 ## Derived measures
 - **Carrier-mix approved increase** for an area = sum(statewide prior-year market share x approved %) / sum(share), over filers serving at least one county in the area. Area-level enrollment is not published, so statewide share is a proxy weight.
-- **Weight check:** the same weights reproduce PID's statewide averages: individual 2027 {CHK['ind27']:.2f}% vs 15.97% published; small group 2027 {CHK['sg27']:.2f}% vs 10.28%; individual 2027 requested {CHK['ind27req']:.2f}% vs 17.14%; individual 2026 {CHK['ind26']:.2f}% vs 21.5%.
+- **Weight check:** the same weights reproduce PID's statewide averages: individual 2027 {CHK["ind27"]:.2f}% vs 15.97% published; small group 2027 {CHK["sg27"]:.2f}% vs 10.28%; individual 2027 requested {CHK["ind27req"]:.2f}% vs 17.14%; individual 2026 {CHK["ind26"]:.2f}% vs 21.5%.
 - **Two-year compounded** = (1 + 2026 approved) x (1 + 2027 approved) - 1. Gross premium before tax credits.
 - **Thin county:** two or fewer filers that sell on Pennie.
 
@@ -92,20 +93,34 @@ Average rate changes are across a filer's plans, before tax credits. Pennie term
 
 # ---------------------------------------------------------------- Statewide
 rows = sorted(ind, key=lambda e: (-e["share26"], e["id"]))
-reasons = {"HPP": "Less healthy membership confirmed through the federal risk adjustment program",
-           "KHPE": "Worsening medical and drug trends", "QCC": "Worsening medical and drug trends"}
-t = ["| Filer | On Pennie | 2026 approved | 2027 requested | 2027 approved | vs request (pts) | 2026-27 compounded | 2026 share | PID reason, above-request only |",
-     "| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |"]
+reasons = {
+    "HPP": "Less healthy membership confirmed through the federal risk adjustment program",
+    "KHPE": "Worsening medical and drug trends",
+    "QCC": "Worsening medical and drug trends",
+}
+t = [
+    "| Filer | On Pennie | 2026 approved | 2027 requested | 2027 approved | vs request (pts) | 2026-27 compounded | 2026 share | PID reason, above-request only |",
+    "| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
+]
 for e in rows:
     if "app26" not in e:
-        t.append(f"| {e['short']} | No | new | n/a | new plan, 0.00% | n/a | new | n/a | |")
+        t.append(
+            f"| {e['short']} | No | new | n/a | new plan, 0.00% | n/a | new | n/a | |"
+        )
         continue
-    t.append(f"| {e['short']} | {'Yes' if e['on_pennie'] else 'No'} | {sp(e['app26'])} | {sp(e['req27'])} | **{sp(e['app27'])}** | "
-             f"{e['app27']-e['req27']:+.2f} | {sp(cmp2(e),1)} | {e['share26']:.2f}% | {reasons.get(e['id'], '')} |")
+    t.append(
+        f"| {e['short']} | {'Yes' if e['on_pennie'] else 'No'} | {sp(e['app26'])} | {sp(e['req27'])} | **{sp(e['app27'])}** | "
+        f"{e['app27'] - e['req27']:+.2f} | {sp(cmp2(e), 1)} | {e['share26']:.2f}% | {reasons.get(e['id'], '')} |"
+    )
 ind_tbl = "\n".join(t)
-s = ["| Filer | 2027 requested | 2027 approved | 2026 share |", "| :--- | ---: | ---: | ---: |"]
+s = [
+    "| Filer | 2027 requested | 2027 approved | 2026 share |",
+    "| :--- | ---: | ---: | ---: |",
+]
 for e in sorted(sg, key=lambda e: -e["share26"]):
-    s.append(f"| {e['short']} | {sp(e['req27'])} | **{sp(e['app27'])}** | {e['share26']:.2f}% |")
+    s.append(
+        f"| {e['short']} | {sp(e['req27'])} | **{sp(e['app27'])}** | {e['share26']:.2f}% |"
+    )
 sg_tbl = "\n".join(s)
 P["PY2027-Statewide-Rate-Actions"] = f"""# PY2027 Statewide Rate Actions
 
@@ -128,28 +143,44 @@ Average changes are before tax credits and across all of a filer's plans. They d
 """
 
 # ---------------------------------------------------------------- Rating areas
-idx = ["| Area | Counties | Filers listed / on Pennie | Carrier-mix approved (rank) | Thin counties | Counties in Pennie top-20 terminations | Small-group filers / carrier-mix |",
-       "| :---: | ---: | :---: | ---: | :--- | ---: | :--- |"]
+idx = [
+    "| Area | Counties | Filers listed / on Pennie | Carrier-mix approved (rank) | Thin counties | Counties in Pennie top-20 terminations | Small-group filers / carrier-mix |",
+    "| :---: | ---: | :---: | ---: | :--- | ---: | :--- |",
+]
 secs = []
 for a in sorted(A, key=int):
     m = A[a]
     thin = f"{len(m['thin_counties'])} of {m['n_counties']}"
-    idx.append(f"| [{a}](#rating-area-{a}) | {m['n_counties']} | {m['n_listed']} / {m['n_on_pennie']} | {sp(m['mix_approved'],1)} ({m['rank_mix_1_is_highest']}) | {thin} | "
-               f"{len(m['terminations_top20'])} | {len(m['sg_filers'])} / {sp(m['sg_mix_approved'],1)} |")
+    idx.append(
+        f"| [{a}](#rating-area-{a}) | {m['n_counties']} | {m['n_listed']} / {m['n_on_pennie']} | {sp(m['mix_approved'], 1)} ({m['rank_mix_1_is_highest']}) | {thin} | "
+        f"{len(m['terminations_top20'])} | {len(m['sg_filers'])} / {sp(m['sg_mix_approved'], 1)} |"
+    )
     fl = sorted(m["individual_filers"], key=lambda r: (-r["share26"], r["id"]))
-    names = "; ".join(f"{r['short']} {sp(r['app27'])}" if r["share26"] > 0 else f"{r['short']}" for r in fl)
+    names = "; ".join(
+        f"{r['short']} {sp(r['app27'])}" if r["share26"] > 0 else f"{r['short']}"
+        for r in fl
+    )
     lo = min((r for r in fl if r["share26"] > 0), key=lambda r: r["app27"])
     hi = max(fl, key=lambda r: r["app27"])
     tt = m["terminations_top20"]
-    term = ", ".join(f"{c} {v}%" for c, v in sorted(tt.items(), key=lambda kv: (-kv[1], kv[0]))) or "none (all at or below the 19% list floor)"
-    thin_line = ("two or fewer on-Pennie filers in: " + ", ".join(m["thin_counties"])) if m["thin_counties"] else "no county has two or fewer"
+    term = (
+        ", ".join(
+            f"{c} {v}%" for c, v in sorted(tt.items(), key=lambda kv: (-kv[1], kv[0]))
+        )
+        or "none (all at or below the 19% list floor)"
+    )
+    thin_line = (
+        ("two or fewer on-Pennie filers in: " + ", ".join(m["thin_counties"]))
+        if m["thin_counties"]
+        else "no county has two or fewer"
+    )
     secs.append(f"""### Rating Area {a}
-Counties ({m['n_counties']}): {', '.join(m['counties'])}.
+Counties ({m["n_counties"]}): {", ".join(m["counties"])}.
 - **Filers (approved 2027):** {names}.
-- **Price:** carrier-mix {sp(m['mix_approved'],1)}, rank {m['rank_mix_1_is_highest']} of 9 (1 = highest). Range {lo['short']} {sp(lo['app27'])} to {hi['short']} {sp(hi['app27'])}.
-- **Competition:** on-Pennie filers per county run {m['min_on_pennie']} to {m['max_on_pennie']}; {thin_line}.
+- **Price:** carrier-mix {sp(m["mix_approved"], 1)}, rank {m["rank_mix_1_is_highest"]} of 9 (1 = highest). Range {lo["short"]} {sp(lo["app27"])} to {hi["short"]} {sp(hi["app27"])}.
+- **Competition:** on-Pennie filers per county run {m["min_on_pennie"]} to {m["max_on_pennie"]}; {thin_line}.
 - **Pennie OE-2026 terminations (top-20 list):** {term}.
-- **Small group:** {len(m['sg_filers'])} filers; carrier-mix {sp(m['sg_mix_approved'],1)}.
+- **Small group:** {len(m["sg_filers"])} filers; carrier-mix {sp(m["sg_mix_approved"], 1)}.
 - **One-pager:** `PA_RA{a}_2027_Market_Snapshot_Oct2026.pdf` (in the release zip).
 """)
 P["Rating-Area-Profiles"] = f"""# Rating Area Profiles
@@ -158,7 +189,7 @@ Nine ACA rating areas, 67 counties (CMS, 2024). Prices are PID-approved 2027 ave
 
 {chr(10).join(idx)}
 
-**What separates areas:** competition, not price spread. Every area's approved range is wide (Ambetter tops it everywhere it is listed). Areas 1 and 4 are thin (7 of 8 and 8 of 10 counties have two or fewer on-Pennie filers). Area 8 has the highest carrier-mix increase ({sp(A['8']['mix_approved'],1)}); Areas 2, 5 and 9 the lowest.
+**What separates areas:** competition, not price spread. Every area's approved range is wide (Ambetter tops it everywhere it is listed). Areas 1 and 4 are thin (7 of 8 and 8 of 10 counties have two or fewer on-Pennie filers). Area 8 has the highest carrier-mix increase ({sp(A["8"]["mix_approved"], 1)}); Areas 2, 5 and 9 the lowest.
 
 {chr(10).join(secs)}"""
 
@@ -259,29 +290,112 @@ P["Citation-Registry"] = """# Citation Registry
 
 # ---------------------------------------------------------------- Corrections
 rows = [
-    ("Briefing slide, carrier table", "Health Partners Plans shown 11.20% to 13.50%", "PID: 15.90% requested, 18.35% approved (+2.45 pts)"),
-    ("Briefing slide, carrier table", "Ambetter shown 22.00% to 18.50%", "PID: 40.90% requested, 35.13% approved (-5.77 pts)"),
-    ("Briefing slide, carrier table", "Highmark Benefits Group shown 12.50% to 10.10%", "PID: 21.40% requested, 19.66% approved (-1.74 pts)"),
-    ("Briefing slide, carrier table", "Oscar requested shown 8.00%", "PID: 15.39% requested, 1.38% approved"),
-    ("Briefing slide, two-year view", "Keystone East 30.0%; Ambetter 35.3%", "Computed from PID: Keystone East +41.5%; Ambetter +86.3%"),
+    (
+        "Briefing slide, carrier table",
+        "Health Partners Plans shown 11.20% to 13.50%",
+        "PID: 15.90% requested, 18.35% approved (+2.45 pts)",
+    ),
+    (
+        "Briefing slide, carrier table",
+        "Ambetter shown 22.00% to 18.50%",
+        "PID: 40.90% requested, 35.13% approved (-5.77 pts)",
+    ),
+    (
+        "Briefing slide, carrier table",
+        "Highmark Benefits Group shown 12.50% to 10.10%",
+        "PID: 21.40% requested, 19.66% approved (-1.74 pts)",
+    ),
+    (
+        "Briefing slide, carrier table",
+        "Oscar requested shown 8.00%",
+        "PID: 15.39% requested, 1.38% approved",
+    ),
+    (
+        "Briefing slide, two-year view",
+        "Keystone East 30.0%; Ambetter 35.3%",
+        "Computed from PID: Keystone East +41.5%; Ambetter +86.3%",
+    ),
     ("Briefing, release date", "Sept. 19, 2026", "PID release is dated Sept. 18, 2026"),
-    ("Briefing, reinsurance slide", "$600M reinsurance funding deficit", "No source. The only ~$600M figure in project files is the annual federal enhanced-credit value lost (August status report). PID lists a 1332-waiver reinsurance page (Act 42); not read. UNVERIFIED"),
-    ("Briefing and Executive Briefing", "Ambetter removed Bronze for 2027; 17.4% extra hike", "No source found. The verified bronze fact is statewide: about 33,000 more bronze selections for 2026. UNVERIFIED"),
-    ("Briefing and Executive Briefing", "417,158 paid enrollees; 84.0% retention; ~203,000 gross terminations", "No source seen; selections vs effectuated is not like-for-like. UNVERIFIED"),
-    ("Briefing and Executive Briefing", "All three above-request approvals due to sicker pools, CMS transfers", "PID says risk adjustment only for Health Partners Plans; Keystone East and QCC cited worsening medical and drug trends. Transfer dollar figures not verified"),
-    ("Briefing", "Lehigh Valley (RA6) spikes due to hospital pricing", "No source; RA6 filers range +1.38% to +33.39%"),
-    ("Briefing, vertical integration", "Integrated systems show pricing stability", "No source; UPMC Health Options was +20.18% and UPMC Health Plan +24.78% for 2026"),
-    ("Rate Analysis Matrix", "Area 8 'up to 14 active options'", "PID lists 8 filers (7 on Pennie) in Area 8"),
-    ("Rate Analysis Matrix", "Areas 2 and 9 labeled 'rural structural failure'", "Areas 2 and 9 have 4 to 5 on-Pennie filers in every county. Thin counties are in Areas 1 and 4"),
-    ("Rate Analysis Matrix", "UPMC row mixes UPMC Health Plan 2026 (+24.78%) with Network 2027 and share", "UPMC Health Network 2026 was +20.18%"),
-    ("carrier_rates.csv", "share26 column (Ambetter 18.5, Keystone Central 8.2, HPP 7.8)", "PID 2026 shares: 6.47, 0.16, 9.00"),
-    ("verify_cms.sh", "Checks Lehigh and Northampton under Rating Area 7", "They are Rating Area 6 (CMS; PID names areas 6, 7, 9 for Keystone Central)"),
-    ("HANDOVER.json, Twi", "HANDOVER.json is not valid JSON; Twi is a stray 20 KB copy", "Strip the markdown fence, validate, remove Twi"),
-    ("data/pa_ra_dataset.json", "Two different files share this name (17,846 bytes in repo; 25,839 in the release zip)", "Only the zip version is validated here"),
-    ("August status report", "2026 table: Highmark Benefits Group 21.0%; 'Jefferson Health Plans PPO' 20.5%; 177,000 'net' loss", "PID 2026: 18.37% for HBG; the 20.5% row is a 2027 request; 497,000 to 431,270 is 65,730 net. It also excluded the 33,000 bronze figure, which Pennie did publish"),
-    ("v1.0 one-pager PDFs", "Say PID's reasons for above-request approvals are UNVERIFIED", "PID stated them (see Statewide Rate Actions). Replace in v1.1"),
+    (
+        "Briefing, reinsurance slide",
+        "$600M reinsurance funding deficit",
+        "No source. The only ~$600M figure in project files is the annual federal enhanced-credit value lost (August status report). PID lists a 1332-waiver reinsurance page (Act 42); not read. UNVERIFIED",
+    ),
+    (
+        "Briefing and Executive Briefing",
+        "Ambetter removed Bronze for 2027; 17.4% extra hike",
+        "No source found. The verified bronze fact is statewide: about 33,000 more bronze selections for 2026. UNVERIFIED",
+    ),
+    (
+        "Briefing and Executive Briefing",
+        "417,158 paid enrollees; 84.0% retention; ~203,000 gross terminations",
+        "No source seen; selections vs effectuated is not like-for-like. UNVERIFIED",
+    ),
+    (
+        "Briefing and Executive Briefing",
+        "All three above-request approvals due to sicker pools, CMS transfers",
+        "PID says risk adjustment only for Health Partners Plans; Keystone East and QCC cited worsening medical and drug trends. Transfer dollar figures not verified",
+    ),
+    (
+        "Briefing",
+        "Lehigh Valley (RA6) spikes due to hospital pricing",
+        "No source; RA6 filers range +1.38% to +33.39%",
+    ),
+    (
+        "Briefing, vertical integration",
+        "Integrated systems show pricing stability",
+        "No source; UPMC Health Options was +20.18% and UPMC Health Plan +24.78% for 2026",
+    ),
+    (
+        "Rate Analysis Matrix",
+        "Area 8 'up to 14 active options'",
+        "PID lists 8 filers (7 on Pennie) in Area 8",
+    ),
+    (
+        "Rate Analysis Matrix",
+        "Areas 2 and 9 labeled 'rural structural failure'",
+        "Areas 2 and 9 have 4 to 5 on-Pennie filers in every county. Thin counties are in Areas 1 and 4",
+    ),
+    (
+        "Rate Analysis Matrix",
+        "UPMC row mixes UPMC Health Plan 2026 (+24.78%) with Network 2027 and share",
+        "UPMC Health Network 2026 was +20.18%",
+    ),
+    (
+        "carrier_rates.csv",
+        "share26 column (Ambetter 18.5, Keystone Central 8.2, HPP 7.8)",
+        "PID 2026 shares: 6.47, 0.16, 9.00",
+    ),
+    (
+        "verify_cms.sh",
+        "Checks Lehigh and Northampton under Rating Area 7",
+        "They are Rating Area 6 (CMS; PID names areas 6, 7, 9 for Keystone Central)",
+    ),
+    (
+        "HANDOVER.json, Twi",
+        "HANDOVER.json is not valid JSON; Twi is a stray 20 KB copy",
+        "Strip the markdown fence, validate, remove Twi",
+    ),
+    (
+        "data/pa_ra_dataset.json",
+        "Two different files share this name (17,846 bytes in repo; 25,839 in the release zip)",
+        "Only the zip version is validated here",
+    ),
+    (
+        "August status report",
+        "2026 table: Highmark Benefits Group 21.0%; 'Jefferson Health Plans PPO' 20.5%; 177,000 'net' loss",
+        "PID 2026: 18.37% for HBG; the 20.5% row is a 2027 request; 497,000 to 431,270 is 65,730 net. It also excluded the 33,000 bronze figure, which Pennie did publish",
+    ),
+    (
+        "v1.0 one-pager PDFs",
+        "Say PID's reasons for above-request approvals are UNVERIFIED",
+        "PID stated them (see Statewide Rate Actions). Replace in v1.1",
+    ),
 ]
-ctab = ["| Where | What it says | What the primary source says |", "| :--- | :--- | :--- |"]
+ctab = [
+    "| Where | What it says | What the primary source says |",
+    "| :--- | :--- | :--- |",
+]
 for w, a, b in rows:
     ctab.append(f"| {w} | {a} | {b} |")
 P["Corrections-and-Open-Items"] = f"""# Corrections and Open Items
@@ -357,7 +471,9 @@ P["_Sidebar"] = """**PA Health Audit 2027**
 - [Methodology](Methodology-and-Verification)
 - [Sources](Sources-and-Reproducibility)
 """
-P["_Footer"] = "Tiers: VERIFIED, DERIVED, UNVERIFIED, NOT FOUND. Version 1.0, October 10, 2026. Informational only; not legal, medical or financial advice."
+P["_Footer"] = (
+    "Tiers: VERIFIED, DERIVED, UNVERIFIED, NOT FOUND. Version 1.0, October 10, 2026. Informational only; not legal, medical or financial advice."
+)
 
 for k, v in P.items():
     (OUT / f"{k}.md").write_text(v.rstrip() + "\n", encoding="utf-8")

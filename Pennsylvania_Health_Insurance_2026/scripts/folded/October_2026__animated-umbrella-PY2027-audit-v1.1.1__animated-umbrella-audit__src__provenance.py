@@ -10,6 +10,7 @@ A VERIFIED entry must say what was read (--notes) and must hash an existing file
 The log is data/provenance/audit_log.json (git-ignored; copy it into a release if you
 want it published).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,7 +20,7 @@ import os
 import sys
 import tempfile
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +29,7 @@ TIERS = {"VERIFIED", "DERIVED", "UNVERIFIED", "NOT_FOUND"}
 
 
 def now_utc() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def sha256_file(path: Path) -> str:
@@ -83,12 +84,16 @@ def record(name, url, file, tier, notes="", log: Path = LOG) -> Entry:
     if not path.is_file():
         raise SystemExit(f"[ERROR] file not found: {file}")
     if tier == "VERIFIED" and not notes.strip():
-        raise SystemExit("[ERROR] VERIFIED needs --notes saying what primary page was read and when")
+        raise SystemExit(
+            "[ERROR] VERIFIED needs --notes saying what primary page was read and when"
+        )
     try:
         shown = str(path.resolve().relative_to(ROOT))
     except ValueError:
         shown = str(path)
-    entry = Entry(name=name, url=url, file=shown, tier=tier, notes=notes, sha256=sha256_file(path))
+    entry = Entry(
+        name=name, url=url, file=shown, tier=tier, notes=notes, sha256=sha256_file(path)
+    )
     entries = load(log)
     entries.append(asdict(entry))
     atomic_write_json(log, {"entries": entries})
@@ -107,7 +112,9 @@ def verify(log: Path = LOG) -> int:
         elif not want:
             print(f"[NO-HASH] {e['file']}")
             bad += 1
-        elif not sha256_file(p).startswith(want):   # startswith: tolerates old 12-char hashes
+        elif not sha256_file(p).startswith(
+            want
+        ):  # startswith: tolerates old 12-char hashes
             print(f"[CHANGED] {e['file']} (logged {e['recorded_utc']})")
             bad += 1
     print(f"{len(entries)} entries checked, {bad} problem(s)")
@@ -117,8 +124,10 @@ def verify(log: Path = LOG) -> int:
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] not in {"record", "verify"}:
-        argv = ["record"] + argv   # legacy form
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        argv = ["record"] + argv  # legacy form
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("record")
     r.add_argument("--name", required=True)
@@ -126,7 +135,11 @@ def main(argv=None) -> int:
     r.add_argument("--file", required=True)
     r.add_argument("--tier", required=True)
     r.add_argument("--notes", default="")
-    r.add_argument("--checksum", action="store_true", help="accepted for compatibility; the hash is always stored")
+    r.add_argument(
+        "--checksum",
+        action="store_true",
+        help="accepted for compatibility; the hash is always stored",
+    )
     sub.add_parser("verify")
     a = ap.parse_args(argv)
     if a.cmd == "verify":

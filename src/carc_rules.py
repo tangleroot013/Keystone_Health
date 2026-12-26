@@ -22,7 +22,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 
 from src.audit_types import (
-    AuditRule,
     AuditViolation,
     ClaimRecord,
     NetworkStatus,
@@ -58,23 +57,55 @@ _CARC_SEED: dict[str, tuple[CarcCategory, str, bool]] = {
     "1": (CarcCategory.PATIENT_COST_SHARING, "Deductible amount", True),
     "2": (CarcCategory.PATIENT_COST_SHARING, "Coinsurance amount", True),
     "3": (CarcCategory.PATIENT_COST_SHARING, "Copay amount", True),
-    "4": (CarcCategory.CODING, "Procedure code inconsistent with modifier or required component missing", False),
-    "5": (CarcCategory.CODING, "Procedure code inconsistent with place of service", False),
+    "4": (
+        CarcCategory.CODING,
+        "Procedure code inconsistent with modifier or required component missing",
+        False,
+    ),
+    "5": (
+        CarcCategory.CODING,
+        "Procedure code inconsistent with place of service",
+        False,
+    ),
     "6": (CarcCategory.CODING, "Procedure code inconsistent with patient age", False),
     "7": (CarcCategory.CODING, "Procedure code inconsistent with diagnosis", False),
-    "8": (CarcCategory.CODING, "Procedure code inconsistent with provider type or specialty", False),
-    "10": (CarcCategory.MEDICAL_NECESSITY, "Services not reasonable or necessary", False),
+    "8": (
+        CarcCategory.CODING,
+        "Procedure code inconsistent with provider type or specialty",
+        False,
+    ),
+    "10": (
+        CarcCategory.MEDICAL_NECESSITY,
+        "Services not reasonable or necessary",
+        False,
+    ),
     "11": (CarcCategory.CODING, "Diagnosis inconsistent with procedure", False),
-    "16": (CarcCategory.OTHER, "Claim lacks information or has submission/billing error", False),
+    "16": (
+        CarcCategory.OTHER,
+        "Claim lacks information or has submission/billing error",
+        False,
+    ),
     "18": (CarcCategory.DUPLICATE, "Exact duplicate claim or service", False),
     "22": (CarcCategory.COVERAGE, "Care may be covered by another payer (COB)", False),
-    "23": (CarcCategory.OTHER, "Charge exceeds fee schedule or maximum allowable", False),
+    "23": (
+        CarcCategory.OTHER,
+        "Charge exceeds fee schedule or maximum allowable",
+        False,
+    ),
     "27": (CarcCategory.COVERAGE, "Expenses incurred after coverage terminated", False),
     "29": (CarcCategory.TIMELY_FILING, "Time limit for filing has expired", False),
-    "45": (CarcCategory.OTHER, "Charge exceeds fee schedule, maximum allowable, or contracted fee", False),
+    "45": (
+        CarcCategory.OTHER,
+        "Charge exceeds fee schedule, maximum allowable, or contracted fee",
+        False,
+    ),
     "50": (CarcCategory.MEDICAL_NECESSITY, "Not deemed a medical necessity", False),
     "96": (CarcCategory.COVERAGE, "Non-covered charge(s)", False),
-    "97": (CarcCategory.BUNDLING, "Benefit included in payment for another service", False),
+    "97": (
+        CarcCategory.BUNDLING,
+        "Benefit included in payment for another service",
+        False,
+    ),
     "109": (CarcCategory.COVERAGE, "Claim not covered by this payer", False),
     "197": (CarcCategory.AUTHORIZATION, "Preauthorization absent", False),
     "204": (CarcCategory.COVERAGE, "Service not covered under the plan", False),
@@ -171,7 +202,7 @@ def audit_carc_adjustments(
 
     allowed = money(allowed_amount) if allowed_amount is not None else None
     cap = Decimal(str(sb1071_max_coinsurance))
-    if not cap.is_finite() or cap < Decimal("0") or cap > Decimal("1"):
+    if not cap.is_finite() or cap < Decimal(0) or cap > Decimal(1):
         raise ValueError("sb1071_max_coinsurance must be between 0 and 1")
 
     patient_cost_share = Decimal("0.00")
@@ -182,89 +213,111 @@ def audit_carc_adjustments(
     for item in items:
         definition = classify_carc(item.code)
         if definition is None:
-            warnings.append(_violation(
-                "CARC-UNKNOWN-CODE",
-                f"X12 CARC {item.code}",
-                "LOW",
-                f"Unrecognized adjustment code {item.code} on line {item.line_index}.",
-            ))
+            warnings.append(
+                _violation(
+                    "CARC-UNKNOWN-CODE",
+                    f"X12 CARC {item.code}",
+                    "LOW",
+                    f"Unrecognized adjustment code {item.code} on line {item.line_index}.",
+                )
+            )
         else:
-            if item.group_code == "PR" and not definition.patient_responsibility_possible:
-                warnings.append(_violation(
-                    "CARC-PR-NONCOSTSHARING",
-                    f"X12 CARC {item.code} / group PR",
-                    "MEDIUM",
-                    "Patient-responsibility group used for a non-cost-sharing reason code.",
-                ))
+            if (
+                item.group_code == "PR"
+                and not definition.patient_responsibility_possible
+            ):
+                warnings.append(
+                    _violation(
+                        "CARC-PR-NONCOSTSHARING",
+                        f"X12 CARC {item.code} / group PR",
+                        "MEDIUM",
+                        "Patient-responsibility group used for a non-cost-sharing reason code.",
+                    )
+                )
             if item.group_code == "CO" and definition.patient_responsibility_possible:
-                warnings.append(_violation(
-                    "CARC-CO-COSTSHARING",
-                    f"X12 CARC {item.code} / group CO",
-                    "MEDIUM",
-                    "Contractual-obligation group used for a cost-sharing reason code.",
-                ))
+                warnings.append(
+                    _violation(
+                        "CARC-CO-COSTSHARING",
+                        f"X12 CARC {item.code} / group CO",
+                        "MEDIUM",
+                        "Contractual-obligation group used for a cost-sharing reason code.",
+                    )
+                )
 
         if item.group_code == "PR":
-            if definition is not None and definition.category is CarcCategory.PATIENT_COST_SHARING:
+            if (
+                definition is not None
+                and definition.category is CarcCategory.PATIENT_COST_SHARING
+            ):
                 patient_cost_share += item.amount
                 if item.code == "2":
                     coinsurance += item.amount
             if nsa_protected and item.amount > Decimal("0.00") and not nsa_flagged:
                 nsa_flagged = True
-                violations.append(_violation(
-                    "CARC-NSA-BALANCE-BILLING",
-                    "42 U.S.C. § 300gg-111 / 45 CFR § 149",
-                    "CRITICAL",
-                    "Patient-responsibility adjustment on an NSA-protected claim.",
-                ))
+                violations.append(
+                    _violation(
+                        "CARC-NSA-BALANCE-BILLING",
+                        "42 U.S.C. § 300gg-111 / 45 CFR § 149",
+                        "CRITICAL",
+                        "Patient-responsibility adjustment on an NSA-protected claim.",
+                    )
+                )
 
         seen[(item.code, item.group_code, item.amount, item.line_index)] += 1
 
         if item.code in _BUNDLING_CODES and not ncci_edit_active:
-            warnings.append(_violation(
-                "CARC-BUNDLING-WITHOUT-NCCI",
-                f"X12 CARC {item.code}",
-                "MEDIUM",
-                "Bundling denial without an active NCCI PTP edit reference.",
-            ))
+            warnings.append(
+                _violation(
+                    "CARC-BUNDLING-WITHOUT-NCCI",
+                    f"X12 CARC {item.code}",
+                    "MEDIUM",
+                    "Bundling denial without an active NCCI PTP edit reference.",
+                )
+            )
 
     for (code, group, amount, line_index), count in sorted(seen.items()):
         if count > 1:
-            warnings.append(_violation(
-                "CARC-DUPLICATE-ADJUSTMENT",
-                f"X12 CARC {code} / group {group}",
-                "LOW",
-                f"Duplicate adjustment on line {line_index} repeated {count} times.",
-            ))
+            warnings.append(
+                _violation(
+                    "CARC-DUPLICATE-ADJUSTMENT",
+                    f"X12 CARC {code} / group {group}",
+                    "LOW",
+                    f"Duplicate adjustment on line {line_index} repeated {count} times.",
+                )
+            )
 
     if nsa_network_unknown and any(item.group_code == "PR" for item in items):
-        warnings.append(_violation(
-            "CARC-NSA-NETWORK-UNKNOWN",
-            "42 U.S.C. § 300gg-111 / 45 CFR § 149",
-            "MEDIUM",
-            "Network status is unknown for an emergency or in-network-facility claim; "
-            "NSA review is required.",
-        ))
+        warnings.append(
+            _violation(
+                "CARC-NSA-NETWORK-UNKNOWN",
+                "42 U.S.C. § 300gg-111 / 45 CFR § 149",
+                "MEDIUM",
+                "Network status is unknown for an emergency or in-network-facility claim; "
+                "NSA review is required.",
+            )
+        )
 
     if allowed is not None:
         if patient_cost_share > allowed:
-            violations.append(_violation(
-                "CARC-PATIENT-RESPONSIBILITY-EXCEEDS-ALLOWED",
-                "EOB adjustment reconciliation",
-                "HIGH",
-                "Patient cost-sharing exceeds the allowed amount.",
-            ))
-        if outpatient_post_deductible and allowed > Decimal("0.00"):
-            rate = (coinsurance / allowed).quantize(
-                FOUR_PLACES, rounding=ROUND_HALF_UP
-            )
-            if rate > cap:
-                violations.append(_violation(
-                    "CARC-SB1071-COINSURANCE-CAP",
-                    "PA SB 1071 (Outpatient Coinsurance Cap)",
+            violations.append(
+                _violation(
+                    "CARC-PATIENT-RESPONSIBILITY-EXCEEDS-ALLOWED",
+                    "EOB adjustment reconciliation",
                     "HIGH",
-                    f"Post-deductible outpatient coinsurance rate {rate * 100}% exceeds cap.",
-                ))
+                    "Patient cost-sharing exceeds the allowed amount.",
+                )
+            )
+        if outpatient_post_deductible and allowed > Decimal("0.00"):
+            rate = (coinsurance / allowed).quantize(FOUR_PLACES, rounding=ROUND_HALF_UP)
+            if rate > cap:
+                violations.append(
+                    _violation(
+                        "CARC-SB1071-COINSURANCE-CAP",
+                        "PA SB 1071 (Outpatient Coinsurance Cap)",
+                        "HIGH",
+                        f"Post-deductible outpatient coinsurance rate {rate * 100}% exceeds cap.",
+                    )
+                )
 
     return CarcAuditResult(violations=tuple(violations), warnings=tuple(warnings))
 
@@ -279,9 +332,8 @@ class CarcConsistencyRule:
         if not adjustments:
             return None
         allowed = getattr(record, "allowed_amount", fmv_amount)
-        nsa_protected = (
-            record.network_status is NetworkStatus.OUT_OF_NETWORK
-            and (record.is_emergency_service or record.at_in_network_facility)
+        nsa_protected = record.network_status is NetworkStatus.OUT_OF_NETWORK and (
+            record.is_emergency_service or record.at_in_network_facility
         )
         result = audit_carc_adjustments(
             adjustments,
@@ -296,13 +348,17 @@ class CarcConsistencyRule:
             ),
             ncci_edit_active=bool(getattr(record, "ncci_edit_active", False)),
         )
-        return result.violations[0] if result.violations else next(
-            (
-                warning
-                for warning in result.warnings
-                if warning.rule_id == "CARC-NSA-NETWORK-UNKNOWN"
-            ),
-            None,
+        return (
+            result.violations[0]
+            if result.violations
+            else next(
+                (
+                    warning
+                    for warning in result.warnings
+                    if warning.rule_id == "CARC-NSA-NETWORK-UNKNOWN"
+                ),
+                None,
+            )
         )
 
 
@@ -375,7 +431,7 @@ class CarcContext:
             if value is None:
                 continue
             dec = Decimal(str(value))
-            if not dec.is_finite() or dec < Decimal("0") or dec > Decimal("1"):
+            if not dec.is_finite() or dec < Decimal(0) or dec > Decimal(1):
                 raise ValueError(f"{name} must be a rate between 0 and 1")
             object.__setattr__(self, name, dec)
 
@@ -426,39 +482,43 @@ def assess_strategic_carc(context: CarcContext) -> StrategicCarcAssessment:
 
     findings: list[AuditViolation] = []
     if context.code == "16" and context.rarc_code == "N115":
-        findings.append(_violation(
-            "CARC-STRATEGIC-HIGH",
-            "X12 CARC 16 / RARC N115",
-            "HIGH",
-            "Generic 'lacks information' denial with no specific policy citation.",
-        ))
-    elif (
-        context.code in STRATEGIC_CARCS
-        and context.code != "99"
-        and len(signals) >= 2
-    ):
+        findings.append(
+            _violation(
+                "CARC-STRATEGIC-HIGH",
+                "X12 CARC 16 / RARC N115",
+                "HIGH",
+                "Generic 'lacks information' denial with no specific policy citation.",
+            )
+        )
+    elif context.code in STRATEGIC_CARCS and context.code != "99" and len(signals) >= 2:
         severity = "HIGH" if len(signals) >= 3 else "MEDIUM"
-        findings.append(_violation(
-            "CARC-STRATEGIC-CODING",
-            f"X12 CARC {context.code}",
-            severity,
-            "CARC appears routine but the surrounding signals suggest a hidden "
-            "coverage determination.",
-        ))
+        findings.append(
+            _violation(
+                "CARC-STRATEGIC-CODING",
+                f"X12 CARC {context.code}",
+                severity,
+                "CARC appears routine but the surrounding signals suggest a hidden "
+                "coverage determination.",
+            )
+        )
     if context.code == "99":
-        findings.append(_violation(
-            "CARC-NO-DEFINED-MEANING",
-            "X12 CARC 99",
-            "LOW",
-            "CARC 99 has no defined meaning; its presence is itself a finding.",
-        ))
+        findings.append(
+            _violation(
+                "CARC-NO-DEFINED-MEANING",
+                "X12 CARC 99",
+                "LOW",
+                "CARC 99 has no defined meaning; its presence is itself a finding.",
+            )
+        )
     if context.code == "204" and context.group_code == "PR" and not context.abn_on_file:
-        findings.append(_violation(
-            "CARC-ABN-MISSING",
-            "X12 CARC 204 / group PR",
-            "HIGH",
-            "Patient responsibility shifted for a non-covered service without an ABN on file.",
-        ))
+        findings.append(
+            _violation(
+                "CARC-ABN-MISSING",
+                "X12 CARC 204 / group PR",
+                "HIGH",
+                "Patient responsibility shifted for a non-covered service without an ABN on file.",
+            )
+        )
 
     return StrategicCarcAssessment(
         code=context.code,
@@ -499,7 +559,7 @@ def _coerce_rate(value: object, field_name: str) -> Decimal | None:
     if value is None:
         return None
     dec = Decimal(str(value))
-    if not dec.is_finite() or dec < Decimal("0") or dec > Decimal("1"):
+    if not dec.is_finite() or dec < Decimal(0) or dec > Decimal(1):
         raise ValueError(f"{field_name} must be a rate between 0 and 1")
     return dec
 
@@ -513,9 +573,7 @@ def evaluate_compound_strategic_rules(
     oa99_batch_count: int = 0,
 ) -> list[dict[str, object]]:
     """Evaluate CO-16 + generic RARC, PR-204 without ABN, and OA-99 volume rules."""
-    norm_rarcs = {
-        str(item).strip().upper() for item in rarcs if str(item).strip()
-    }
+    norm_rarcs = {str(item).strip().upper() for item in rarcs if str(item).strip()}
     generic_matched = sorted(norm_rarcs & GENERIC_RARCS)
     has_generic_or_missing_rarc = (not norm_rarcs) or bool(generic_matched)
     rate = _coerce_rate(overturn_rate, "overturn_rate")

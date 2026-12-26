@@ -3,13 +3,22 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from pathlib import Path
-from src.schema import PIISanitizer, ClaimRecord, ProviderType, CollectorRole, ReviewStatus
+
 from src.audit_engine import AuditEngine
+from src.schema import (
+    ClaimRecord,
+    CollectorRole,
+    PIISanitizer,
+    ProviderType,
+    ReviewStatus,
+)
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 
 
-def _audit_single_fixture(args: tuple[str, bytes]) -> tuple[str, str, list[str], bool, ReviewStatus]:
+def _audit_single_fixture(
+    args: tuple[str, bytes],
+) -> tuple[str, str, list[str], bool, ReviewStatus]:
     fname, salt = args
     sanitizer = PIISanitizer(salt)
     engine = AuditEngine()
@@ -22,7 +31,9 @@ def _audit_single_fixture(args: tuple[str, bytes]) -> tuple[str, str, list[str],
         patient_token=token,
         provider_id=raw_data["provider_id"],
         provider_type=ProviderType[raw_data["provider_type"]],
-        collector_role=CollectorRole[raw_data.get("collector_role", "ORIGINAL_CREDITOR")],
+        collector_role=CollectorRole[
+            raw_data.get("collector_role", "ORIGINAL_CREDITOR")
+        ],
         date_of_service=date.fromisoformat(raw_data["date_of_service"]),
         billed_amount=raw_data["billed_amount"],
         paid_amount=raw_data["paid_amount"],

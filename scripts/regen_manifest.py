@@ -1,9 +1,18 @@
 """Atomically regenerate MANIFEST.sha256 (0600) from tracked git files."""
-import hashlib, os, subprocess, tempfile, sys
+
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+
 repo = sys.argv[1] if len(sys.argv) > 1 else "."
 os.chdir(repo)
 proc = subprocess.run(["git", "ls-files", "-z"], check=True, stdout=subprocess.PIPE)
-tracked = sorted((p.decode("utf-8") for p in proc.stdout.split(b"\x00") if p), key=lambda r: r.encode("utf-8"))
+tracked = sorted(
+    (p.decode("utf-8") for p in proc.stdout.split(b"\x00") if p),
+    key=lambda r: r.encode("utf-8"),
+)
 entries = []
 for rel in tracked:
     if rel == "MANIFEST.sha256":
@@ -21,10 +30,14 @@ fd, tmp = tempfile.mkstemp(prefix=".MANIFEST.sha256.", dir=root)
 try:
     os.fchmod(fd, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
-        out.writelines(entries); out.flush(); os.fsync(out.fileno())
+        out.writelines(entries)
+        out.flush()
+        os.fsync(out.fileno())
     os.replace(tmp, os.path.join(root, "MANIFEST.sha256"))
 except Exception:
-    try: os.unlink(tmp)
-    except OSError: pass
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
     raise
 print(len(entries))

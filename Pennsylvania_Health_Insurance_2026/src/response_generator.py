@@ -29,7 +29,9 @@ class ResponseGenerator:
         items: list[ActionItem] = []
         sol_dead = record.date_of_service + timedelta(days=PA_SOL_YEARS * 365)
         service_label = "emergency" if record.is_emergency else "ancillary"
-        unpaid_balance = max(0.0, float(record.billed_amount) - float(record.paid_amount))
+        unpaid_balance = max(
+            0.0, float(record.billed_amount) - float(record.paid_amount)
+        )
 
         if "PA-SOL-01" in violations and as_of > sol_dead:
             items.append(

@@ -20,7 +20,8 @@ import os
 import re
 import sys
 import tempfile
-from decimal import Decimal as D, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, InvalidOperation
+from decimal import Decimal as D
 
 
 def norm(value: str) -> str:
@@ -45,7 +46,9 @@ def load(path: str, is_header) -> tuple[list[str], list[list[str]]]:
 def column(header: list[str], path: str, what: str, predicate) -> int:
     hits = [i for i, name in enumerate(header) if predicate(name)]
     if len(hits) != 1:
-        sys.exit(f"{path}: need one column for {what}, got {len(hits)}; headers={header}")
+        sys.exit(
+            f"{path}: need one column for {what}, got {len(hits)}; headers={header}"
+        )
     return hits[0]
 
 

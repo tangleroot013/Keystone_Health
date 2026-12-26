@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import tempfile
-from typing import Any, Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any
 
 
 def deduplicate_ledger_rows(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -47,10 +48,15 @@ def deduplicate_ledger_rows(rows: Iterable[Mapping[str, Any]]) -> list[dict[str,
     return compacted
 
 
-def write_compacted_jsonl_ledger(output_path: Path, rows: Iterable[Mapping[str, Any]]) -> Path:
+def write_compacted_jsonl_ledger(
+    output_path: Path, rows: Iterable[Mapping[str, Any]]
+) -> Path:
     """Deduplicate ledger rows and write JSONL atomically with 0600 permissions."""
     compacted = deduplicate_ledger_rows(rows)
-    payload = "".join(json.dumps(item, sort_keys=True, separators=(",", ":")) + "\n" for item in compacted)
+    payload = "".join(
+        json.dumps(item, sort_keys=True, separators=(",", ":")) + "\n"
+        for item in compacted
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".pa_ledger_", dir=str(output_path.parent))
@@ -83,9 +89,13 @@ def load_jsonl_rows_strict(input_path: Path) -> list[dict[str, Any]]:
             try:
                 parsed = json.loads(stripped)
             except json.JSONDecodeError as exc:
-                raise ValueError(f"Malformed JSON on line {line_number} of {input_path}") from exc
+                raise ValueError(
+                    f"Malformed JSON on line {line_number} of {input_path}"
+                ) from exc
             if not isinstance(parsed, dict):
-                raise ValueError(f"Expected JSON object on line {line_number} of {input_path}")
+                raise ValueError(
+                    f"Expected JSON object on line {line_number} of {input_path}"
+                )
             rows.append(parsed)
     return rows
 

@@ -2,8 +2,9 @@ import curses
 import hashlib
 import importlib.util
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
+
 import pytest
 
 
@@ -146,7 +147,9 @@ def test_check_citations_synergy_subprocess_paths(tmp_path: Path, monkeypatch):
         "run",
         lambda *args, **kwargs: DummyCompleted(1, stdout="orphan citation detected\n"),
     )
-    msg_drift, code_drift = tui.check_citations_synergy(tmp_path, auditor_script=auditor)
+    msg_drift, code_drift = tui.check_citations_synergy(
+        tmp_path, auditor_script=auditor
+    )
     assert code_drift == 1
     assert "drift" in msg_drift.lower()
 
@@ -167,8 +170,7 @@ def test_inspect_workspace_live_manifest_and_git(tmp_path: Path, monkeypatch):
     expected_hash = hashlib.sha256(payload_bytes).hexdigest()
     (repo_dir / "data" / "rates.txt").write_bytes(payload_bytes)
     (repo_dir / "MANIFEST.sha256").write_text(
-        f"{expected_hash}  data/rates.txt\n"
-        f"{'0' * 64}  data/missing.txt\n",
+        f"{expected_hash}  data/rates.txt\n{'0' * 64}  data/missing.txt\n",
         encoding="utf-8",
     )
     (repo_dir / ".git").mkdir()
@@ -210,7 +212,12 @@ def test_scan_workspace_rates_and_variance(tmp_path: Path):
         json.dumps(
             {
                 "claims": [
-                    {"code": "99213", "base_rate": 100.0, "modifier": 1.2, "billed_amount": 210.0},
+                    {
+                        "code": "99213",
+                        "base_rate": 100.0,
+                        "modifier": 1.2,
+                        "billed_amount": 210.0,
+                    },
                     {"code": "99214", "fmv": 150.0, "billed": 155.0},
                 ]
             }

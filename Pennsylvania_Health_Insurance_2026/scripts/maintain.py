@@ -14,7 +14,14 @@
 Usage: python3 maintain.py [--steps 1-6,8] [--skip-dependabot]
 Default: all steps, dependabot LIST-only (never auto-dismiss).
 """
-import argparse, hashlib, json, os, subprocess, sys, tempfile
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -26,8 +33,16 @@ MANIFEST = "MANIFEST.sha256"
 BANNER_EN = "> ⚠️ **Disclaimer:** Educational information only — not legal, medical, or financial advice. Laws change; verify citations against current statutes before filing anything.\n"
 BANNER_ES = "> ⚠️ **Aviso:** Información educativa únicamente — no es asesoría legal, médica ni financiera. Las leyes cambian; verifique las citas antes de presentar cualquier documento.\n"
 
-STEP_NAMES = ["repo-sync", "wiki-sync", "wiki-repair", "mirror",
-              "handover", "manifest", "push", "dependabot"]
+STEP_NAMES = [
+    "repo-sync",
+    "wiki-sync",
+    "wiki-repair",
+    "mirror",
+    "handover",
+    "manifest",
+    "push",
+    "dependabot",
+]
 
 
 def die(m):
@@ -44,8 +59,11 @@ def sh(args, cwd=REPO, check=True):
 
 def atomic_write(path: Path, data: bytes) -> bool:
     """True if bytes or mode changed; False if identical 0600 already."""
-    if path.exists() and path.read_bytes() == data \
-       and path.stat().st_mode & 0o777 == 0o600:
+    if (
+        path.exists()
+        and path.read_bytes() == data
+        and path.stat().st_mode & 0o777 == 0o600
+    ):
         return False
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.tmp")
     try:
@@ -77,15 +95,15 @@ def step_wiki_repair():
     """Fix known link-convention drift in wiki pages (idempotent)."""
     fixes = 0
     REPLACES = {
-        "[[Start Here]]":       "[[Start Here|Start-Here]]",
+        "[[Start Here]]": "[[Start Here|Start-Here]]",
         "[[Template Library]]": "[[Template Library|Template-Library]]",
         "[[Avoid These Mistakes]]": "[[Avoid These Mistakes|Avoid-These-Mistakes]]",
-        "[[Citations & Sources]]":  "[[Citations & Sources|Citations-and-Sources]]",
+        "[[Citations & Sources]]": "[[Citations & Sources|Citations-and-Sources]]",
         "[[Surprise Bill Playbook]]": "[[Surprise Bill Playbook|Surprise-Bill-Playbook]]",
         "[[Medical Debt Defense Playbook]]": "[[Medical Debt Defense Playbook|Medical-Debt-Defense-Playbook]]",
         "[[Hospital Financial Assistance Guide]]": "[[Hospital Financial Assistance Guide|Hospital-Financial-Assistance-Guide]]",
         "[[Insurer Dispute Playbook]]": "[[Insurer Dispute Playbook|Insurer-Dispute-Playbook]]",
-        "[[Empiece aquí]]":  "[[Empiece aquí|Empiece-aqui]]",
+        "[[Empiece aquí]]": "[[Empiece aquí|Empiece-aqui]]",
     }
     for p in WIKI.glob("*.md"):
         if p.name.startswith("_"):
@@ -115,51 +133,77 @@ def step_mirror():
         if atomic_write(REPO / "wiki" / name, src.read_bytes()):
             synced += 1
     for dst in (REPO / "wiki").rglob("*.md"):
-        if dst.name not in wiki_pages:   # orphan: deleted upstream
+        if dst.name not in wiki_pages:  # orphan: deleted upstream
             dst.unlink()
             removed += 1
-    print(f"mirror: {len(wiki_pages)} mirrored, {synced} updated, {removed} orphan(s) removed")
+    print(
+        f"mirror: {len(wiki_pages)} mirrored, {synced} updated, {removed} orphan(s) removed"
+    )
 
 
 def step_handover():
     base = sh(["git", "rev-parse", "--short", "HEAD"]).strip()
     HANDOVER = {
-        "repository": {"name": "PA_Health_Folded_2026", "remote": "origin/main",
-                       "base_verified_commit": base, "manifest_file": MANIFEST,
-                       "audit_date": date.today().isoformat()},
+        "repository": {
+            "name": "PA_Health_Folded_2026",
+            "remote": "origin/main",
+            "base_verified_commit": base,
+            "manifest_file": MANIFEST,
+            "audit_date": date.today().isoformat(),
+        },
         "completed_work": [
-                           "Normalized invisible and non-standard Unicode characters across sources, top-level docs, and folded scripts (commits 82db0b8 and c9967d0).",
+            "Normalized invisible and non-standard Unicode characters across sources, top-level docs, and folded scripts (commits 82db0b8 and c9967d0).",
             "Repaired unescaped inner quotes and comments in dispute_template_escalation.schema.json and data/debts.json copies.",
             "Replaced placeholder stubs in HANDOVER.json copies with valid JSON (commit 2a53d1e) and verified FOLD_MANIFEST.sha256.",
-            "Dismissed Dependabot moderate alerts #91-#93 (vendored agents snapshot) as not_used; refreshed root HANDOVER.json and wiki mirror."],
+            "Dismissed Dependabot moderate alerts #91-#93 (vendored agents snapshot) as not_used; refreshed root HANDOVER.json and wiki mirror.",
+        ],
         "forensic_standards": {
-            "variance_thresholds_pct": {"pass_max_exclusive": 15,
-            "potential_audit_min_inclusive": 15,
-            "potential_audit_max_inclusive": 40,
-            "critical_overcharge_min_exclusive": 40},
+            "variance_thresholds_pct": {
+                "pass_max_exclusive": 15,
+                "potential_audit_min_inclusive": 15,
+                "potential_audit_max_inclusive": 40,
+                "critical_overcharge_min_exclusive": 40,
+            },
             "version_conflict_rule": "v_in > v_t",
-            "regulatory_frameworks": ["No Surprises Act (45 CFR § 149)",
-            "IRS Section 501(r)", "PA Act 252-2023", "PA SB 1071",
-            "PA FCEUA / UTPCPL", "42 Pa.C.S. § 5525(a)"],
+            "regulatory_frameworks": [
+                "No Surprises Act (45 CFR § 149)",
+                "IRS Section 501(r)",
+                "PA Act 252-2023",
+                "PA SB 1071",
+                "PA FCEUA / UTPCPL",
+                "42 Pa.C.S. § 5525(a)",
+            ],
             "py2027_benchmarks": {
                 "individual_approved_weighted_avg_pct": 15.97,
                 "small_group_approved_weighted_avg_pct": 10.28,
                 "denied_requested_premium_increases_usd": 94700000,
-                "pennie_enrollment_approx": {"peak_2025": 497000,
-            "september_2026": 417000},
-            "cost_sharing_limits_2027_usd": {"self_only": 12000,
-            "family": 24000}}},
+                "pennie_enrollment_approx": {
+                    "peak_2025": 497000,
+                    "september_2026": 417000,
+                },
+                "cost_sharing_limits_2027_usd": {"self_only": 12000, "family": 24000},
+            },
+        },
         "open_follow_ups": [
-            {"id": "dependabot-moderate-alerts", "status": "resolved",
-             "detail": "3 moderate alerts (#91,#92,#93, vendored 'agents' under sources/_extracted_sept2026) dismissed 2026-11-27 as not_used with documented rationale."},
-            {"id": "jsonc-classification", "status": "open",
-             "detail": "tsconfig.* and Pond_Funding.json are JSONC/JSON5, not strict JSON — validator must skip or classify them."}],
+            {
+                "id": "dependabot-moderate-alerts",
+                "status": "resolved",
+                "detail": "3 moderate alerts (#91,#92,#93, vendored 'agents' under sources/_extracted_sept2026) dismissed 2026-11-27 as not_used with documented rationale.",
+            },
+            {
+                "id": "jsonc-classification",
+                "status": "open",
+                "detail": "tsconfig.* and Pond_Funding.json are JSONC/JSON5, not strict JSON — validator must skip or classify them.",
+            },
+        ],
     }
     payload = (json.dumps(HANDOVER, indent=2, ensure_ascii=False) + "\n").encode()
     touched = 0
-    for rel in ("HANDOVER.json",
-                "scripts/folded/projects__keystone_health__HANDOVER.json",
-                "sources/keystone_health/HANDOVER.json"):
+    for rel in (
+        "HANDOVER.json",
+        "scripts/folded/projects__keystone_health__HANDOVER.json",
+        "sources/keystone_health/HANDOVER.json",
+    ):
         p = REPO / rel
         if p.is_file() and atomic_write(p, payload):
             touched += 1
@@ -169,17 +213,22 @@ def step_handover():
 
 
 def step_manifest():
-    sh(["git", "add", "-A"])   # stage content FIRST so new files are tracked
-    tracked = [e for e in sh(["git", "ls-files", "-z"]).split("\0")
-               if e and e != MANIFEST]
+    sh(["git", "add", "-A"])  # stage content FIRST so new files are tracked
+    tracked = [
+        e for e in sh(["git", "ls-files", "-z"]).split("\0") if e and e != MANIFEST
+    ]
     lines = []
     for rel in tracked:
         h = hashlib.sha256()
         with open(REPO / rel, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""): h.update(chunk)
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
         lines.append(f"{h.hexdigest()}  {rel}")
-    if atomic_write(REPO / MANIFEST, ("\n".join(lines) + "\n").encode()) is False \
-       and lines != (REPO / MANIFEST).read_text(encoding="utf-8").rstrip("\n").split("\n"):
+    if atomic_write(
+        REPO / MANIFEST, ("\n".join(lines) + "\n").encode()
+    ) is False and lines != (REPO / MANIFEST).read_text(encoding="utf-8").rstrip(
+        "\n"
+    ).split("\n"):
         pass  # identical content, mode already enforced
     sh(["git", "add", MANIFEST])
     # independent verification: rehash every entry
@@ -188,7 +237,8 @@ def step_manifest():
         digest, rel = ln.split("  ", 1)
         h = hashlib.sha256()
         with open(REPO / rel, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""): h.update(chunk)
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
         if h.hexdigest() != digest:
             print(f"  MISMATCH: {rel}")
             bad += 1
@@ -202,8 +252,14 @@ def step_push():
     if r.returncode == 0:
         print("push: no staged changes")
     else:
-        sh(["git", "commit", "-m",
-            "chore(maintain): sync wiki mirror, refresh handover and manifest"])
+        sh(
+            [
+                "git",
+                "commit",
+                "-m",
+                "chore(maintain): sync wiki mirror, refresh handover and manifest",
+            ]
+        )
         sh(["git", "push", "origin", "HEAD:main"])
         print("push: pushed HEAD -> origin/main")
     wr = subprocess.run(
@@ -218,8 +274,9 @@ def step_push():
             sh(["git", "commit", "-m", "chore(maintain): wiki repairs"], cwd=WIKI)
             sh(["git", "push", "origin", "master"], cwd=WIKI)
             print("push: wiki repairs pushed -> origin/master")
-    ab = sh(["git", "rev-list", "--left-right", "--count",
-             "HEAD...origin/main"]).strip()
+    ab = sh(
+        ["git", "rev-list", "--left-right", "--count", "HEAD...origin/main"]
+    ).strip()
     print(f"sync-state: {ab}")
 
 
@@ -236,20 +293,40 @@ def step_dependabot(dismiss=False):
     print(f"dependabot: {len(alerts)} open alert(s) (all severities)")
     for a in alerts:
         dep = a.get("dependency", {})
-        print(f"  #{a.get('number')} | {dep.get('package', {}).get('name', '?')} | "
-              f"{a.get('security_advisory', {}).get('ghsa_id', '?')} | "
-              f"{dep.get('manifest_path', '?')}")
+        print(
+            f"  #{a.get('number')} | {dep.get('package', {}).get('name', '?')} | "
+            f"{a.get('security_advisory', {}).get('ghsa_id', '?')} | "
+            f"{dep.get('manifest_path', '?')}"
+        )
     if dismiss:
         for a in alerts:
-            if a.get("dependency", {}).get("manifest_path", "") \
-                 .startswith("sources/_extracted_sept2026/"):
-                d = subprocess.run(["gh", "api", "-X", "PATCH",
-                                    f"repos/{GHSA_REPO}/dependabot/alerts/{a['number']}",
-            "-f", "state=dismissed", "-f", "dismissed_reason=not_used",
-            "-f", "dismissed_comment=Vendored archive snapshot under sources/_extracted_sept2026; not an active dependency."],
-                    capture_output=True, text=True)
-                print(f"  dismissed #{a['number']}" if d.returncode == 0
-                      else f"  FAIL #{a['number']}: {d.stderr.strip()}")
+            if (
+                a.get("dependency", {})
+                .get("manifest_path", "")
+                .startswith("sources/_extracted_sept2026/")
+            ):
+                d = subprocess.run(
+                    [
+                        "gh",
+                        "api",
+                        "-X",
+                        "PATCH",
+                        f"repos/{GHSA_REPO}/dependabot/alerts/{a['number']}",
+                        "-f",
+                        "state=dismissed",
+                        "-f",
+                        "dismissed_reason=not_used",
+                        "-f",
+                        "dismissed_comment=Vendored archive snapshot under sources/_extracted_sept2026; not an active dependency.",
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                print(
+                    f"  dismissed #{a['number']}"
+                    if d.returncode == 0
+                    else f"  FAIL #{a['number']}: {d.stderr.strip()}"
+                )
 
 
 def main():
@@ -259,8 +336,11 @@ def main():
         default=",".join(STEP_NAMES[:-1]) + ",dependabot",
         help="comma-separated steps (names or indices 1-8)",
     )
-    ap.add_argument("--dismiss", action="store_true",
-                    help="DANGEROUS: dismiss vendored dependabot alerts")
+    ap.add_argument(
+        "--dismiss",
+        action="store_true",
+        help="DANGEROUS: dismiss vendored dependabot alerts",
+    )
     args = ap.parse_args()
     chosen = set()
     for tok in args.steps.split(","):
@@ -275,11 +355,16 @@ def main():
     if not (REPO / ".git").is_dir():
         die(f"not a repo: {REPO}")
 
-    runners = {"repo-sync": step_repo_sync, "wiki-sync": step_wiki_sync,
-               "wiki-repair": step_wiki_repair, "mirror": step_mirror,
-               "handover": step_handover, "manifest": step_manifest,
-               "push": step_push,
-               "dependabot": lambda: step_dependabot(args.dismiss)}
+    runners = {
+        "repo-sync": step_repo_sync,
+        "wiki-sync": step_wiki_sync,
+        "wiki-repair": step_wiki_repair,
+        "mirror": step_mirror,
+        "handover": step_handover,
+        "manifest": step_manifest,
+        "push": step_push,
+        "dependabot": lambda: step_dependabot(args.dismiss),
+    }
     for name in STEP_NAMES:
         if name in chosen:
             print(f"== {name} ==")

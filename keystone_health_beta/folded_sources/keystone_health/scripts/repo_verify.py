@@ -46,9 +46,7 @@ def build_manifest(root: Path) -> str:
         dp = Path(dirpath)
         rel_dir = dp.relative_to(root)
         dirnames[:] = sorted(
-            d
-            for d in dirnames
-            if not _should_skip(rel_dir.parts + (d,), d)
+            d for d in dirnames if not _should_skip(rel_dir.parts + (d,), d)
         )
         for fname in sorted(filenames):
             rel_parts = rel_dir.parts if rel_dir != Path(".") else ()
@@ -101,18 +99,12 @@ def _remove_path(target: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Repository build and manifest helper"
-    )
+    parser = argparse.ArgumentParser(description="Repository build and manifest helper")
     parser.add_argument("--root", default=".", help="Repository root path")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser(
-        "manifest-write", help="Atomically regenerate MANIFEST.sha256"
-    )
-    sub.add_parser(
-        "manifest-check", help="Verify MANIFEST.sha256 checksums"
-    )
+    sub.add_parser("manifest-write", help="Atomically regenerate MANIFEST.sha256")
+    sub.add_parser("manifest-check", help="Verify MANIFEST.sha256 checksums")
     sub.add_parser(
         "build-check",
         help="Run flake8, pytest, and clean artifacts",

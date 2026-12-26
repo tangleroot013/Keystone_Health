@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import Any
 
 from src.advocacy_v1_letter_gen import AdvocacyLetterError, LetterContext
+from src.ledger_dedup import compact_jsonl_ledger
 from src.or_engine import (
     STATUTORY_DEADLINE_DAYS,
     AuditFinding,
@@ -56,7 +57,6 @@ from src.or_engine import (
     NoticeTemplateCode,
     OrEngine,
 )
-from src.ledger_dedup import compact_jsonl_ledger
 from src.schema import (
     ClaimRecord,
     ClaimSchemaError,
@@ -69,22 +69,22 @@ __all__ = [
     "DISCLAIMER",
     "EXIT_CRITICAL",
     "EXIT_ERROR",
+    "EXIT_EXPORT_FAILED",
     "EXIT_NOTICE_BLOCKED",
     "EXIT_OK",
     "EXIT_OVERWRITE_BLOCKED",
-    "EXIT_EXPORT_FAILED",
+    "NOTICE_BODIES",
+    "RULE_GUIDANCE",
+    "TEMPLATE_DETAILS",
     "ClaimGroupSummary",
     "FindingSeverityLevel",
     "NoticeReadinessResult",
     "ReportCliError",
     "ReportFormat",
-    "RULE_GUIDANCE",
-    "TEMPLATE_DETAILS",
-    "main",
-    "NOTICE_BODIES",
     "evaluate_notice_readiness",
     "filter_report_findings",
     "group_claims_by_entity",
+    "main",
     "render_group_summaries",
     "render_json",
     "render_jsonl",
@@ -257,6 +257,7 @@ NOTICE_BODIES: dict[NoticeTemplateCode, str] = {
     ),
 }
 
+
 @dataclass(frozen=True, slots=True)
 class NoticeReadinessResult:
     """Pre-send validation state for a recommended dispute notice."""
@@ -279,7 +280,7 @@ def _has_positive_amount(value: Any) -> bool:
     if value is None:
         return False
     try:
-        return Decimal(str(value)) > Decimal("0")
+        return Decimal(str(value)) > Decimal(0)
     except (ValueError, TypeError):
         return False
 
@@ -288,7 +289,7 @@ def _has_non_negative_amount(value: Any) -> bool:
     if value is None:
         return False
     try:
-        return Decimal(str(value)) >= Decimal("0")
+        return Decimal(str(value)) >= Decimal(0)
     except (ValueError, TypeError):
         return False
 
@@ -335,7 +336,8 @@ def evaluate_notice_readiness(
                 "not first-party creditors."
             )
         notice_at = (
-            claim.collection.first_contact_at or claim.collection.validation_notice_sent_at
+            claim.collection.first_contact_at
+            or claim.collection.validation_notice_sent_at
         )
         if notice_at is None:
             warnings.append(
@@ -373,7 +375,10 @@ def evaluate_notice_readiness(
                 "Statute of limitations has not expired; a time-barred notice would "
                 "be unsupported (42 Pa.C.S. § 5525(a))."
             )
-        if claim.collection.last_activity_date is None and claim.service_date is not None:
+        if (
+            claim.collection.last_activity_date is None
+            and claim.service_date is not None
+        ):
             warnings.append(
                 "No last_activity_date recorded; accrual relies on service_date "
                 "(verify that no partial payment restarted the clock)."
@@ -405,7 +410,9 @@ def evaluate_notice_readiness(
             blockers.append(
                 "IRC § 501(r)(6) applies only to tax-exempt hospital organizations."
             )
-        statement_date = claim.first_post_discharge_bill_date or claim.first_billing_date
+        statement_date = (
+            claim.first_post_discharge_bill_date or claim.first_billing_date
+        )
         if statement_date is None:
             blockers.append(
                 "Missing first post-discharge bill date; cannot verify the 120-day "
@@ -502,7 +509,9 @@ def group_claims_by_entity(
     group_by: str = "collector",
 ) -> list[ClaimGroupSummary]:
     """Group filtered claims by track or facility, flagging duplicate signatures."""
-    buckets: dict[str, list[tuple[ClaimRecord, AuditReport, Sequence[AuditFinding]]]] = {}
+    buckets: dict[
+        str, list[tuple[ClaimRecord, AuditReport, Sequence[AuditFinding]]]
+    ] = {}
     for claim, report, matched in items:
         token = _extract_group_token(claim, report, group_by)
         buckets.setdefault(token, []).append((claim, report, matched))
@@ -523,7 +532,7 @@ def group_claims_by_entity(
             claim_ids.append(cid)
             total_billed += _decimal_or_zero(claim.billing.total_charge)
             total_balance += _decimal_or_zero(claim.billing.balance_billed)
-            for finding in (matched or report.findings):
+            for finding in matched or report.findings:
                 level = finding.severity.value.upper()
                 if level == "CRITICAL":
                     critical_count += 1
@@ -753,7 +762,9 @@ def render_report(
         else claim.billing.allowed_amount
     )
     if allowed is not None:
-        lines.append(_kv("Allowed / in-network cost-sharing", f"${_money(allowed)}", md=md))
+        lines.append(
+            _kv("Allowed / in-network cost-sharing", f"${_money(allowed)}", md=md)
+        )
 
     sol = report.sol
     lines.extend(
@@ -774,9 +785,7 @@ def render_report(
         ]
     )
 
-    lines.extend(
-        ["", _heading(2, "Flagged statutory findings", md=md), ""]
-    )
+    lines.extend(["", _heading(2, "Flagged statutory findings", md=md), ""])
     if md:
         lines.extend(
             [
@@ -786,13 +795,7 @@ def render_report(
         )
         for item in report.findings:
             lines.append(
-                "| {severity} | {rule} | {statute} | {summary} | {notice} |".format(
-                    severity=_cell(item.severity.value),
-                    rule=_cell(item.rule_id),
-                    statute=_cell(item.statute),
-                    summary=_cell(item.summary),
-                    notice=_cell(item.template_code.value),
-                )
+                f"| {_cell(item.severity.value)} | {_cell(item.rule_id)} | {_cell(item.statute)} | {_cell(item.summary)} | {_cell(item.template_code.value)} |"
             )
     else:
         for item in report.findings:
@@ -813,9 +816,7 @@ def render_report(
             meaning, next_step = RULE_GUIDANCE.get(item.rule_id, _GENERIC_GUIDANCE)
             lines.extend(
                 [
-                    _heading(
-                        3, f"{item.severity.value} - {item.rule_id}", md=md
-                    ),
+                    _heading(3, f"{item.severity.value} - {item.rule_id}", md=md),
                     _kv("What this means", meaning, md=md),
                     _kv("What to do next", next_step, md=md),
                     "",
@@ -832,7 +833,8 @@ def render_report(
             "",
             _kv(
                 "Template",
-                (f"`{template.value}`" if md else template.value) + f" - {detail.title}",
+                (f"`{template.value}`" if md else template.value)
+                + f" - {detail.title}",
                 md=md,
             ),
             _kv(
@@ -854,7 +856,9 @@ def render_report(
         readiness = evaluate_notice_readiness(
             claim, report, as_of=as_of or report.audit_date
         )
-        badge = "READY TO SEND" if readiness.ready else "BLOCKED - PREREQUISITES MISSING"
+        badge = (
+            "READY TO SEND" if readiness.ready else "BLOCKED - PREREQUISITES MISSING"
+        )
         lines.extend(
             [
                 "",
@@ -881,8 +885,7 @@ def render_report(
                 + ("; ".join(readiness.blockers) or "none")
             )
             lines.append(
-                "  [WARNING] advisories: "
-                + ("; ".join(readiness.warnings) or "none")
+                "  [WARNING] advisories: " + ("; ".join(readiness.warnings) or "none")
             )
         lines.append("")
 
@@ -1466,10 +1469,23 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _run_compact(argv: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(prog="audit_report_cli.py compact", description="Deduplicate a JSONL ledger by (record_key, record_hash).")
+    parser = argparse.ArgumentParser(
+        prog="audit_report_cli.py compact",
+        description="Deduplicate a JSONL ledger by (record_key, record_hash).",
+    )
     parser.add_argument("command", choices=["compact"])
-    parser.add_argument("--input", required=True, type=Path, help="Path to raw/compacted JSONL ledger file.")
-    parser.add_argument("--output", required=True, type=Path, help="Path to output compacted JSONL ledger file (0600).")
+    parser.add_argument(
+        "--input",
+        required=True,
+        type=Path,
+        help="Path to raw/compacted JSONL ledger file.",
+    )
+    parser.add_argument(
+        "--output",
+        required=True,
+        type=Path,
+        help="Path to output compacted JSONL ledger file (0600).",
+    )
     args = parser.parse_args(argv)
     try:
         summary = compact_jsonl_ledger(args.input, args.output)
@@ -1684,8 +1700,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             for claim, report, matched in filtered_items:
                 claim_obj = {
                     "claim_id": getattr(claim, "claim_id", ""),
-                    "status": getattr(report, "status", None).value if getattr(report, "status", None) is not None else "UNKNOWN",
-                    "collector_track": getattr(getattr(claim, "collector_type", None), "value", None),
+                    "status": getattr(report, "status", None).value
+                    if getattr(report, "status", None) is not None
+                    else "UNKNOWN",
+                    "collector_track": getattr(
+                        getattr(claim, "collector_type", None), "value", None
+                    ),
                     "findings": [audit_finding_to_packet_dict(f) for f in matched],
                 }
                 packet = build_claim_packet(claim_obj, as_of=as_of.isoformat())

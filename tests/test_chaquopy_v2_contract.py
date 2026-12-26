@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from src.audit_engine import AuditEngine
 from src.audit_types import ClaimRecord
 from src.schema import (
@@ -42,7 +41,9 @@ def _decimal_to_wire(value: Decimal) -> str:
 
 def _assert_no_floats(obj: Any, path: str = "$") -> None:
     if isinstance(obj, float):
-        pytest.fail(f"Binary float forbidden in Chaquopy IPC payload at {path}: {obj!r}")
+        pytest.fail(
+            f"Binary float forbidden in Chaquopy IPC payload at {path}: {obj!r}"
+        )
     if isinstance(obj, dict):
         for key, value in obj.items():
             _assert_no_floats(value, f"{path}.{key}")

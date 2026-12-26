@@ -81,7 +81,9 @@ class GoldenVarianceTests(unittest.TestCase):
 
     def _expected_benchmark(self, is_facility: bool) -> Decimal:
         pe_rvu = (
-            self.entry.rvu_pe_facility if is_facility else self.entry.rvu_pe_non_facility
+            self.entry.rvu_pe_facility
+            if is_facility
+            else self.entry.rvu_pe_non_facility
         )
         core = (
             self.entry.rvu_work * self.gpci.gpci_work
@@ -104,7 +106,9 @@ class GoldenVarianceTests(unittest.TestCase):
                     is_facility=is_facility,
                     require_verified_gpci=False,
                 )
-                self.assertEqual(result.benchmark_amount, self._expected_benchmark(is_facility))
+                self.assertEqual(
+                    result.benchmark_amount, self._expected_benchmark(is_facility)
+                )
                 self.assertEqual(result.gpci_status, "unverified")
                 self.assertIn("unverified", result.benchmark_source)
 
@@ -117,7 +121,7 @@ class GoldenVarianceTests(unittest.TestCase):
         }
         for ratio, expected_flag in cases.items():
             with self.subTest(ratio=ratio):
-                actual = Decimal("100.00") * (Decimal("1") + Decimal(ratio))
+                actual = Decimal("100.00") * (Decimal(1) + Decimal(ratio))
                 result = evaluate_benchmark_source(
                     actual_amount=actual, benchmark_amount=Decimal("100.00")
                 )

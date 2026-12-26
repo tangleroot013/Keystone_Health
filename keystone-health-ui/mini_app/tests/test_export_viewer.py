@@ -38,7 +38,10 @@ class KeystoneExportViewerTests(unittest.TestCase):
             manifest_path.write_text("".join(manifest_lines), encoding="utf-8")
 
             listed = list_artifacts(export_dir)
-            self.assertEqual([(x.rel_path, x.size_bytes) for x in listed], [("ledger.jsonl", len(payload))])
+            self.assertEqual(
+                [(x.rel_path, x.size_bytes) for x in listed],
+                [("ledger.jsonl", len(payload))],
+            )
 
             results = verify_artifacts(export_dir, manifest_path)
             self.assertEqual(len(results), 1)
@@ -59,15 +62,21 @@ class KeystoneExportViewerTests(unittest.TestCase):
 
             manifest_path = export_dir / "MANIFEST.sha256"
             manifest_path.write_text(
-                "\n".join([
-                    f"{_sha256_bytes(good_bytes)}  ok.txt",
-                    f"{_sha256_bytes(good_bytes)}  bad.txt",
-                    f"{_sha256_bytes(good_bytes)}  missing.txt",
-                ]) + "\n",
+                "\n".join(
+                    [
+                        f"{_sha256_bytes(good_bytes)}  ok.txt",
+                        f"{_sha256_bytes(good_bytes)}  bad.txt",
+                        f"{_sha256_bytes(good_bytes)}  missing.txt",
+                    ]
+                )
+                + "\n",
                 encoding="utf-8",
             )
 
-            status_by_path = {r.rel_path: r.status for r in verify_artifacts(export_dir, manifest_path)}
+            status_by_path = {
+                r.rel_path: r.status
+                for r in verify_artifacts(export_dir, manifest_path)
+            }
             self.assertEqual(
                 status_by_path,
                 {
@@ -86,12 +95,18 @@ class KeystoneExportViewerTests(unittest.TestCase):
             big = b"x" * 64
             (export_dir / "big.bin").write_bytes(big)
             manifest_path = export_dir / "MANIFEST.sha256"
-            manifest_path.write_text(f"{_sha256_bytes(big)}  big.bin\n", encoding="utf-8")
+            manifest_path.write_text(
+                f"{_sha256_bytes(big)}  big.bin\n", encoding="utf-8"
+            )
 
             with self.assertRaises(BoundsValidationError):
-                verify_artifacts(export_dir, manifest_path, bounds=ExportBounds(max_file_bytes=32))
+                verify_artifacts(
+                    export_dir, manifest_path, bounds=ExportBounds(max_file_bytes=32)
+                )
 
-            manifest_path.write_text(f"{_sha256_bytes(big)}  ../escape.txt\n", encoding="utf-8")
+            manifest_path.write_text(
+                f"{_sha256_bytes(big)}  ../escape.txt\n", encoding="utf-8"
+            )
             with self.assertRaises(BoundsValidationError):
                 verify_artifacts(export_dir, manifest_path)
 
@@ -125,8 +140,9 @@ class KeystoneExportViewerTests(unittest.TestCase):
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
             with self.assertRaises(PermissionDeniedError):
-                list_artifacts(export_dir, permissions=MiniAppPermissions(local_read=False))
-
+                list_artifacts(
+                    export_dir, permissions=MiniAppPermissions(local_read=False)
+                )
 
     def test_max_line_chars_enforced_on_preview_and_jsonl_summaries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -146,23 +162,32 @@ class KeystoneExportViewerTests(unittest.TestCase):
             with self.assertRaises(BoundsValidationError):
                 preview_artifact(export_dir, "notes.txt", bounds=strict_line_bounds)
             with self.assertRaises(BoundsValidationError):
-                format_jsonl_audit_records(export_dir, "audit_long.jsonl", bounds=strict_line_bounds)
+                format_jsonl_audit_records(
+                    export_dir, "audit_long.jsonl", bounds=strict_line_bounds
+                )
             self.assertEqual(
-                cli_main([
-                    "--export-dir",
-                    str(export_dir),
-                    "--max-line-chars",
-                    "24",
-                    "format-audit",
-                    "--file",
-                    "audit_long.jsonl",
-                ]),
+                cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "--max-line-chars",
+                        "24",
+                        "format-audit",
+                        "--file",
+                        "audit_long.jsonl",
+                    ]
+                ),
                 3,
             )
 
             generous_line_bounds = ExportBounds(max_line_chars=256)
-            self.assertEqual(preview_artifact(export_dir, "notes.txt", bounds=generous_line_bounds), [long_line])
-            records = format_jsonl_audit_records(export_dir, "audit_long.jsonl", bounds=generous_line_bounds)
+            self.assertEqual(
+                preview_artifact(export_dir, "notes.txt", bounds=generous_line_bounds),
+                [long_line],
+            )
+            records = format_jsonl_audit_records(
+                export_dir, "audit_long.jsonl", bounds=generous_line_bounds
+            )
             self.assertEqual(len(records), 1)
             self.assertIn(long_note, records[0].summary)
 
@@ -180,7 +205,11 @@ class KeystoneExportViewerTests(unittest.TestCase):
 
             manifest_path = export_dir / "MANIFEST.sha256"
             manifest_path.write_text(
-                "\n".join(f"{_sha256_bytes(content)}  {name}" for name, content in sorted(files.items())) + "\n",
+                "\n".join(
+                    f"{_sha256_bytes(content)}  {name}"
+                    for name, content in sorted(files.items())
+                )
+                + "\n",
                 encoding="utf-8",
             )
 
@@ -190,7 +219,9 @@ class KeystoneExportViewerTests(unittest.TestCase):
             with self.assertRaises(BoundsValidationError):
                 verify_artifacts(export_dir, manifest_path, bounds=too_low)
             self.assertEqual(
-                cli_main(["--export-dir", str(export_dir), "--max-artifacts", "2", "list"]),
+                cli_main(
+                    ["--export-dir", str(export_dir), "--max-artifacts", "2", "list"]
+                ),
                 3,
             )
 
@@ -198,11 +229,14 @@ class KeystoneExportViewerTests(unittest.TestCase):
             listed = list_artifacts(export_dir, bounds=exact)
             self.assertEqual([x.rel_path for x in listed], ["a.txt", "b.txt", "c.txt"])
             verified = verify_artifacts(export_dir, manifest_path, bounds=exact)
-            self.assertEqual([(r.rel_path, r.status) for r in verified], [
-                ("a.txt", "MATCH"),
-                ("b.txt", "MATCH"),
-                ("c.txt", "MATCH"),
-            ])
+            self.assertEqual(
+                [(r.rel_path, r.status) for r in verified],
+                [
+                    ("a.txt", "MATCH"),
+                    ("b.txt", "MATCH"),
+                    ("c.txt", "MATCH"),
+                ],
+            )
 
     def test_max_path_depth_enforced_on_nested_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -214,7 +248,9 @@ class KeystoneExportViewerTests(unittest.TestCase):
             nested_file.write_bytes(payload)
 
             manifest_path = export_dir / "MANIFEST.sha256"
-            manifest_path.write_text(f"{_sha256_bytes(payload)}  a/b/c/d/report.txt\n", encoding="utf-8")
+            manifest_path.write_text(
+                f"{_sha256_bytes(payload)}  a/b/c/d/report.txt\n", encoding="utf-8"
+            )
 
             tight_bounds = ExportBounds(max_path_depth=4)
             with self.assertRaises(BoundsValidationError):
@@ -226,10 +262,19 @@ class KeystoneExportViewerTests(unittest.TestCase):
 
             exact_bounds = ExportBounds(max_path_depth=5)
             listed = list_artifacts(export_dir, bounds=exact_bounds)
-            self.assertEqual([(x.rel_path, x.size_bytes) for x in listed], [("a/b/c/d/report.txt", len(payload))])
-            self.assertEqual(preview_artifact(export_dir, "a/b/c/d/report.txt", bounds=exact_bounds), ["nested-report"])
+            self.assertEqual(
+                [(x.rel_path, x.size_bytes) for x in listed],
+                [("a/b/c/d/report.txt", len(payload))],
+            )
+            self.assertEqual(
+                preview_artifact(export_dir, "a/b/c/d/report.txt", bounds=exact_bounds),
+                ["nested-report"],
+            )
             verified = verify_artifacts(export_dir, manifest_path, bounds=exact_bounds)
-            self.assertEqual([(r.rel_path, r.status) for r in verified], [("a/b/c/d/report.txt", "MATCH")])
+            self.assertEqual(
+                [(r.rel_path, r.status) for r in verified],
+                [("a/b/c/d/report.txt", "MATCH")],
+            )
 
 
 class RateAndAuditFormatterTests(unittest.TestCase):
@@ -246,7 +291,9 @@ class RateAndAuditFormatterTests(unittest.TestCase):
             )
 
             bounded = ExportBounds(max_preview_lines=2)
-            records = format_jsonl_audit_records(export_dir, "audit.jsonl", bounds=bounded)
+            records = format_jsonl_audit_records(
+                export_dir, "audit.jsonl", bounds=bounded
+            )
             self.assertEqual(len(records), 2)
             self.assertEqual(records[0].fields["claim_id"], "CLM-101")
             self.assertIn("status=FLAG", records[0].summary)
@@ -255,7 +302,9 @@ class RateAndAuditFormatterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
-            (export_dir / "bad.jsonl").write_text('{"ok":1}\n{not-json\n', encoding="utf-8")
+            (export_dir / "bad.jsonl").write_text(
+                '{"ok":1}\n{not-json\n', encoding="utf-8"
+            )
 
             with self.assertRaises(BoundsValidationError):
                 format_jsonl_audit_records(export_dir, "bad.jsonl")
@@ -351,11 +400,14 @@ class RateAndAuditFormatterTests(unittest.TestCase):
                 bounds=ExportBounds(max_preview_lines=3),
             )
             self.assertEqual(len(tables), 1)
-            self.assertEqual(tables[0].rows, [
-                ["RA-1", "$401.00"],
-                ["RA-2", "$402.00"],
-                ["RA-3", "$403.00"],
-            ])
+            self.assertEqual(
+                tables[0].rows,
+                [
+                    ["RA-1", "$401.00"],
+                    ["RA-2", "$402.00"],
+                    ["RA-3", "$403.00"],
+                ],
+            )
             self.assertTrue(tables[0].truncated)
 
             # Full rendered output for 3 rows + header + truncation notice would be 5 lines;
@@ -372,18 +424,23 @@ class RateAndAuditFormatterTests(unittest.TestCase):
 
             stdout_buf = io.StringIO()
             stderr_buf = io.StringIO()
-            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
-                rc = cli_main([
-                    "--export-dir",
-                    str(export_dir),
-                    "--max-preview-lines",
-                    "3",
-                    "format-rates",
-                    "--file",
-                    "paged_rates.html",
-                    "--max-lines",
-                    "3",
-                ])
+            with (
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                rc = cli_main(
+                    [
+                        "--export-dir",
+                        str(export_dir),
+                        "--max-preview-lines",
+                        "3",
+                        "format-rates",
+                        "--file",
+                        "paged_rates.html",
+                        "--max-lines",
+                        "3",
+                    ]
+                )
 
             self.assertEqual(rc, 0)
             self.assertEqual(stderr_buf.getvalue(), "")
@@ -532,7 +589,9 @@ class RateAndAuditFormatterTests(unittest.TestCase):
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
 
-            (export_dir / "raw.txt").write_text("line\x00one\x07bell\x1besc\x7fdel", encoding="utf-8")
+            (export_dir / "raw.txt").write_text(
+                "line\x00one\x07bell\x1besc\x7fdel", encoding="utf-8"
+            )
             preview = preview_artifact(export_dir, "raw.txt")
             self.assertEqual(preview, ["line?one?bell?esc?del"])
 
@@ -558,8 +617,12 @@ class RateAndAuditFormatterTests(unittest.TestCase):
             export_dir = Path(tmp) / "export"
             export_dir.mkdir()
 
-            (export_dir / "oversized.txt").write_text("0123456789ABCDEF", encoding="utf-8")
-            (export_dir / "oversized.jsonl").write_text('{"k":"0123456789ABCDEF"}\n', encoding="utf-8")
+            (export_dir / "oversized.txt").write_text(
+                "0123456789ABCDEF", encoding="utf-8"
+            )
+            (export_dir / "oversized.jsonl").write_text(
+                '{"k":"0123456789ABCDEF"}\n', encoding="utf-8"
+            )
             (export_dir / "oversized.html").write_text(
                 "<table><tr><th>H</th></tr><tr><td>0123456789ABCDEF</td></tr></table>",
                 encoding="utf-8",
@@ -571,9 +634,13 @@ class RateAndAuditFormatterTests(unittest.TestCase):
             with self.assertRaises(BoundsValidationError):
                 preview_artifact(export_dir, "oversized.txt", bounds=small_bounds)
             with self.assertRaises(BoundsValidationError):
-                format_jsonl_audit_records(export_dir, "oversized.jsonl", bounds=small_bounds)
+                format_jsonl_audit_records(
+                    export_dir, "oversized.jsonl", bounds=small_bounds
+                )
             with self.assertRaises(BoundsValidationError):
-                format_rate_filing_tables(export_dir, "oversized.html", bounds=small_bounds)
+                format_rate_filing_tables(
+                    export_dir, "oversized.html", bounds=small_bounds
+                )
 
 
 if __name__ == "__main__":

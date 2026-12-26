@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from src.sol_rule import AuditFinding, BaseAuditRule, FindingSeverity
 
@@ -12,14 +12,16 @@ class NoSurprisesActRule(BaseAuditRule):
     statute_citation: str = "45 C.F.R. §§ 149.410, 149.420"
     min_demand_amount: float = 0.0
 
-    def validate_invariants(self, config_key: str | None = None, source_label: str | None = None) -> None:
+    def validate_invariants(
+        self, config_key: str | None = None, source_label: str | None = None
+    ) -> None:
         if self.min_demand_amount < 0.0:
             raise ValueError(
                 f"Invalid min_demand_amount ({self.min_demand_amount}) for rule "
                 f"{self.rule_id} ({config_key or 'unknown'} from {source_label or 'config'}): must be >= 0."
             )
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         demanded_raw = getattr(record, "consumer_cost_share_demanded", None)
         is_emergency = getattr(record, "is_emergency_service", None)
         is_ancillary = getattr(record, "is_oon_ancillary_at_in_network_facility", None)
@@ -46,7 +48,9 @@ class NoSurprisesActRule(BaseAuditRule):
             raise ValueError("consumer_cost_share_demanded must be numeric or null")
         demanded = float(demanded_raw)
 
-        if (bool(is_emergency) or bool(is_ancillary)) and demanded > self.min_demand_amount:
+        if (
+            bool(is_emergency) or bool(is_ancillary)
+        ) and demanded > self.min_demand_amount:
             return AuditFinding(
                 rule_id=self.rule_id,
                 title="Potential No Surprises Act Balance Bill Violation",
@@ -73,20 +77,26 @@ class CharityCare501rRule(BaseAuditRule):
     fap_application_window_days: int = 240
     fap_window_days: int | None = None
 
-    def validate_invariants(self, config_key: str | None = None, source_label: str | None = None) -> None:
+    def validate_invariants(
+        self, config_key: str | None = None, source_label: str | None = None
+    ) -> None:
         if self.moratorium_days <= 0:
             raise ValueError(
                 f"Invalid moratorium_days ({self.moratorium_days}) for rule "
                 f"{self.rule_id} ({config_key or 'unknown'} from {source_label or 'config'}): must be > 0."
             )
-        window_days = self.fap_application_window_days if self.fap_window_days is None else self.fap_window_days
+        window_days = (
+            self.fap_application_window_days
+            if self.fap_window_days is None
+            else self.fap_window_days
+        )
         if window_days < self.moratorium_days:
             raise ValueError(
                 f"Invalid fap_application_window_days ({window_days}) < moratorium_days ({self.moratorium_days}) for rule "
                 f"{self.rule_id} ({config_key or 'unknown'} from {source_label or 'config'})."
             )
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         is_501r = getattr(record, "is_nonprofit_501r_hospital", None)
         eca_initiated = getattr(record, "eca_initiated", None)
         screened_or_elapsed = getattr(record, "fap_screened_or_120_days_elapsed", None)

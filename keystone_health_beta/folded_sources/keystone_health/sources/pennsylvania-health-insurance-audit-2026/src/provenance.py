@@ -20,9 +20,10 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -38,7 +39,8 @@ CLAIM_ID_RE = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")
 # Placeholder markers that MUST never reach a rendered artifact.
 # Templates use these tokens while drafting; the render gate rejects them.
 PLACEHOLDER_MARKERS = (
-    "{{", "}}",
+    "{{",
+    "}}",
     "PENDING_VERIFICATION",
     "TODO",
     "XXX",
@@ -57,6 +59,7 @@ FORBIDDEN_SOURCE_HOSTS = (
 # ---------------------------------------------------------------------------
 # Errors
 # ---------------------------------------------------------------------------
+
 
 class ProvenanceError(Exception):
     """Base error for all provenance violations."""
@@ -78,13 +81,16 @@ class InvalidLedgerError(ProvenanceError):
 # Claim model
 # ---------------------------------------------------------------------------
 
+
 class Claim(BaseModel):
     """One verifiable factual assertion with full sourcing."""
 
     model_config = ConfigDict(extra="forbid")
 
     claim_id: str = Field(..., description="Stable unique identifier, snake_case")
-    value: Any = Field(..., description="The asserted value (number, string, or object)")
+    value: Any = Field(
+        ..., description="The asserted value (number, string, or object)"
+    )
     source_citation: str = Field(..., description="Human-readable citation")
     source_url: str = Field(..., description="Real, resolvable source URL or repo path")
     last_verified: date = Field(..., description="ISO date of last verification")
@@ -122,8 +128,10 @@ class Claim(BaseModel):
     @classmethod
     def _verified_by_not_empty(cls, v: str) -> str:
         if not v.strip():
-            raise ValueError("verified_by must identify a real verifier (person, "
-                             "script+commit, or automated check)")
+            raise ValueError(
+                "verified_by must identify a real verifier (person, "
+                "script+commit, or automated check)"
+            )
         return v
 
     @property
@@ -141,6 +149,7 @@ class Claim(BaseModel):
 # Ledger
 # ---------------------------------------------------------------------------
 
+
 class ProvenanceLedger(Mapping[str, Claim]):
     """Loads, indexes, validates, and re-serializes the verification ledger.
 
@@ -155,7 +164,7 @@ class ProvenanceLedger(Mapping[str, Claim]):
     # -- construction -------------------------------------------------------
 
     @classmethod
-    def load(cls, path: Path) -> "ProvenanceLedger":
+    def load(cls, path: Path) -> ProvenanceLedger:
         """Load and self-validate a ledger file. Raises InvalidLedgerError."""
         if not path.exists():
             raise InvalidLedgerError(f"Ledger not found: {path}")
@@ -164,7 +173,9 @@ class ProvenanceLedger(Mapping[str, Claim]):
         except json.JSONDecodeError as exc:
             raise InvalidLedgerError(f"Ledger {path} is not valid JSON: {exc}") from exc
         if not isinstance(raw, dict):
-            raise InvalidLedgerError(f"Ledger {path} must be a JSON object keyed by claim_id")
+            raise InvalidLedgerError(
+                f"Ledger {path} must be a JSON object keyed by claim_id"
+            )
 
         claims: dict[str, Claim] = {}
         for key, entry in raw.items():
@@ -187,7 +198,9 @@ class ProvenanceLedger(Mapping[str, Claim]):
     def save(self, path: Path) -> None:
         """Serialize deterministically (sorted keys, stable diffs)."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {cid: c.model_dump(mode="json") for cid, c in sorted(self._claims.items())}
+        payload = {
+            cid: c.model_dump(mode="json") for cid, c in sorted(self._claims.items())
+        }
         path.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
@@ -227,7 +240,9 @@ class ProvenanceLedger(Mapping[str, Claim]):
             )
         self._claims[claim.claim_id] = claim
 
-    def register_many(self, claims: Iterable[Claim], *, overwrite: bool = False) -> None:
+    def register_many(
+        self, claims: Iterable[Claim], *, overwrite: bool = False
+    ) -> None:
         for claim in claims:
             self.register(claim, overwrite=overwrite)
 
@@ -272,20 +287,23 @@ def seed_from_golden_fixture(
             raise InvalidLedgerError(
                 f"Golden row {cid!r} has no citation — it cannot enter the ledger"
             )
-        ledger.register(Claim(
-            claim_id=cid,
-            value=spec["value"],
-            source_citation=citation,
-            source_url=source_url,
-            last_verified=as_of,
-            verified_by=verified_by,
-        ))
+        ledger.register(
+            Claim(
+                claim_id=cid,
+                value=spec["value"],
+                source_citation=citation,
+                source_url=source_url,
+                last_verified=as_of,
+                verified_by=verified_by,
+            )
+        )
     return ledger
 
 
 # ---------------------------------------------------------------------------
 # Extraction helpers
 # ---------------------------------------------------------------------------
+
 
 def extract_claim_ids(node: Any, _depth: int = 0) -> set[str]:
     """Recursively collect every claim_id referenced anywhere in a structure.
@@ -312,7 +330,7 @@ def extract_claim_ids(node: Any, _depth: int = 0) -> set[str]:
         for item in node:
             found |= extract_claim_ids(item, _depth + 1)
     elif isinstance(node, str) and node.startswith(PREFIX):
-        found.add(node[len(PREFIX):].strip())
+        found.add(node[len(PREFIX) :].strip())
     return found
 
 
@@ -325,6 +343,7 @@ def scan_text_for_placeholders(text: str) -> list[str]:
 # ---------------------------------------------------------------------------
 # Validator
 # ---------------------------------------------------------------------------
+
 
 class ArtifactValidator:
     """Validates loaded artifacts against a ledger.
@@ -434,6 +453,7 @@ class ArtifactValidator:
 # CI entry point
 # ---------------------------------------------------------------------------
 
+
 def validate_tree(
     education_root: Path,
     ledger_path: Path,
@@ -444,11 +464,12 @@ def validate_tree(
     validator = ArtifactValidator(ledger, statutes_path=statutes_path)
 
     artifacts = [
-        p for p in sorted(education_root.rglob("*.json"))
-        if p.name != ledger_path.name
+        p for p in sorted(education_root.rglob("*.json")) if p.name != ledger_path.name
     ]
     if not artifacts:
-        logger.error("No artifacts found under %s — nothing to validate", education_root)
+        logger.error(
+            "No artifacts found under %s — nothing to validate", education_root
+        )
         return 1
 
     failures = 0
@@ -468,8 +489,10 @@ def validate_tree(
             print(f" ok   {path.relative_to(education_root)}")
 
     for claim in ledger.stale_claims():
-        print(f"WARN ledger claim {claim.claim_id!r} is stale "
-              f"(verified {claim.last_verified}) — needs re-verification")
+        print(
+            f"WARN ledger claim {claim.claim_id!r} is stale "
+            f"(verified {claim.last_verified}) — needs re-verification"
+        )
 
     if failures:
         print(f"\n{failures} violation(s) across {len(artifacts)} artifact(s)")
@@ -479,10 +502,13 @@ def validate_tree(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Provenance gate for education artifacts")
+    parser = argparse.ArgumentParser(
+        description="Provenance gate for education artifacts"
+    )
     parser.add_argument("--education-root", type=Path, default=Path("education"))
-    parser.add_argument("--ledger", type=Path,
-                        default=Path("education/verification_log.json"))
+    parser.add_argument(
+        "--ledger", type=Path, default=Path("education/verification_log.json")
+    )
     parser.add_argument("--statutes", type=Path, default=Path("statutes_2026.json"))
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)

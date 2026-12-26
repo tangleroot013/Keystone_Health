@@ -16,24 +16,33 @@ This does NOT verify facts against primary sources. A clean run means
 Usage:
   python3 06_provenance_gate.py [--json] [--selftest]
 """
+
 import json
 import re
 import sys
+from datetime import UTC
 from pathlib import Path
+
 
 # --------------------------------------------------------------------------
 # ROOT RESOLUTION (fix #2): walk up to a landmark instead of assuming layout
 # --------------------------------------------------------------------------
 def find_root() -> Path:
     start = Path(__file__).resolve().parent
-    for candidate in (Path(__file__).resolve().parent, *Path(__file__).resolve().parents):
-        if (candidate / "data" / "statutes_2026.json").exists() or (candidate / ".git").exists():
+    for candidate in (
+        Path(__file__).resolve().parent,
+        *Path(__file__).resolve().parents,
+    ):
+        if (candidate / "data" / "statutes_2026.json").exists() or (
+            candidate / ".git"
+        ).exists():
             return candidate
     return Path(__file__).resolve().parent
 
+
 ROOT = find_root()
-FAILURES = []   # severity: "block"
-WARNINGS = []   # severity: "warn"
+FAILURES = []  # severity: "block"
+WARNINGS = []  # severity: "warn"
 
 AI_ARTIFACT_PATTERNS = [
     (r"^\s*Model:\s*\S+", "model-transcript-header"),
@@ -50,7 +59,7 @@ EXEMPT_DOCUMENTING = {
     "data/statutes_2026.json",
 }
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "tests"}
-SCAN_EXTS = {".txt", ".md", ".json", ".csv", ".py"}   # widened scan surface
+SCAN_EXTS = {".txt", ".md", ".json", ".csv", ".py"}  # widened scan surface
 
 # This gate's own source documents the patterns it looks for (docstring,
 # pattern list) - without this exclusion it flags itself on every run.
@@ -64,17 +73,73 @@ SSOT_JSON = Path("data/public/pa_county_fips_crosswalk.json")
 # -county, dict-by-area-with-list, or county->FIPS). Sourced from the
 # verified data/rating_areas_2026.csv (67 counties, CMS-matched).
 PA_COUNTIES_REFERENCE = {
-    "Adams", "Allegheny", "Armstrong", "Beaver", "Bedford", "Berks", "Blair",
-    "Bradford", "Bucks", "Butler", "Cambria", "Cameron", "Carbon", "Centre",
-    "Chester", "Clarion", "Clearfield", "Clinton", "Columbia", "Crawford",
-    "Cumberland", "Dauphin", "Delaware", "Elk", "Erie", "Fayette", "Forest",
-    "Franklin", "Fulton", "Greene", "Huntingdon", "Indiana", "Jefferson",
-    "Juniata", "Lackawanna", "Lancaster", "Lawrence", "Lebanon", "Lehigh",
-    "Luzerne", "Lycoming", "McKean", "Mercer", "Mifflin", "Monroe",
-    "Montgomery", "Montour", "Northampton", "Northumberland", "Perry",
-    "Philadelphia", "Pike", "Potter", "Schuylkill", "Snyder", "Somerset",
-    "Sullivan", "Susquehanna", "Tioga", "Union", "Venango", "Warren",
-    "Washington", "Wayne", "Westmoreland", "Wyoming", "York",
+    "Adams",
+    "Allegheny",
+    "Armstrong",
+    "Beaver",
+    "Bedford",
+    "Berks",
+    "Blair",
+    "Bradford",
+    "Bucks",
+    "Butler",
+    "Cambria",
+    "Cameron",
+    "Carbon",
+    "Centre",
+    "Chester",
+    "Clarion",
+    "Clearfield",
+    "Clinton",
+    "Columbia",
+    "Crawford",
+    "Cumberland",
+    "Dauphin",
+    "Delaware",
+    "Elk",
+    "Erie",
+    "Fayette",
+    "Forest",
+    "Franklin",
+    "Fulton",
+    "Greene",
+    "Huntingdon",
+    "Indiana",
+    "Jefferson",
+    "Juniata",
+    "Lackawanna",
+    "Lancaster",
+    "Lawrence",
+    "Lebanon",
+    "Lehigh",
+    "Luzerne",
+    "Lycoming",
+    "McKean",
+    "Mercer",
+    "Mifflin",
+    "Monroe",
+    "Montgomery",
+    "Montour",
+    "Northampton",
+    "Northumberland",
+    "Perry",
+    "Philadelphia",
+    "Pike",
+    "Potter",
+    "Schuylkill",
+    "Snyder",
+    "Somerset",
+    "Sullivan",
+    "Susquehanna",
+    "Tioga",
+    "Union",
+    "Venango",
+    "Warren",
+    "Washington",
+    "Wayne",
+    "Westmoreland",
+    "Wyoming",
+    "York",
 }
 
 
@@ -110,7 +175,9 @@ def scan_ai_artifacts():
         for pat, label in AI_ARTIFACT_PATTERNS:
             m = re.search(pat, text, re.MULTILINE | re.IGNORECASE)
             if m:
-                snippet = text[max(0, m.start() - 20):m.end() + 40].replace("\n", "\\n")
+                snippet = text[max(0, m.start() - 20) : m.end() + 40].replace(
+                    "\n", "\\n"
+                )
                 FAILURES.append(
                     f"[AI-ARTIFACT:{label}] {rel(path)}: matches /{pat}/ "
                     f"near: ...{snippet}..."
@@ -174,8 +241,9 @@ def scan_excluded_citations_resurfacing():
         FAILURES.append(f"[BAD-JSON] {rel(statutes_file)}: {e}")
         return
 
-    excluded = [c for item in data.get("excluded_citations", [])
-                if (c := item.get("citation"))]
+    excluded = [
+        c for item in data.get("excluded_citations", []) if (c := item.get("citation"))
+    ]
     for path in iter_files(SCAN_EXTS):
         if path == statutes_file or rel(path) in EXEMPT_DOCUMENTING:
             continue
@@ -198,11 +266,12 @@ def report(as_json=False):
         "blocking": FAILURES,
         "warnings": WARNINGS,
         "caveat": "Clean run = no known contamination patterns. "
-                  "It does NOT confirm any figure against primary sources.",
+        "It does NOT confirm any figure against primary sources.",
     }
     if as_json:
-        from datetime import datetime, timezone
-        payload["timestamp_utc"] = datetime.now(timezone.utc).isoformat()
+        from datetime import datetime
+
+        payload["timestamp_utc"] = datetime.now(UTC).isoformat()
         print(json.dumps(payload, indent=2))
     else:
         if FAILURES:
@@ -214,8 +283,10 @@ def report(as_json=False):
             for w in WARNINGS:
                 print(w)
         if not FAILURES:
-            print("[OK] Provenance gate passed: no stray AI artifacts, "
-                  "no crosswalk SSOT violation, no resurfaced excluded citations.")
+            print(
+                "[OK] Provenance gate passed: no stray AI artifacts, "
+                "no crosswalk SSOT violation, no resurfaced excluded citations."
+            )
             print("CAVEAT: This does not verify facts against primary sources.")
     return 1 if FAILURES else 0
 
@@ -226,8 +297,10 @@ def selftest():
     fixture_root = ROOT / "tests" / "fixtures" / "contaminated"
     if not fixture_root.exists():
         print(f"[SELFTEST] Missing fixture dir: {fixture_root}")
-        print("  Expected files: leaked_transcript.md, fake_crosswalk_a.py, "
-              "fake_crosswalk_b.py, resurfaced_citation.txt")
+        print(
+            "  Expected files: leaked_transcript.md, fake_crosswalk_a.py, "
+            "fake_crosswalk_b.py, resurfaced_citation.txt"
+        )
         return 2
     # Temporarily retarget the scanner at the fixture tree. SKIP_DIRS
     # normally excludes "tests" (so normal runs don't scan fixtures) -

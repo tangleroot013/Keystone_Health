@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 MANIFEST_NAME = "vault_manifest.json"
@@ -57,9 +57,14 @@ class EvidenceVault:
         if not src.is_file():
             raise FileNotFoundError(src)
         digest = _sha256(src)
-        stamp = datetime.now(timezone.utc).isoformat()
-        record = {"file": src.name, "sha256": digest, "size": src.stat().st_size,
-                  "intake_utc": stamp, "note": note}
+        stamp = datetime.now(UTC).isoformat()
+        record = {
+            "file": src.name,
+            "sha256": digest,
+            "size": src.stat().st_size,
+            "intake_utc": stamp,
+            "note": note,
+        }
         stored = self.vault_dir / src.name
         self.vault_dir.mkdir(parents=True, exist_ok=True)
         stored.write_bytes(src.read_bytes())

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
-from .macutil import normalize, classify, random_laa
+
+from .macutil import classify, normalize, random_laa
+
 
 def main() -> int:
     p = argparse.ArgumentParser(prog="ez_address")

@@ -3,15 +3,18 @@ bootstrap/pa_crosswalk_data.py – Canonical Pennsylvania County Crosswalk SSOT
 Defines the authoritative 67-county mapping for Pennsylvania, linking FIPS codes,
 county names, and PA Insurance Department (PID) Rating Areas (1-9).
 """
-from typing import Dict, List, TypedDict
+
+from typing import TypedDict
+
 
 class CountyEntry(TypedDict):
     fips: str
     county: str
     rating_area: int
 
+
 # Authoritative 67 PA Counties mapping (FIPS 42xxx)
-PA_COUNTIES_CANONICAL: List[CountyEntry] = [
+PA_COUNTIES_CANONICAL: list[CountyEntry] = [
     # Rating Area 1 (Northwest / Western PA)
     {"fips": "42005", "county": "Armstrong", "rating_area": 1},
     {"fips": "42001", "county": "Adams", "rating_area": 6},
@@ -94,5 +97,9 @@ for entry in PA_COUNTIES_CANONICAL:
 
 PA_COUNTIES_CLEAN = _clean_counties
 
-assert len(PA_COUNTIES_CLEAN) == 67, f"Expected 67 unique county entries, got {len(PA_COUNTIES_CLEAN)}"
-assert len(_seen_counties) == 67, f"Expected 67 unique county names, got {len(_seen_counties)}"
+assert len(PA_COUNTIES_CLEAN) == 67, (
+    f"Expected 67 unique county entries, got {len(PA_COUNTIES_CLEAN)}"
+)
+assert len(_seen_counties) == 67, (
+    f"Expected 67 unique county names, got {len(_seen_counties)}"
+)

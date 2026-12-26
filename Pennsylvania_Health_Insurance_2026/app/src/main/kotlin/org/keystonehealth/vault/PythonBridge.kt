@@ -24,10 +24,9 @@ object PythonBridge {
 
     fun evaluateVector(vector: BridgeVector, sdkInt: Int): VerificationResult {
         val sigOk = Ed25519Verifier.verify(
-            publicKeyDerSpki = vector.publicKeySpki,
-            message = vector.message,
+            publicKeyRaw = vector.publicKeySpki,
             signature = vector.signature,
-            sdkInt = sdkInt
+            message = vector.message
         )
         val hashOk = BundleIntegrityChecker.verifyHashOnly(
             payload = vector.message,

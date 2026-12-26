@@ -15,7 +15,9 @@ def atomic_write_text(target_path: str | Path, content: str, mode: int = 0o600) 
     parent = target.parent
     parent.mkdir(parents=True, exist_ok=True)
 
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(parent))
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{target.name}.", suffix=".tmp", dir=str(parent)
+    )
     tmp_path = Path(tmp_name)
     try:
         os.chmod(tmp_path, mode)

@@ -16,9 +16,10 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 __all__ = [
     "DeadlineComputation",
@@ -81,7 +82,9 @@ class DeadlineRule:
             raise DeadlineRuleError(f"rule {self.name!r} citation is required")
         if not self.trigger or not isinstance(self.trigger, str):
             raise DeadlineRuleError(f"rule {self.name!r} trigger is required")
-        set_fields = [f for f in ("days", "months", "years") if getattr(self, f) is not None]
+        set_fields = [
+            f for f in ("days", "months", "years") if getattr(self, f) is not None
+        ]
         if len(set_fields) != 1:
             raise DeadlineRuleError(
                 f"rule {self.name!r} must set exactly one of days/months/years"
@@ -89,7 +92,9 @@ class DeadlineRule:
         for f in set_fields:
             v = getattr(self, f)
             if isinstance(v, bool) or not isinstance(v, int) or v < 0:
-                raise DeadlineRuleError(f"rule {self.name!r} {f} must be a non-negative int")
+                raise DeadlineRuleError(
+                    f"rule {self.name!r} {f} must be a non-negative int"
+                )
 
     def end_date(self, trigger_date: dt.date) -> dt.date:
         start = _require_date("trigger_date", trigger_date)
@@ -164,7 +169,16 @@ def is_expired(rule: DeadlineRule, trigger_date: dt.date, *, as_of: dt.date) -> 
 def rule_from_dict(name: str, data: Mapping[str, Any]) -> DeadlineRule:
     if not isinstance(data, Mapping):
         raise DeadlineRuleError(f"rule {name!r} must be an object")
-    allowed = {"citation", "trigger", "days", "months", "years", "inclusive_end", "notes", "verified"}
+    allowed = {
+        "citation",
+        "trigger",
+        "days",
+        "months",
+        "years",
+        "inclusive_end",
+        "notes",
+        "verified",
+    }
     unknown = set(data.keys()) - allowed
     if unknown:
         raise DeadlineRuleError(f"rule {name!r} has unknown fields: {sorted(unknown)}")
@@ -186,7 +200,9 @@ def load_rules_json(path: str | Path) -> dict[str, DeadlineRule]:
     p = Path(path)
     obj = json.loads(p.read_text(encoding="utf-8"))
     if not isinstance(obj, dict) or not isinstance(obj.get("rules"), dict):
-        raise DeadlineRuleError("deadline rules JSON must contain a top-level 'rules' object")
+        raise DeadlineRuleError(
+            "deadline rules JSON must contain a top-level 'rules' object"
+        )
     rules: dict[str, DeadlineRule] = {}
     for name, data in obj["rules"].items():
         if not isinstance(name, str) or not name.strip():

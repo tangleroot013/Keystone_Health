@@ -33,7 +33,9 @@ def _spki(raw_public_key: bytes) -> bytes:
     return SPKI_PREFIX + raw_public_key
 
 
-def _ed25519_verify_reference(public_key: bytes, message: bytes, signature: bytes) -> bool:
+def _ed25519_verify_reference(
+    public_key: bytes, message: bytes, signature: bytes
+) -> bool:
     """Minimal RFC 8032 verifier used only as the injected fallback in tests."""
     q = 2**255 - 19
     order = 2**252 + 27742317777372353535851937790883648493
@@ -80,9 +82,12 @@ def _ed25519_verify_reference(public_key: bytes, message: bytes, signature: byte
     s = int.from_bytes(signature[32:], "little")
     if key_point is None or r_point is None or s >= order:
         return False
-    challenge = int.from_bytes(
-        hashlib.sha512(signature[:32] + public_key + message).digest(), "little"
-    ) % order
+    challenge = (
+        int.from_bytes(
+            hashlib.sha512(signature[:32] + public_key + message).digest(), "little"
+        )
+        % order
+    )
     return mul(base, s) == add(r_point, mul(key_point, challenge))
 
 
@@ -104,7 +109,7 @@ class Ed25519BoundaryTests(unittest.TestCase):
         def fallback(spki, payload, signature):
             calls.append(signature)
             return _ed25519_verify_reference(
-                spki[len(SPKI_PREFIX):], payload, signature
+                spki[len(SPKI_PREFIX) :], payload, signature
             )
 
         self.assertTrue(
@@ -133,7 +138,9 @@ class Ed25519BoundaryTests(unittest.TestCase):
             rfc8032_fallback=fallback,
         )
         self.assertFalse(result)
-        self.assertEqual([], fallback_calls, "fallback must not run after a Kotlin False")
+        self.assertEqual(
+            [], fallback_calls, "fallback must not run after a Kotlin False"
+        )
 
     def test_bridge_error_without_fallback_is_false(self):
         def bridge(spki, payload, signature, sdk_int):

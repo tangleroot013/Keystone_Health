@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 import os
+
 """Cross-validation engine for derived public datasets.
 
 Compares numbers in derived metrics (FMV lookups, rate snapshots) against
@@ -29,15 +31,24 @@ def check(item: dict[str, object]) -> dict[str, object]:
         drift_pct = 0.0 if derived == 0 else float("inf")
     else:
         drift_pct = abs(derived - source) / abs(source) * 100.0
-    return {"field": item["field"], "derived": derived, "source": source,
-            "drift_pct": round(drift_pct, 4), "within_tolerance": drift_pct <= tol_pct}
+    return {
+        "field": item["field"],
+        "derived": derived,
+        "source": source,
+        "drift_pct": round(drift_pct, 4),
+        "within_tolerance": drift_pct <= tol_pct,
+    }
 
 
 def check_all(items: list[dict[str, object]]) -> dict[str, object]:
     results = [check(i) for i in items]
     failed = [r for r in results if not r["within_tolerance"]]
-    return {"checked": len(results), "failed": len(failed),
-            "passed": len(results) - len(failed), "results": results}
+    return {
+        "checked": len(results),
+        "failed": len(failed),
+        "passed": len(results) - len(failed),
+        "results": results,
+    }
 
 
 def _area_county_count_pairs(
@@ -59,7 +70,9 @@ def _area_county_count_pairs(
             continue
         n_counties = m_entry.get("n_counties")
         if isinstance(n_counties, (int, float)) and not isinstance(n_counties, bool):
-            pairs.append((f"area[{area_id}].n_counties", float(len(ds_entry)), float(n_counties)))
+            pairs.append(
+                (f"area[{area_id}].n_counties", float(len(ds_entry)), float(n_counties))
+            )
     return pairs
 
 
@@ -110,11 +123,7 @@ def build_default_checks(repo_root: str | os.PathLike[str]) -> list[dict[str, ob
                     }
                 )
 
-        status = (
-            "no_overlap"
-            if not pairs
-            else ("ok" if not mismatches else "mismatch")
-        )
+        status = "no_overlap" if not pairs else ("ok" if not mismatches else "mismatch")
         checks.append(
             {
                 "name": name,

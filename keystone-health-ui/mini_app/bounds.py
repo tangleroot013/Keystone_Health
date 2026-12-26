@@ -28,7 +28,9 @@ def validate_relative_artifact_path(rel_path: str, max_depth: int) -> Path:
 
     normalized = rel_path.replace("\\", "/")
     if normalized.startswith("/") or normalized.startswith("~"):
-        raise BoundsValidationError(f"Absolute or home-prefixed path rejected: {rel_path}")
+        raise BoundsValidationError(
+            f"Absolute or home-prefixed path rejected: {rel_path}"
+        )
 
     parts = [p for p in normalized.split("/") if p not in ("", ".")]
     if not parts:

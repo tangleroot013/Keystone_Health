@@ -1,6 +1,7 @@
 import os
 import shutil
 from pathlib import Path
+
 import pytest
 
 
@@ -8,9 +9,12 @@ def _purge_stale_pytest_dirs(base: Path, keep_prefix: str = "pytest_run") -> Non
     if not base.is_dir():
         return
     for entry in base.iterdir():
-        if entry.name.startswith("pytest-") and entry.is_dir():
-            shutil.rmtree(entry, ignore_errors=True)
-        elif entry.name == keep_prefix and entry.is_dir():
+        if (
+            entry.name.startswith("pytest-")
+            and entry.is_dir()
+            or entry.name == keep_prefix
+            and entry.is_dir()
+        ):
             shutil.rmtree(entry, ignore_errors=True)
 
 

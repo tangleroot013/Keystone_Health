@@ -2,7 +2,7 @@
 """
 Integration tests for bootstrap/04_audit.py (carrier rate filing auditor).
 """
-import csv
+
 import importlib.util
 import json
 import shutil
@@ -39,7 +39,9 @@ class BaseAuditTest(unittest.TestCase):
             "CARRIER_RATES_FILE": audit_module.CARRIER_RATES_FILE,
             "CROSSWALK_FILE": audit_module.CROSSWALK_FILE,
         }
-        audit_module.CARRIER_RATES_FILE = self.data_dir / "public" / "approved_rates_2026.csv"
+        audit_module.CARRIER_RATES_FILE = (
+            self.data_dir / "public" / "approved_rates_2026.csv"
+        )
         audit_module.CROSSWALK_FILE = self.public_dir / "pa_county_fips_crosswalk.json"
 
     def tearDown(self):
@@ -69,14 +71,18 @@ class TestSchemaErrors(BaseAuditTest):
 
     def test_missing_crosswalk_raises_schema_error(self):
         audit_module.CROSSWALK_FILE.unlink()
-        self.write_rates("carrier_name,approved_rate_change,rating_area\nHighmark,10.0,1\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,10.0,1\n"
+        )
         with self.assertRaises(audit_module.AuditSchemaError):
             audit_module.audit_carrier_rates()
 
 
 class TestStructuralFindings(BaseAuditTest):
     def test_valid_row_with_bare_rating_area_passes(self):
-        self.write_rates("carrier_name,approved_rate_change,rating_area\nHighmark,17.7,1\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,17.7,1\n"
+        )
         result = audit_module.audit_carrier_rates()
         self.assertEqual(result["valid_rows"], 1)
         self.assertEqual(result["findings"], [])
@@ -98,30 +104,40 @@ class TestStructuralFindings(BaseAuditTest):
         self.assertIn("Missing carrier_name", result["findings"][0][1])
 
     def test_unparseable_rate_is_a_finding(self):
-        self.write_rates("carrier_name,approved_rate_change,rating_area\nHighmark,not-a-number,1\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,not-a-number,1\n"
+        )
         result = audit_module.audit_carrier_rates()
         self.assertEqual(len(result["findings"]), 1)
         self.assertIn("Unparseable", result["findings"][0][1])
 
     def test_rate_outside_sane_bounds_is_a_finding(self):
-        self.write_rates("carrier_name,approved_rate_change,rating_area\nHighmark,250.0,1\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,250.0,1\n"
+        )
         result = audit_module.audit_carrier_rates()
         self.assertEqual(len(result["findings"]), 1)
         self.assertIn("outside sane bounds", result["findings"][0][1])
 
     def test_negative_rate_within_bounds_passes(self):
-        self.write_rates("carrier_name,approved_rate_change,rating_area\nPartners,-10.1,1\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,rating_area\nPartners,-10.1,1\n"
+        )
         result = audit_module.audit_carrier_rates()
         self.assertEqual(result["valid_rows"], 1)
 
     def test_unknown_rating_area_is_a_finding(self):
-        self.write_rates("carrier_name,approved_rate_change,rating_area\nHighmark,10.0,99\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,10.0,99\n"
+        )
         result = audit_module.audit_carrier_rates()
         self.assertEqual(len(result["findings"]), 1)
         self.assertIn("not found in crosswalk", result["findings"][0][1])
 
     def test_unparseable_primary_rating_areas_is_a_finding(self):
-        self.write_rates("carrier_name,approved_rate_change,primary_rating_areas\nHighmark,10.0,north\n")
+        self.write_rates(
+            "carrier_name,approved_rate_change,primary_rating_areas\nHighmark,10.0,north\n"
+        )
         result = audit_module.audit_carrier_rates()
         self.assertEqual(len(result["findings"]), 1)
         self.assertIn("Could not parse", result["findings"][0][1])
@@ -159,7 +175,9 @@ class TestFlatListCrosswalkSchema(unittest.TestCase):
             "CARRIER_RATES_FILE": audit_module.CARRIER_RATES_FILE,
             "CROSSWALK_FILE": audit_module.CROSSWALK_FILE,
         }
-        audit_module.CARRIER_RATES_FILE = self.data_dir / "public" / "approved_rates_2026.csv"
+        audit_module.CARRIER_RATES_FILE = (
+            self.data_dir / "public" / "approved_rates_2026.csv"
+        )
         audit_module.CROSSWALK_FILE = self.public_dir / "pa_county_fips_crosswalk.json"
 
     def tearDown(self):

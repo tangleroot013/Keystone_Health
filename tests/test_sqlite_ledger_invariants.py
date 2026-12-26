@@ -92,7 +92,9 @@ class SqliteLedgerTests(unittest.TestCase):
             with IdempotentClaimLedger(db_path) as ledger:
                 first = ledger.ingest_batch([record, record])
                 second = ledger.ingest_batch([record])
-                third = ledger.ingest_batch([self._claim(claim_id="CLM-T-2", billed="99.99")])
+                third = ledger.ingest_batch(
+                    [self._claim(claim_id="CLM-T-2", billed="99.99")]
+                )
 
             self.assertEqual({"inserted": 1, "duplicates": 1}, first)
             self.assertEqual({"inserted": 0, "duplicates": 1}, second)
@@ -137,7 +139,7 @@ class ExactDecimalLedgerTests(unittest.TestCase):
                 [self._record("CLM-1", "1200.10"), self._record("CLM-2", "0.20")],
             )
             entries = read_ledger_entries(ledger_path)
-            total = sum((entry.fmv_amount for entry in entries), Decimal("0"))
+            total = sum((entry.fmv_amount for entry in entries), Decimal(0))
             self.assertEqual(Decimal("1200.30"), total)
             # Decimal equality ignores scale; the point is exactness, shown by
             # the classic binary-float drift on the same values.

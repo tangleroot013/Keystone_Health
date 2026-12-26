@@ -184,7 +184,7 @@ def audit_denial_and_amounts(
         flags.append("FINANCIAL_INVARIANT_VIOLATION")
 
     has_code = bool(denial_code and denial_code.strip())
-    if allowed > Decimal("0") and paid == Decimal("0") and not has_code:
+    if allowed > Decimal(0) and paid == Decimal(0) and not has_code:
         flags.append("PA_ZERO_PAYMENT")
 
     if rationale is not None:

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from ..models import AuditFinding, CENT, SanitizedClaim, ZERO, to_decimal
+from ..models import CENT, ZERO, AuditFinding, SanitizedClaim, to_decimal
 from ..registry import default_registry
 
 
@@ -15,7 +15,9 @@ from ..registry import default_registry
     description="Exact Decimal math verification for billed, allowed/QPA, credited, and duplicate charges",
     order=60,
 )
-def evaluate_billing_variance(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFinding]:
+def evaluate_billing_variance(
+    claim: SanitizedClaim, config: dict[str, Any]
+) -> list[AuditFinding]:
     """Perform exact Decimal billing reconciliation and overcharge detection."""
     var_cfg = config.get("variance_thresholds", {})
     tolerance = to_decimal(var_cfg.get("rounding_tolerance_usd", "0.01"))
@@ -24,11 +26,15 @@ def evaluate_billing_variance(claim: SanitizedClaim, config: dict[str, Any]) -> 
     mpfs_multiplier = to_decimal(var_cfg.get("mpfs_markup_multiplier", "3.00"))
 
     findings: list[AuditFinding] = []
-    default_template = "A-1" if claim.debt_holder_type == "third_party_collector" else "A-2"
+    default_template = (
+        "A-1" if claim.debt_holder_type == "third_party_collector" else "A-2"
+    )
 
     # 1. Duplicate / unbundled charges
     if claim.duplicate_or_unbundled_charges > tolerance:
-        severity = "high" if claim.duplicate_or_unbundled_charges >= material_usd else "medium"
+        severity = (
+            "high" if claim.duplicate_or_unbundled_charges >= material_usd else "medium"
+        )
         findings.append(
             AuditFinding(
                 rule_id="variance_duplicate_or_unbundled",
@@ -43,24 +49,35 @@ def evaluate_billing_variance(claim: SanitizedClaim, config: dict[str, Any]) -> 
                 recommended_action="Demand itemized CPT/HCPCS audit and removal of duplicate/unbundled lines.",
                 recommended_template=default_template,
                 potential_overcharge=claim.duplicate_or_unbundled_charges,
-                evidence={"duplicate_or_unbundled_charges": str(claim.duplicate_or_unbundled_charges)},
+                evidence={
+                    "duplicate_or_unbundled_charges": str(
+                        claim.duplicate_or_unbundled_charges
+                    )
+                },
             )
         )
 
     # 2. Ledger arithmetic reconciliation: billed - insurance - payments vs demanded
     if claim.billed_amount > ZERO:
-        net_ledger = claim.billed_amount - claim.insurance_paid_amount - claim.payments_credited
-        if net_ledger < ZERO:
-            net_ledger = ZERO
+        net_ledger = (
+            claim.billed_amount - claim.insurance_paid_amount - claim.payments_credited
+        )
+        net_ledger = max(net_ledger, ZERO)
 
         ledger_variance = claim.demanded_amount - net_ledger
         if ledger_variance > tolerance:
             pct = (
-                ((ledger_variance / net_ledger) * Decimal("100")).quantize(CENT, rounding=ROUND_HALF_UP)
+                ((ledger_variance / net_ledger) * Decimal(100)).quantize(
+                    CENT, rounding=ROUND_HALF_UP
+                )
                 if net_ledger > ZERO
                 else Decimal("100.00")
             )
-            severity = "high" if (ledger_variance >= material_usd or pct >= high_pct) else "medium"
+            severity = (
+                "high"
+                if (ledger_variance >= material_usd or pct >= high_pct)
+                else "medium"
+            )
             findings.append(
                 AuditFinding(
                     rule_id="variance_ledger_mismatch",
@@ -86,12 +103,16 @@ def evaluate_billing_variance(claim: SanitizedClaim, config: dict[str, Any]) -> 
             )
 
     # 3. Allowed / QPA reconciliation for in-network providers
-    if claim.allowed_or_qpa_amount > ZERO and claim.provider_network_status == "in_network":
+    if (
+        claim.allowed_or_qpa_amount > ZERO
+        and claim.provider_network_status == "in_network"
+    ):
         allowed_patient_cap = (
-            claim.allowed_or_qpa_amount - claim.insurance_paid_amount - claim.payments_credited
+            claim.allowed_or_qpa_amount
+            - claim.insurance_paid_amount
+            - claim.payments_credited
         )
-        if allowed_patient_cap < ZERO:
-            allowed_patient_cap = ZERO
+        allowed_patient_cap = max(allowed_patient_cap, ZERO)
 
         excess_above_allowed = claim.demanded_amount - allowed_patient_cap
         if excess_above_allowed > tolerance:
@@ -123,8 +144,11 @@ def evaluate_billing_variance(claim: SanitizedClaim, config: dict[str, Any]) -> 
     # 4. MPFS (Medicare Physician Fee Schedule) pricing heuristic & 3-tier variance
     if claim.mpfs_benchmark_amount > ZERO and claim.billed_amount > ZERO:
         variance_pct = (
-            ((claim.billed_amount - claim.mpfs_benchmark_amount) / claim.mpfs_benchmark_amount)
-            * Decimal("100")
+            (
+                (claim.billed_amount - claim.mpfs_benchmark_amount)
+                / claim.mpfs_benchmark_amount
+            )
+            * Decimal(100)
         ).quantize(CENT, rounding=ROUND_HALF_UP)
         excess_over_mpfs = (claim.billed_amount - claim.mpfs_benchmark_amount).quantize(
             CENT, rounding=ROUND_HALF_UP
@@ -152,7 +176,10 @@ def evaluate_billing_variance(claim: SanitizedClaim, config: dict[str, Any]) -> 
                     },
                 )
             )
-        elif Decimal("15.00") <= variance_pct <= Decimal("40.00") and excess_over_mpfs > ZERO:
+        elif (
+            Decimal("15.00") <= variance_pct <= Decimal("40.00")
+            and excess_over_mpfs > ZERO
+        ):
             findings.append(
                 AuditFinding(
                     rule_id="variance_mpfs_potential_audit",

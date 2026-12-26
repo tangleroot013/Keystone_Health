@@ -24,20 +24,21 @@ import json
 import os
 import stat
 import tempfile
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 __all__ = [
     "PacketExportError",
     "assemble_evidence_packet",
     "audit_finding_to_packet_dict",
     "build_claim_packet",
+    "main",
     "recompute_evidence_packet_digest",
     "render_claim_markdown",
     "verify_evidence_packet",
     "write_dispute_packet",
-    "main",
 ]
 
 
@@ -107,12 +108,16 @@ def _sha256_bytes(data: bytes) -> str:
 
 
 def _json_bytes(obj: Any) -> bytes:
-    return (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+    return (
+        json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    ).encode("utf-8")
 
 
 def _safe_claim_id(claim: dict[str, Any]) -> str:
     raw = str(claim.get("claim_id") or claim.get("id") or "claim").strip()
-    safe = "".join(ch if (ch.isalnum() or ch in "-_.") else "_" for ch in raw).strip("_")
+    safe = "".join(ch if (ch.isalnum() or ch in "-_.") else "_" for ch in raw).strip(
+        "_"
+    )
     return safe or "claim"
 
 
@@ -122,7 +127,9 @@ def _findings(claim: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _severity_rank(sev: str) -> int:
-    return {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}.get(str(sev).upper(), 9)
+    return {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}.get(
+        str(sev).upper(), 9
+    )
 
 
 def audit_finding_to_packet_dict(finding: Any) -> dict[str, Any]:
@@ -134,8 +141,15 @@ def audit_finding_to_packet_dict(finding: Any) -> dict[str, Any]:
     if isinstance(finding, dict):
         rule_id = finding.get("rule_id") or finding.get("code") or "UNKNOWN_RULE"
         severity = finding.get("severity")
-        severity = severity.value if hasattr(severity, "value") else str(severity or "INFO")
-        message = finding.get("summary") or finding.get("message") or finding.get("description") or ""
+        severity = (
+            severity.value if hasattr(severity, "value") else str(severity or "INFO")
+        )
+        message = (
+            finding.get("summary")
+            or finding.get("message")
+            or finding.get("description")
+            or ""
+        )
         citation = finding.get("statute") or finding.get("citation") or ""
         template = finding.get("template_code")
         template = template.value if hasattr(template, "value") else template
@@ -162,7 +176,13 @@ def audit_finding_to_packet_dict(finding: Any) -> dict[str, Any]:
 
 def render_claim_markdown(claim: dict[str, Any], *, as_of: str) -> str:
     claim_id = _safe_claim_id(claim)
-    findings = sorted(_findings(claim), key=lambda f: (_severity_rank(str(f.get("severity", ""))), str(f.get("rule_id", ""))))
+    findings = sorted(
+        _findings(claim),
+        key=lambda f: (
+            _severity_rank(str(f.get("severity", ""))),
+            str(f.get("rule_id", "")),
+        ),
+    )
     lines: list[str] = []
     lines.append(f"# Dispute Packet — Claim {claim_id}")
     lines.append("")
@@ -173,7 +193,9 @@ def render_claim_markdown(claim: dict[str, Any], *, as_of: str) -> str:
     if claim.get("collector_track"):
         lines.append(f"- Collector track: `{claim.get('collector_track')}`")
     if claim.get("facility_npi"):
-        lines.append(f"- Facility NPI (tokenized/source field): `{claim.get('facility_npi')}`")
+        lines.append(
+            f"- Facility NPI (tokenized/source field): `{claim.get('facility_npi')}`"
+        )
     lines.append("")
     lines.append("## Findings")
     lines.append("")
@@ -194,9 +216,15 @@ def render_claim_markdown(claim: dict[str, Any], *, as_of: str) -> str:
     lines.append("")
     lines.append("## Notes")
     lines.append("")
-    lines.append("- This packet is generated from audit output and is technical tooling, not legal advice.")
-    lines.append("- Verify dates, amounts, notice receipt, and eligibility before sending any dispute.")
-    lines.append("- Do not include raw PII in exported packets; use tokenized/redacted records only.")
+    lines.append(
+        "- This packet is generated from audit output and is technical tooling, not legal advice."
+    )
+    lines.append(
+        "- Verify dates, amounts, notice receipt, and eligibility before sending any dispute."
+    )
+    lines.append(
+        "- Do not include raw PII in exported packets; use tokenized/redacted records only."
+    )
     lines.append("")
     return "\n".join(lines)
 
@@ -208,22 +236,44 @@ def render_checklist(claim: dict[str, Any]) -> str:
     core = [
         ("Audit summary/report (this packet)", True),
         ("Itemized bill / EOB / denial letter copy", False),
-        ("Good Faith Estimate (if applicable)", "GFE" in " ".join(rule_ids) or "MPFS_FMV_VARIANCE" in rule_ids),
+        (
+            "Good Faith Estimate (if applicable)",
+            "GFE" in " ".join(rule_ids) or "MPFS_FMV_VARIANCE" in rule_ids,
+        ),
         ("Proof of mailing / submission receipt", False),
     ]
     for label, include in core:
         mark = "x" if include is True else " "
-        note = " (recommended by findings)" if include not in (True, False) and include else ""
+        note = (
+            " (recommended by findings)"
+            if include not in (True, False) and include
+            else ""
+        )
         lines.append(f"- [{mark}] {label}{note}")
     lines.append("")
     lines.append("## Rule-specific attachments")
     lines.append("")
     rule_hints = [
-        ("PA-SOL-5525", "Timeline showing service/charge dates and last activity (PA 4-year SOL)."),
-        ("FDCPA-1692G-B", "Validation notice, envelope/receipt date, and written dispute draft."),
-        ("FCEUA-COLLECTOR-TRACK-B", "Collector identity/licensing notes and PA FCEUA track evidence."),
-        ("NSA-45CFR149.410", "EOB showing cost-sharing, network status, and emergency/ancillary context."),
-        ("IRC-501R-ECA", "FAP application/status and ECA timeline for 501(r) facility."),
+        (
+            "PA-SOL-5525",
+            "Timeline showing service/charge dates and last activity (PA 4-year SOL).",
+        ),
+        (
+            "FDCPA-1692G-B",
+            "Validation notice, envelope/receipt date, and written dispute draft.",
+        ),
+        (
+            "FCEUA-COLLECTOR-TRACK-B",
+            "Collector identity/licensing notes and PA FCEUA track evidence.",
+        ),
+        (
+            "NSA-45CFR149.410",
+            "EOB showing cost-sharing, network status, and emergency/ancillary context.",
+        ),
+        (
+            "IRC-501R-ECA",
+            "FAP application/status and ECA timeline for 501(r) facility.",
+        ),
         ("MPFS_FMV_VARIANCE", "GFE/final bill comparison and FMV calculation support."),
     ]
     seen_any = False
@@ -236,7 +286,9 @@ def render_checklist(claim: dict[str, Any]) -> str:
     lines.append("")
     lines.append("## Before sending")
     lines.append("")
-    lines.append("- [ ] Confirm names/addresses/dates on the letter to be sent (not stored in this packet).")
+    lines.append(
+        "- [ ] Confirm names/addresses/dates on the letter to be sent (not stored in this packet)."
+    )
     lines.append("- [ ] Confirm the correct recipient and mailing/submission method.")
     lines.append("- [ ] Keep copies of everything sent.")
     lines.append("")
@@ -268,7 +320,11 @@ def write_dispute_packet(
 ) -> Path:
     out_root = Path(out_root)
     _enforce_dir_mode_0700(out_root)
-    claim = packet.get("source_claim") if isinstance(packet.get("source_claim"), dict) else {}
+    claim = (
+        packet.get("source_claim")
+        if isinstance(packet.get("source_claim"), dict)
+        else {}
+    )
     claim_id = _safe_claim_id(claim or packet)
     packet_dir = out_root / claim_id
     _enforce_dir_mode_0700(packet_dir)
@@ -291,8 +347,12 @@ def write_dispute_packet(
 
     files: dict[str, bytes] = {
         "summary.json": _json_bytes(summary),
-        "report.md": (report_md + ("" if report_md.endswith("\n") else "\n")).encode("utf-8"),
-        "checklist.md": (checklist_md + ("" if checklist_md.endswith("\n") else "\n")).encode("utf-8"),
+        "report.md": (report_md + ("" if report_md.endswith("\n") else "\n")).encode(
+            "utf-8"
+        ),
+        "checklist.md": (
+            checklist_md + ("" if checklist_md.endswith("\n") else "\n")
+        ).encode("utf-8"),
     }
     manifest = {
         "packet_type": "keystone_dispute_packet_manifest",
@@ -317,7 +377,9 @@ EVIDENCE_DOCUMENT_ROLES = {"bill", "eob", "denial_letter", "correspondence", "ot
 
 
 def _canonical_bytes(payload: object) -> bytes:
-    return json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False).encode(
+        "utf-8"
+    )
 
 
 def file_sha256(path: str | Path) -> str:
@@ -395,11 +457,27 @@ def _load_claims_from_json(path: Path) -> list[dict[str, Any]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="Export per-claim dispute packet directories from audit JSON.")
-    p.add_argument("--input", "-i", required=True, help="Path to audit JSON (audit_report_cli --format json output) or claim JSON.")
-    p.add_argument("--out-dir", "-o", required=True, help="Output directory (created with mode 0700).")
-    p.add_argument("--as-of", default=date.today().isoformat(), help="As-of date (YYYY-MM-DD).")
-    p.add_argument("--force", action="store_true", help="Overwrite existing packet files.")
+    p = argparse.ArgumentParser(
+        description="Export per-claim dispute packet directories from audit JSON."
+    )
+    p.add_argument(
+        "--input",
+        "-i",
+        required=True,
+        help="Path to audit JSON (audit_report_cli --format json output) or claim JSON.",
+    )
+    p.add_argument(
+        "--out-dir",
+        "-o",
+        required=True,
+        help="Output directory (created with mode 0700).",
+    )
+    p.add_argument(
+        "--as-of", default=date.today().isoformat(), help="As-of date (YYYY-MM-DD)."
+    )
+    p.add_argument(
+        "--force", action="store_true", help="Overwrite existing packet files."
+    )
     args = p.parse_args(argv)
 
     in_path = Path(args.input)
@@ -417,7 +495,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             packet = build_claim_packet(claim, as_of=args.as_of)
             packet_dir = write_dispute_packet(packet, out_root, force=args.force)
             written.append(str(packet_dir))
-        print(json.dumps({"ok": True, "packets_written": len(written), "out_dir": str(out_root), "paths": written}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "packets_written": len(written),
+                    "out_dir": str(out_root),
+                    "paths": written,
+                },
+                indent=2,
+            )
+        )
         return 0
     except PacketExportError as e:
         print(f"error: {e}", file=os.sys.stderr)

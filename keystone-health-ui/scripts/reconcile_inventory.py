@@ -17,7 +17,14 @@ import json
 import sys
 from pathlib import Path
 
-EXCLUDE_DIRS = {".git", "__pycache__", ".gradle", "build", "node_modules", ".pytest_cache"}
+EXCLUDE_DIRS = {
+    ".git",
+    "__pycache__",
+    ".gradle",
+    "build",
+    "node_modules",
+    ".pytest_cache",
+}
 MAX_FILE_BYTES = 4 * 1024 * 1024
 
 
@@ -124,9 +131,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"only in right: {report['only_right'] or 'none'}")
         print(f"content differs: {report['differing'] or 'none'}")
         for diff in report["symbol_diffs"]:
-            print(f"symbols {diff['path']}: -left {diff['only_left']} +right {diff['only_right']}")
+            print(
+                f"symbols {diff['path']}: -left {diff['only_left']} +right {diff['only_right']}"
+            )
 
-    identical = not (report["only_left"] or report["only_right"] or report["differing"] or report["symbol_diffs"])
+    identical = not (
+        report["only_left"]
+        or report["only_right"]
+        or report["differing"]
+        or report["symbol_diffs"]
+    )
     return 0 if identical else 2
 
 

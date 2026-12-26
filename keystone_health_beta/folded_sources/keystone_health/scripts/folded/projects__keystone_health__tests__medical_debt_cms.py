@@ -4,17 +4,17 @@ pytest unit tests for medical_debt_cms.py
 Note: This is a mock test; actual integration requires a live webhook URL.
 """
 
-import pytest
-from unittest.mock import patch, Mock
-import json
 import datetime as dt
+from unittest.mock import Mock
+
+import pytest
 from medical_debt_cms import (
-    load_debts,
-    classify_risk,
-    build_payload,
     _idempotency_key,
+    build_payload,
+    classify_risk,
     current_date,
 )
+
 
 @pytest.fixture
 def sample_debts() -> list[dict]:
@@ -46,23 +46,31 @@ def sample_debts() -> list[dict]:
         },
     ]
 
+
 @pytest.fixture
 def mock_session() -> Mock:
     mock = Mock(spec=requests.Session)
     mock.post.return_value = Mock(status_code=200, text='{"ok":true}')
     return mock
 
-@pytest.mark.parametrize("debt_item,expected_tier", [
-    (sample_debts[0], "RED"),
-    (sample_debts[1], "RED"),
-    (sample_debts[2], "YELLOW"),
-])
+
+@pytest.mark.parametrize(
+    "debt_item,expected_tier",
+    [
+        (sample_debts[0], "RED"),
+        (sample_debts[1], "RED"),
+        (sample_debts[2], "YELLOW"),
+    ],
+)
 def test_classify_risk(debt_item: dict, expected_tier: str):
     assert classify_risk(debt_item) == expected_tier
 
+
 def test_build_payload(mock_session: Mock):
     item = sample_debts[0]
-    key = _idempotency_key(item["account_id"], item["violation_type"], item["action_deadline"])
+    key = _idempotency_key(
+        item["account_id"], item["violation_type"], item["action_deadline"]
+    )
     expected_payload = {
         "account_id": redact_account_id(item["account_id"]),
         "document_id": redact_account_id(item["document_id"]),
@@ -81,6 +89,7 @@ def test_build_payload(mock_session: Mock):
         status=item["status"],
     )
     assert payload == expected_payload
+
 
 def test_current_date():
     now = current_date()

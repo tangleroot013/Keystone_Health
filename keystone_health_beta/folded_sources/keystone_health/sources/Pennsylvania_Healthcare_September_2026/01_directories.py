@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Creates the complete directory skeleton and privacy gitignore (idempotent)."""
+
 from pathlib import Path
 
 DIRS = [
-    "audit", "data", "data/public", "data/private",
-    "docs", "docs/figures", "tests", "tests/fixtures",
-    ".github/workflows", "scripts",
+    "audit",
+    "data",
+    "data/public",
+    "data/private",
+    "docs",
+    "docs/figures",
+    "tests",
+    "tests/fixtures",
+    ".github/workflows",
+    "scripts",
 ]
 
 

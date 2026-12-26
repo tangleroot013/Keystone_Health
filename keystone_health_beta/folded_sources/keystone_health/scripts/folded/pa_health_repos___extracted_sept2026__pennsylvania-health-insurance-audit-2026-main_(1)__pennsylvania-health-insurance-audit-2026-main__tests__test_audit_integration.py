@@ -4,6 +4,7 @@ Integration tests for the Pennsylvania Health Insurance Audit.
 Verifies anomaly export and rating-area aggregation logic against
 isolated temp-directory fixtures (no reliance on real project data).
 """
+
 import csv
 import importlib.util
 import json
@@ -19,6 +20,7 @@ spec = importlib.util.spec_from_file_location("audit_module", MODULE_PATH)
 audit_module = importlib.util.module_from_spec(spec)
 sys.modules["audit_module"] = audit_module
 spec.loader.exec_module(audit_module)
+
 
 class BaseAuditTest(unittest.TestCase):
     def setUp(self):
@@ -45,7 +47,9 @@ class BaseAuditTest(unittest.TestCase):
         audit_module.APPROVED_RATES_FILE = self.data_dir / "approved_rates_2026.csv"
         audit_module.CROSSWALK_FILE = self.public_dir / "pa_county_fips_crosswalk.json"
         audit_module.REPORT_FILE = self.private_dir / "audit_anomalies_2026.csv"
-        audit_module.AGGREGATE_REPORT_FILE = self.private_dir / "audit_aggregates_2026.csv"
+        audit_module.AGGREGATE_REPORT_FILE = (
+            self.private_dir / "audit_aggregates_2026.csv"
+        )
 
     def tearDown(self):
         for key, value in self._orig.items():
@@ -55,6 +59,7 @@ class BaseAuditTest(unittest.TestCase):
     def write_rates(self, content: str):
         with open(audit_module.APPROVED_RATES_FILE, "w", encoding="utf-8") as f:
             f.write(content)
+
 
 class TestAnomalyExporter(BaseAuditTest):
     def test_missing_county_is_logged_as_anomaly(self):
@@ -86,7 +91,7 @@ class TestAnomalyExporter(BaseAuditTest):
     def test_currency_and_percent_formatted_rates_are_sanitized(self):
         self.write_rates(
             "county,rate,age,plan_type\n"
-            "Allegheny,\"$1,200.00\",30,Platinum\n"
+            'Allegheny,"$1,200.00",30,Platinum\n'
             "Cameron,18.6%,40,Silver\n"
         )
         result = audit_module.run_audit()
@@ -94,7 +99,9 @@ class TestAnomalyExporter(BaseAuditTest):
         self.assertEqual(result.valid_records, 2)
 
     def test_invalid_rate_is_logged_as_anomaly(self):
-        self.write_rates("county,rate,age,plan_type\nAllegheny,not-a-number,30,Platinum\n")
+        self.write_rates(
+            "county,rate,age,plan_type\nAllegheny,not-a-number,30,Platinum\n"
+        )
         result = audit_module.run_audit()
         self.assertEqual(result.invalid_rates, 1)
         self.assertEqual(result.valid_records, 0)
@@ -103,6 +110,7 @@ class TestAnomalyExporter(BaseAuditTest):
         self.write_rates("county,rate,age,plan_type\nAllegheny,100,30,Platinum\n")
         audit_module.run_audit()
         self.assertFalse(audit_module.REPORT_FILE.exists())
+
 
 class TestRatingAreaAggregation(BaseAuditTest):
     def test_weighted_average_per_area_unweighted_default(self):
@@ -152,6 +160,7 @@ class TestRatingAreaAggregation(BaseAuditTest):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows["1"]["total_records"], "1")
 
+
 class TestEdgeCases(BaseAuditTest):
     def test_bom_encoded_csv_is_read_correctly(self):
         # utf-8-sig must strip a leading BOM instead of corrupting the first header
@@ -163,7 +172,9 @@ class TestEdgeCases(BaseAuditTest):
         self.assertEqual(result.valid_records, 1)
 
     def test_missing_required_column_aborts_via_sys_exit(self):
-        self.write_rates("county,age,plan_type\nAllegheny,30,Platinum\n")  # no 'rate' column
+        self.write_rates(
+            "county,age,plan_type\nAllegheny,30,Platinum\n"
+        )  # no 'rate' column
         with self.assertRaises(audit_module.AuditSchemaError) as ctx:
             audit_module.run_audit()
         self.assertIn("rate", str(ctx.exception))
@@ -205,12 +216,15 @@ class TestEdgeCases(BaseAuditTest):
         self.assertEqual(result.valid_records, 1)
 
     def test_embedded_comma_in_quoted_rate_field_is_sanitized(self):
-        self.write_rates('county,rate,age,plan_type\nAllegheny,"1,234.56",30,Platinum\n')
+        self.write_rates(
+            'county,rate,age,plan_type\nAllegheny,"1,234.56",30,Platinum\n'
+        )
         result = audit_module.run_audit()
         self.assertEqual(result.valid_records, 1)
         with open(audit_module.AGGREGATE_REPORT_FILE, "r") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(rows[0]["weighted_avg_rate"], "1234.5600")
+
 
 if __name__ == "__main__":
     unittest.main()

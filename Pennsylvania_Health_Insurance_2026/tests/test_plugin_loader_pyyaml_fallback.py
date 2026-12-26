@@ -19,8 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from src.plugin_loader import ConfigValidationError, ExtendedSolRule, YAMLPluginLoader
+from src.plugin_loader import ConfigValidationError, ExtendedSolRule
 
 
 def _load_plugin_loader_without_yaml(monkeypatch: pytest.MonkeyPatch) -> Any:

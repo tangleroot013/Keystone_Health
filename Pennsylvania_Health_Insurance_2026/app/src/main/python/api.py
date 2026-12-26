@@ -5,6 +5,7 @@ def health_check():
     backends = []
     try:
         from src.crypto_boundary import probe_backends
+
         backends = probe_backends()
     except Exception:
         backends = ["pending-engine-cutover"]

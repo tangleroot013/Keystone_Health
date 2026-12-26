@@ -15,7 +15,9 @@ from ..text_security import detect_homoglyphs, rationale_is_vague
     description="Detects non-Latin homoglyph spoofing (Cyrillic/Greek/Armenian/Georgian) and vague denial rationales",
     order=28,
 )
-def evaluate_denial_rationale(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFinding]:
+def evaluate_denial_rationale(
+    claim: SanitizedClaim, config: dict[str, Any]
+) -> list[AuditFinding]:
     """Audit denial_rationale_text for homoglyph spoofing and vague placeholders."""
     text = (claim.denial_rationale_text or "").strip()
     if not text:

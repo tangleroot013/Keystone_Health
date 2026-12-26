@@ -44,7 +44,8 @@ def verify(repo_root: Path) -> dict[str, object]:
     mismatched: list[str] = []
 
     pairs: list[tuple[str, object]] = (
-        list(files.items()) if isinstance(files, dict)
+        list(files.items())
+        if isinstance(files, dict)
         else [(str(e.get("path")), e) for e in files if isinstance(e, dict)]
     )
     for rel, entry in pairs:
@@ -57,6 +58,8 @@ def verify(repo_root: Path) -> dict[str, object]:
         else:
             addon_entries[str(rel)] = {"sha256": rec, "intact": True}
 
-    return {"manifest_digest_ok": manifest_ok,
-            "addon_files_checked": len(addon_entries) + len(mismatched),
-            "mismatched": mismatched}
+    return {
+        "manifest_digest_ok": manifest_ok,
+        "addon_files_checked": len(addon_entries) + len(mismatched),
+        "mismatched": mismatched,
+    }

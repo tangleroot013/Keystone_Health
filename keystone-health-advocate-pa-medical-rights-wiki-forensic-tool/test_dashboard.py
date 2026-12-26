@@ -2,6 +2,7 @@
     python3 -m unittest discover -s tests -v
     python3 -m pytest tests -v
 Set TMU_DASH_DIR if dashboard.py does not live one level above tests/."""
+
 import contextlib
 import io
 import os
@@ -12,17 +13,29 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, os.environ.get("TMU_DASH_DIR")
-                or str(Path(__file__).resolve().parent.parent))
-import dashboard as d  # noqa: E402
+sys.path.insert(
+    0, os.environ.get("TMU_DASH_DIR") or str(Path(__file__).resolve().parent.parent)
+)
+import dashboard as d
 
 TOKEN = "t" * 24
 
 
 class HelperTests(unittest.TestCase):
     def test_safe_name_rejects_untrusted(self):
-        bad = ["", None, "../etc/passwd", "a/b", "..", ".hidden", "a b",
-               "x" * 200, "a\\b", "a\x00b", "/abs"]
+        bad = [
+            "",
+            None,
+            "../etc/passwd",
+            "a/b",
+            "..",
+            ".hidden",
+            "a b",
+            "x" * 200,
+            "a\\b",
+            "a\x00b",
+            "/abs",
+        ]
         for raw in bad:
             with self.subTest(raw=raw):
                 self.assertIsNone(d.safe_name(raw))
@@ -77,8 +90,9 @@ class AppBase(unittest.TestCase):
         self.master.write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$TM_TEST_MARKER"\n')
         self.master.chmod(0o755)
         os.environ["TM_TEST_MARKER"] = str(self.marker)
-        self.app = d.create_app(storage=self.root, token=self.token,
-                                master_bin=self.master)
+        self.app = d.create_app(
+            storage=self.root, token=self.token, master_bin=self.master
+        )
         self.c = self.app.test_client()
         (self.root / "dags" / "nightly.json").write_text("{}")
 
@@ -111,11 +125,15 @@ class AppBase(unittest.TestCase):
 class AuthTests(AppBase):
     def test_token_required_on_api(self):
         self.assertEqual(self.c.get("/api/dags").status_code, 401)
-        self.assertEqual(self.c.get("/api/dags", headers={"X-TM-Token": "wrong"}).status_code, 401)
+        self.assertEqual(
+            self.c.get("/api/dags", headers={"X-TM-Token": "wrong"}).status_code, 401
+        )
         self.assertEqual(self.c.get("/api/dags", headers=self.auth()).status_code, 200)
 
     def test_token_in_query_param_is_ignored(self):
-        self.assertEqual(self.c.get("/api/dags", query_string={"token": TOKEN}).status_code, 401)
+        self.assertEqual(
+            self.c.get("/api/dags", query_string={"token": TOKEN}).status_code, 401
+        )
 
     def test_non_ascii_token_header_does_not_crash(self):
         r = self.c.get("/api/dags", headers={"X-TM-Token": "t\u00e9st"})
@@ -124,7 +142,9 @@ class AuthTests(AppBase):
     def test_logs_endpoint_requires_token(self):
         (self.root / "logs" / "master.log").write_text("hi")
         self.assertEqual(self.c.get("/logs/master.log").status_code, 401)
-        self.assertEqual(self.c.get("/logs/master.log", headers=self.auth()).status_code, 200)
+        self.assertEqual(
+            self.c.get("/logs/master.log", headers=self.auth()).status_code, 200
+        )
 
     def test_index_is_public_and_hardened(self):
         r = self.c.get("/")
@@ -139,13 +159,17 @@ class AuthTests(AppBase):
         self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")
 
     def test_auth_disabled_when_no_token_configured(self):
-        c = d.create_app(storage=self.root, token="", master_bin=self.master).test_client()
+        c = d.create_app(
+            storage=self.root, token="", master_bin=self.master
+        ).test_client()
         self.assertEqual(c.get("/api/dags").status_code, 200)
 
 
 class CsrfTests(AppBase):
     def test_post_without_csrf_rejected(self):
-        r = self.c.post("/api/run", query_string={"dag": "nightly.json"}, headers=self.auth())
+        r = self.c.post(
+            "/api/run", query_string={"dag": "nightly.json"}, headers=self.auth()
+        )
         self.assertEqual(r.status_code, 403)
         self.assertIsNone(self.wait_marker(0.3))
 
@@ -164,8 +188,14 @@ class CsrfTests(AppBase):
         self.assertEqual(r.status_code, 403)
 
     def test_csrf_from_other_process_rejected(self):
-        other = d.create_app(storage=self.root, token=self.token, master_bin=self.master)
-        tok = other.test_client().get("/api/csrf-token", headers=self.auth()).get_json()["csrf"]
+        other = d.create_app(
+            storage=self.root, token=self.token, master_bin=self.master
+        )
+        tok = (
+            other.test_client()
+            .get("/api/csrf-token", headers=self.auth())
+            .get_json()["csrf"]
+        )
         self.assertEqual(self.run_dag(**{"X-CSRF-Token": tok}).status_code, 403)
 
     def test_valid_run_spawns_master(self):
@@ -178,7 +208,9 @@ class CsrfTests(AppBase):
         self.assertEqual(self.run_dag(Origin="http://localhost").status_code, 202)
 
     def test_csrf_enforced_even_without_token_auth(self):
-        c = d.create_app(storage=self.root, token="", master_bin=self.master).test_client()
+        c = d.create_app(
+            storage=self.root, token="", master_bin=self.master
+        ).test_client()
         r = c.post("/api/run", query_string={"dag": "nightly.json"})
         self.assertEqual(r.status_code, 403)
 
@@ -211,9 +243,11 @@ class MainTests(unittest.TestCase):
         err = io.StringIO()
         base = {k: v for k, v in os.environ.items() if k != "TM_DASHBOARD_TOKEN"}
         base.update(env)
-        with mock.patch.dict(os.environ, base, clear=True), \
-                contextlib.redirect_stderr(err), \
-                mock.patch.object(d, "create_app") as ca:
+        with (
+            mock.patch.dict(os.environ, base, clear=True),
+            contextlib.redirect_stderr(err),
+            mock.patch.object(d, "create_app") as ca,
+        ):
             rc = d.main(argv)
         return rc, err.getvalue(), ca
 
@@ -224,14 +258,19 @@ class MainTests(unittest.TestCase):
         ca.assert_not_called()
 
     def test_refuses_short_token(self):
-        rc, _, _ = self.run_main(["--host", "127.0.0.1"], {"TM_DASHBOARD_TOKEN": "short"})
+        rc, _, _ = self.run_main(
+            ["--host", "127.0.0.1"], {"TM_DASHBOARD_TOKEN": "short"}
+        )
         self.assertEqual(rc, 2)
 
     def test_public_bind_with_token_starts(self):
-        rc, _, ca = self.run_main(["--host", "0.0.0.0", "--port", "5000"],
-                                  {"TM_DASHBOARD_TOKEN": TOKEN})
+        rc, _, ca = self.run_main(
+            ["--host", "0.0.0.0", "--port", "5000"], {"TM_DASHBOARD_TOKEN": TOKEN}
+        )
         self.assertEqual(rc, 0)
-        ca.return_value.run.assert_called_once_with(host="0.0.0.0", port=5000, threaded=True)
+        ca.return_value.run.assert_called_once_with(
+            host="0.0.0.0", port=5000, threaded=True
+        )
 
     def test_loopback_without_token_starts(self):
         rc, _, _ = self.run_main(["--port", "5001"], {})

@@ -13,7 +13,9 @@ from typing import Any
 class PIIScrubber:
     """Pseudonymizes identifiers using a secret key from env or a 0600 salt file."""
 
-    def __init__(self, secret: bytes | str | None = None, salt_path: Path | None = None) -> None:
+    def __init__(
+        self, secret: bytes | str | None = None, salt_path: Path | None = None
+    ) -> None:
         if isinstance(secret, bytes):
             self._key = secret
         elif isinstance(secret, str) and secret:
@@ -45,14 +47,21 @@ class PIIScrubber:
 
     def token(self, raw_value: str, namespace: str = "acct") -> str:
         """Return a deterministic salted HMAC-SHA256 token."""
-        payload = f"{namespace}:{raw_value.strip()}".encode("utf-8")
+        payload = f"{namespace}:{raw_value.strip()}".encode()
         digest = hmac.new(self._key, payload, hashlib.sha256).hexdigest()[:16]
         return f"{namespace}_{digest}"
 
     def scrub_record(self, record: dict[str, Any]) -> dict[str, Any]:
         """Return a shallow copy with sensitive identifier fields replaced by HMAC tokens."""
         scrubbed = dict(record)
-        for field_name in ("patient_name", "member_id", "account_id", "ssn", "dob", "address"):
+        for field_name in (
+            "patient_name",
+            "member_id",
+            "account_id",
+            "ssn",
+            "dob",
+            "address",
+        ):
             val = scrubbed.get(field_name)
             if isinstance(val, str) and val.strip():
                 scrubbed[field_name] = self.token(val, namespace=field_name)

@@ -23,7 +23,9 @@ from med_audit.telemetry import TelemetryStore
 
 class TestStrategicAndTelemetry(unittest.TestCase):
     def test_strategic_score_and_pr204_no_abn(self) -> None:
-        res = strategic_score("CO-50", "N130", abn_on_file=True, denial_rationale_text="OTHER")
+        res = strategic_score(
+            "CO-50", "N130", abn_on_file=True, denial_rationale_text="OTHER"
+        )
         self.assertEqual(res["score"], 5)  # +2 pair +1 N130 +2 vague
 
         oa99 = strategic_score("OA-99", "N130")
@@ -57,7 +59,9 @@ class TestStrategicAndTelemetry(unittest.TestCase):
         report, _ = engine.audit(raw)
         ids = {f.rule_id for f in report.findings}
         self.assertIn("SOL_MANUAL_REVIEW_PAYMENT_ACK", ids)
-        self.assertNotIn("pa_sol_time_barred_debt", ids)  # 60-day tolling keeps it within SOL
+        self.assertNotIn(
+            "pa_sol_time_barred_debt", ids
+        )  # 60-day tolling keeps it within SOL
 
     def test_mpfs_three_tier_classification(self) -> None:
         engine = ForensicAuditEngine()
@@ -83,7 +87,9 @@ class TestStrategicAndTelemetry(unittest.TestCase):
                 demanded_amount=Decimal("125.00"),
             )
         )
-        self.assertIn("variance_mpfs_potential_audit", {f.rule_id for f in r_mid.findings})
+        self.assertIn(
+            "variance_mpfs_potential_audit", {f.rule_id for f in r_mid.findings}
+        )
 
         # Critical Overcharge (>40%)
         r_high, _ = engine.audit(
@@ -95,7 +101,9 @@ class TestStrategicAndTelemetry(unittest.TestCase):
                 demanded_amount=Decimal("160.00"),
             )
         )
-        self.assertIn("variance_mpfs_critical_overcharge", {f.rule_id for f in r_high.findings})
+        self.assertIn(
+            "variance_mpfs_critical_overcharge", {f.rule_id for f in r_high.findings}
+        )
 
     def test_telemetry_opt_in_permissions_and_k_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

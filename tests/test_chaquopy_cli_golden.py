@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from src.audit_engine import AuditEngine
 from src.audit_types import ClaimRecord, ClaimStatus, CollectorType, NetworkStatus
 

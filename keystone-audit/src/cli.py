@@ -20,7 +20,12 @@ from datetime import date
 from pathlib import Path
 
 from audit_engine import AuditConfig, AuditEngine, Severity
-from schema import ClaimRecord, PiiKeyError, PiiSanitizer, SchemaError, load_key_from_env
+from schema import (
+    ClaimRecord,
+    PiiKeyError,
+    PiiSanitizer,
+    SchemaError,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:

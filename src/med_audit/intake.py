@@ -9,8 +9,8 @@ from datetime import date
 from typing import Any
 
 from .models import (
-    RawClaimInput,
     ZERO,
+    RawClaimInput,
     parse_iso_date,
     to_bool,
     to_decimal,
@@ -79,16 +79,22 @@ def claim_from_mapping(data: dict[str, Any], index: int = 1) -> RawClaimInput:
         service_category=service_cat,
         date_of_service=parse_iso_date(norm.get("date_of_service")),
         first_discharge_bill_date=parse_iso_date(norm.get("first_discharge_bill_date")),
-        last_payment_or_default_date=parse_iso_date(norm.get("last_payment_or_default_date")),
+        last_payment_or_default_date=parse_iso_date(
+            norm.get("last_payment_or_default_date")
+        ),
         initial_collection_contact_date=parse_iso_date(
             norm.get("initial_collection_contact_date")
         ),
-        validation_notice_sent_date=parse_iso_date(norm.get("validation_notice_sent_date")),
+        validation_notice_sent_date=parse_iso_date(
+            norm.get("validation_notice_sent_date")
+        ),
         written_dispute_sent_date=parse_iso_date(norm.get("written_dispute_sent_date")),
         fap_application_date=parse_iso_date(norm.get("fap_application_date")),
         eca_initiated_date=parse_iso_date(norm.get("eca_initiated_date")),
         eca_prior_notice_date=parse_iso_date(norm.get("eca_prior_notice_date")),
-        open_negotiation_start_date=parse_iso_date(norm.get("open_negotiation_start_date")),
+        open_negotiation_start_date=parse_iso_date(
+            norm.get("open_negotiation_start_date")
+        ),
         billed_amount=to_decimal(norm.get("billed_amount"), ZERO),
         allowed_or_qpa_amount=to_decimal(norm.get("allowed_or_qpa_amount"), ZERO),
         mpfs_benchmark_amount=to_decimal(norm.get("mpfs_benchmark_amount"), ZERO),
@@ -116,7 +122,9 @@ def claim_from_mapping(data: dict[str, Any], index: int = 1) -> RawClaimInput:
         fap_policy_disclosed=to_bool(norm.get("fap_policy_disclosed"), True),
         qpa_disclosed=to_bool(norm.get("qpa_disclosed"), True),
         notice_and_consent_signed=to_bool(norm.get("notice_and_consent_signed"), False),
-        notice_and_consent_voluntary=to_bool(norm.get("notice_and_consent_voluntary"), True),
+        notice_and_consent_voluntary=to_bool(
+            norm.get("notice_and_consent_voluntary"), True
+        ),
         notice_and_consent_hours_prior=to_int(
             norm.get("notice_and_consent_hours_prior"), 72
         ),
@@ -130,17 +138,23 @@ def claim_from_mapping(data: dict[str, Any], index: int = 1) -> RawClaimInput:
         carc_code=get_str("carc_code").upper(),
         rarc_code=get_str("rarc_code").upper(),
         denial_notice_date=parse_iso_date(norm.get("denial_notice_date")),
-        internal_appeal_denied_date=parse_iso_date(norm.get("internal_appeal_denied_date")),
+        internal_appeal_denied_date=parse_iso_date(
+            norm.get("internal_appeal_denied_date")
+        ),
         medical_necessity_criteria_cited=to_bool(
             norm.get("medical_necessity_criteria_cited"), True
         ),
         erisa_plan_status=erisa_status,
-        wage_garnishment_threatened=to_bool(norm.get("wage_garnishment_threatened"), False),
+        wage_garnishment_threatened=to_bool(
+            norm.get("wage_garnishment_threatened"), False
+        ),
         denial_rationale_text=get_str("denial_rationale_text"),
         abn_on_file=to_bool(norm.get("abn_on_file"), True),
         cpt_code=get_str("cpt_code").upper(),
         sol_tolling_days=to_int(norm.get("sol_tolling_days"), 0),
-        post_default_payment_or_ack=to_bool(norm.get("post_default_payment_or_ack"), False),
+        post_default_payment_or_ack=to_bool(
+            norm.get("post_default_payment_or_ack"), False
+        ),
         notes=get_str("notes"),
     )
 
@@ -156,7 +170,9 @@ def parse_json_claims(payload: str) -> list[RawClaimInput]:
     elif isinstance(parsed, list):
         items = parsed
     else:
-        raise ValueError("JSON input must be an object, a list of objects, or {'claims': [...]}")
+        raise ValueError(
+            "JSON input must be an object, a list of objects, or {'claims': [...]}"
+        )
 
     return [claim_from_mapping(item, idx + 1) for idx, item in enumerate(items)]
 

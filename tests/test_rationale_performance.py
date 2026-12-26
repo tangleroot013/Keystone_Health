@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import time
 import unittest
-from typing import Any
 
 from src.carc_rule_layer import _evaluate_claim_findings, extract_rationale_signals
 
@@ -34,29 +33,35 @@ class RationaleLinearTimePerformanceTestCase(unittest.TestCase):
         large_rationale = unit_text * 2000
 
         # Warm-up pass
-        _ = _evaluate_claim_findings({
-            "claim_id": "CLM-PERF-SMALL",
-            "service_date": "2025-05-15",
-            "carc_codes": ["45", "2"],
-            "rationale_text": small_rationale,
-        })
+        _ = _evaluate_claim_findings(
+            {
+                "claim_id": "CLM-PERF-SMALL",
+                "service_date": "2025-05-15",
+                "carc_codes": ["45", "2"],
+                "rationale_text": small_rationale,
+            }
+        )
 
         t0 = time.perf_counter()
-        small_findings = _evaluate_claim_findings({
-            "claim_id": "CLM-PERF-SMALL",
-            "service_date": "2025-05-15",
-            "carc_codes": ["45", "2"],
-            "rationale_text": small_rationale,
-        })
+        small_findings = _evaluate_claim_findings(
+            {
+                "claim_id": "CLM-PERF-SMALL",
+                "service_date": "2025-05-15",
+                "carc_codes": ["45", "2"],
+                "rationale_text": small_rationale,
+            }
+        )
         small_dt = max(time.perf_counter() - t0, 1e-6)
 
         t1 = time.perf_counter()
-        large_findings = _evaluate_claim_findings({
-            "claim_id": "CLM-PERF-LARGE",
-            "service_date": "2025-05-15",
-            "carc_codes": ["45", "2"],
-            "rationale_text": large_rationale,
-        })
+        large_findings = _evaluate_claim_findings(
+            {
+                "claim_id": "CLM-PERF-LARGE",
+                "service_date": "2025-05-15",
+                "carc_codes": ["45", "2"],
+                "rationale_text": large_rationale,
+            }
+        )
         large_dt = time.perf_counter() - t1
 
         self.assertEqual(small_findings, large_findings)

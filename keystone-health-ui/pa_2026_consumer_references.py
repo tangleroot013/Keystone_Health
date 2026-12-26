@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -106,7 +106,7 @@ def build_default_entries() -> list[ConsumerReferenceEntry]:
                 "Verifique que el centro de tratamiento tenga licencia estatal.",
             ],
             summary="Updates SUD benefit definitions and clinical certification rules for "
-                    "inpatient detox, residential, and outpatient care.",
+            "inpatient detox, residential, and outpatient care.",
             domain="health_insurance_benefits",
         ),
         ConsumerReferenceEntry(
@@ -120,7 +120,7 @@ def build_default_entries() -> list[ConsumerReferenceEntry]:
             what_it_does_en=(
                 "Phases out intentionally added DEHP (a chemical plasticizer) from intravenous "
                 "(IV) solution containers and IV tubing used in medical care, while separately "
-                "phasing out PFAS (\"forever chemicals\") in Class B firefighting foam and "
+                'phasing out PFAS ("forever chemicals") in Class B firefighting foam and '
                 "requiring PFAS labels on firefighter protective gear."
             ),
             what_it_does_es=(
@@ -163,7 +163,7 @@ def build_default_entries() -> list[ConsumerReferenceEntry]:
                 "DEHP durante el período de transición.",
             ],
             summary="Phases out DEHP in IV bags/tubing and restricts PFAS in Class B "
-                    "firefighting foam and gear.",
+            "firefighting foam and gear.",
             domain="medical_devices_and_environment",
         ),
         ConsumerReferenceEntry(
@@ -219,7 +219,7 @@ def build_default_entries() -> list[ConsumerReferenceEntry]:
                 "Seguros de Pensilvania.",
             ],
             summary="Expands $0 cost-sharing for diagnostic and supplemental breast imaging "
-                    "under state-regulated health plans.",
+            "under state-regulated health plans.",
             domain="health_insurance_benefits",
         ),
     ]
@@ -242,9 +242,15 @@ def validate_registry(entries: list[ConsumerReferenceEntry]) -> list[str]:
     return errors
 
 
-def export_registry_json(entries: list[ConsumerReferenceEntry], output_path: Path) -> None:
+def export_registry_json(
+    entries: list[ConsumerReferenceEntry], output_path: Path
+) -> None:
     """Export a list of ConsumerReferenceEntry objects to a JSON file."""
-    payload = {"jurisdiction": "PA", "session_year": 2026, "entries": [e.to_dict() for e in entries]}
+    payload = {
+        "jurisdiction": "PA",
+        "session_year": 2026,
+        "entries": [e.to_dict() for e in entries],
+    }
     output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 

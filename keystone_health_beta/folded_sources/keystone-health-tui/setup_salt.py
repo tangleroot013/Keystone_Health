@@ -3,10 +3,10 @@
 
 import argparse
 import os
-from pathlib import Path
 import secrets
 import sys
 import tempfile
+from pathlib import Path
 
 
 def provision_salt(workspace_dir: Path, force: bool = False) -> Path:

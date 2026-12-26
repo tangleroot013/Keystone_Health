@@ -156,7 +156,11 @@ class TestOverturnSchema(unittest.TestCase):
                 total_appeals=10,
                 resolved_appeals=10,
                 overturned_appeals=1,
-                strata={"issuer_id": "ISS-A", "carc_code": "CO-50", "claim_type": "outpatient"},
+                strata={
+                    "issuer_id": "ISS-A",
+                    "carc_code": "CO-50",
+                    "claim_type": "outpatient",
+                },
                 min_resolved_appeals_warning=10,
             ),
             build_overturn_record(
@@ -164,7 +168,11 @@ class TestOverturnSchema(unittest.TestCase):
                 total_appeals=20,
                 resolved_appeals=20,
                 overturned_appeals=5,
-                strata={"issuer_id": "ISS-B", "carc_code": "CO-50", "claim_type": "outpatient"},
+                strata={
+                    "issuer_id": "ISS-B",
+                    "carc_code": "CO-50",
+                    "claim_type": "outpatient",
+                },
                 min_resolved_appeals_warning=10,
             ),
             build_overturn_record(
@@ -172,7 +180,11 @@ class TestOverturnSchema(unittest.TestCase):
                 total_appeals=100,
                 resolved_appeals=100,
                 overturned_appeals=60,
-                strata={"issuer_id": "ISS-A", "carc_code": "CO-97", "claim_type": "inpatient"},
+                strata={
+                    "issuer_id": "ISS-A",
+                    "carc_code": "CO-97",
+                    "claim_type": "inpatient",
+                },
                 min_resolved_appeals_warning=10,
             ),
             build_overturn_record(
@@ -180,7 +192,11 @@ class TestOverturnSchema(unittest.TestCase):
                 total_appeals=10,
                 resolved_appeals=10,
                 overturned_appeals=8,
-                strata={"issuer_id": "ISS-B", "carc_code": "CO-97", "claim_type": "inpatient"},
+                strata={
+                    "issuer_id": "ISS-B",
+                    "carc_code": "CO-97",
+                    "claim_type": "inpatient",
+                },
                 min_resolved_appeals_warning=10,
             ),
             build_overturn_record(
@@ -227,9 +243,7 @@ class TestOverturnSchema(unittest.TestCase):
             {r["compare_dimension"] for r in reversals},
             {"issuer_id", "carc_code"},
         )
-        self.assertTrue(
-            all(r["min_resolved_appeals_applied"] == 10 for r in reversals)
-        )
+        self.assertTrue(all(r["min_resolved_appeals_applied"] == 10 for r in reversals))
 
         summary = build_summary_payload(
             generated_at="2026-12-13T12:49:00-05:00",
@@ -250,9 +264,7 @@ class TestOverturnSchema(unittest.TestCase):
         )
         validate_summary(summary)
         self.assertTrue(summary["simpsons_paradox"]["detected"])
-        self.assertEqual(
-            summary["simpsons_paradox"]["reversal_count"], len(reversals)
-        )
+        self.assertEqual(summary["simpsons_paradox"]["reversal_count"], len(reversals))
         self.assertGreaterEqual(
             summary["simpsons_paradox"]["reversals_by_dimension"]["issuer_id"], 1
         )

@@ -180,15 +180,11 @@ class PiiSanitizer:
         return f"PiiSanitizer(token_hex_length={self._token_hex_length})"
 
     @classmethod
-    def from_env(
-        cls, env_var: str = KEY_ENV_VAR, **kwargs: Any
-    ) -> PiiSanitizer:
+    def from_env(cls, env_var: str = KEY_ENV_VAR, **kwargs: Any) -> PiiSanitizer:
         return cls(load_key_from_env(env_var), **kwargs)
 
     @classmethod
-    def from_key_file(
-        cls, path: str | os.PathLike[str], **kwargs: Any
-    ) -> PiiSanitizer:
+    def from_key_file(cls, path: str | os.PathLike[str], **kwargs: Any) -> PiiSanitizer:
         return cls(load_key_from_file(path), **kwargs)
 
     def tokenize(self, field: str, value: str | None) -> PiiRef:
@@ -228,9 +224,7 @@ def _mapping(value: Any, path: str) -> Mapping[str, Any]:
     return value
 
 
-def _check_keys(
-    data: Mapping[str, Any], allowed: frozenset[str], path: str
-) -> None:
+def _check_keys(data: Mapping[str, Any], allowed: frozenset[str], path: str) -> None:
     unknown = sorted(str(key) for key in set(data) - allowed)
     if unknown:
         raise SchemaError(path, f"unknown field(s): {', '.join(unknown)}")
@@ -494,15 +488,9 @@ class PatientIdentity:
             name=_as_pii(
                 data.get("name"), f"{path}.name", sanitizer, field="patient.name"
             ),
-            dob=_as_pii(
-                data.get("dob"), f"{path}.dob", sanitizer, field="patient.dob"
-            ),
-            ssn=_as_pii(
-                data.get("ssn"), f"{path}.ssn", sanitizer, field="patient.ssn"
-            ),
-            mrn=_as_pii(
-                data.get("mrn"), f"{path}.mrn", sanitizer, field="patient.mrn"
-            ),
+            dob=_as_pii(data.get("dob"), f"{path}.dob", sanitizer, field="patient.dob"),
+            ssn=_as_pii(data.get("ssn"), f"{path}.ssn", sanitizer, field="patient.ssn"),
+            mrn=_as_pii(data.get("mrn"), f"{path}.mrn", sanitizer, field="patient.mrn"),
             address=_as_pii(
                 data.get("address"),
                 f"{path}.address",
@@ -728,9 +716,7 @@ class ServiceLine:
         data = _mapping(data, path)
         _check_keys(data, cls._KEYS, path)
         return cls(
-            cpt=_as_str(
-                data.get("cpt"), f"{path}.cpt", required=True, max_length=16
-            ),
+            cpt=_as_str(data.get("cpt"), f"{path}.cpt", required=True, max_length=16),
             modifier=_as_str(data.get("modifier"), f"{path}.modifier", max_length=8),
             description=_as_str(
                 data.get("description"), f"{path}.description", max_length=512
@@ -892,7 +878,10 @@ def to_safe_value(value: Any) -> Any:
     if isinstance(value, (tuple, list)):
         return [to_safe_value(item) for item in value]
     if is_dataclass(value) and not isinstance(value, type):
-        return {field.name: to_safe_value(getattr(value, field.name)) for field in fields(value)}
+        return {
+            field.name: to_safe_value(getattr(value, field.name))
+            for field in fields(value)
+        }
     return value
 
 

@@ -1,10 +1,10 @@
 import csv
-import json
 from pathlib import Path
+
 import pytest
 from bootstrap.pa_crosswalk_data import (
-    PA_RATING_AREA_MAP,
     EXPECTED_COUNTY_COUNT,
+    PA_RATING_AREA_MAP,
     VALID_RATING_AREAS,
 )
 
@@ -26,7 +26,9 @@ def test_crosswalk_csv_parity_if_present(tmp_path):
     """Assert county-for-county parity against rating_areas_2026.csv when present."""
     possible_csv_paths = [
         Path("data/rating_areas_2026.csv"),
-        Path("pa-audit-work/pennsylvania-health-insurance-audit-2026/data/rating_areas_2026.csv"),
+        Path(
+            "pa-audit-work/pennsylvania-health-insurance-audit-2026/data/rating_areas_2026.csv"
+        ),
     ]
 
     csv_path = next((p for p in possible_csv_paths if p.exists()), None)

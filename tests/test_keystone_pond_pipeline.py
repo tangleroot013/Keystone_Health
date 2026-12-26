@@ -73,12 +73,61 @@ class KeystonePondSuite(unittest.TestCase):
         raw_input = root / "raw/claims.jsonl"
 
         rows = [
-            {"claim_id": "CLM-1", "patient_id": "PT-1", "statute_domain": "FDCPA", "statute_ref": "15 U.S.C. 1692g", "billed_amount": "110.00", "benchmark_amount": "100.00", "collector_role": "third_party_agency", "notes": "Contact alice@example.com or 555-123-4567"},
-            {"claim_id": "CLM-2", "patient_id": "PT-2", "statute_domain": "NSA", "statute_ref": "42 U.S.C. 300gg-111", "billed_amount": "125.00", "benchmark_amount": "100.00", "service_category": "emergency", "qpa_decimal": "95.00"},
-            {"claim_id": "CLM-3", "patient_id": "PT-3", "statute_domain": "PA_5525A", "statute_ref": "42 Pa.C.S. 5525(a)", "billed_amount": "150.00", "benchmark_amount": "100.00", "service_date_iso": "2024-02-01", "accrual_date_iso": "2024-03-01"},
-            {"claim_id": "CLM-4", "patient_id": "PT-4", "statute_domain": "FCEUA", "statute_ref": "73 P.S. 2270.4", "billed_amount": "140.00", "benchmark_amount": "100.00"},
-            {"claim_id": "CLM-5", "patient_id": "PT-5", "statute_domain": "IRC_501R", "statute_ref": "26 U.S.C. 501(r)", "billed_amount": "200.00", "benchmark_amount": "100.00", "fap_screening_status": "not_documented"},
-            {"claim_id": "CLM-BAD-DEC", "patient_id": "PT-BAD", "statute_domain": "FDCPA", "statute_ref": "15 U.S.C. 1692g", "billed_amount": "NaN", "benchmark_amount": "100.00"},
+            {
+                "claim_id": "CLM-1",
+                "patient_id": "PT-1",
+                "statute_domain": "FDCPA",
+                "statute_ref": "15 U.S.C. 1692g",
+                "billed_amount": "110.00",
+                "benchmark_amount": "100.00",
+                "collector_role": "third_party_agency",
+                "notes": "Contact alice@example.com or 555-123-4567",
+            },
+            {
+                "claim_id": "CLM-2",
+                "patient_id": "PT-2",
+                "statute_domain": "NSA",
+                "statute_ref": "42 U.S.C. 300gg-111",
+                "billed_amount": "125.00",
+                "benchmark_amount": "100.00",
+                "service_category": "emergency",
+                "qpa_decimal": "95.00",
+            },
+            {
+                "claim_id": "CLM-3",
+                "patient_id": "PT-3",
+                "statute_domain": "PA_5525A",
+                "statute_ref": "42 Pa.C.S. 5525(a)",
+                "billed_amount": "150.00",
+                "benchmark_amount": "100.00",
+                "service_date_iso": "2024-02-01",
+                "accrual_date_iso": "2024-03-01",
+            },
+            {
+                "claim_id": "CLM-4",
+                "patient_id": "PT-4",
+                "statute_domain": "FCEUA",
+                "statute_ref": "73 P.S. 2270.4",
+                "billed_amount": "140.00",
+                "benchmark_amount": "100.00",
+            },
+            {
+                "claim_id": "CLM-5",
+                "patient_id": "PT-5",
+                "statute_domain": "IRC_501R",
+                "statute_ref": "26 U.S.C. 501(r)",
+                "billed_amount": "200.00",
+                "benchmark_amount": "100.00",
+                "fap_screening_status": "not_documented",
+            },
+            {
+                "claim_id": "CLM-BAD-DEC",
+                "patient_id": "PT-BAD",
+                "statute_domain": "FDCPA",
+                "statute_ref": "15 U.S.C. 1692g",
+                "billed_amount": "NaN",
+                "benchmark_amount": "100.00",
+            },
         ]
         raw_lines = [json.dumps(r) for r in rows] + ["{not-valid-json"]
         raw_input.write_text("\n".join(raw_lines) + "\n", encoding="utf-8")
@@ -88,7 +137,13 @@ class KeystonePondSuite(unittest.TestCase):
         self.assertTrue(manifest.is_file())
         self.assertTrue(self.pond_mod.verify_manifest(root))
 
-        ledger_rows = [json.loads(line) for line in (root / "curated_ledger/ledger.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        ledger_rows = [
+            json.loads(line)
+            for line in (root / "curated_ledger/ledger.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
         self.assertEqual(len(ledger_rows), 5)
         tiers = {r["statute_domain"]: r["variance_tier"] for r in ledger_rows}
         self.assertEqual(tiers["FDCPA"], "pass")
@@ -106,12 +161,20 @@ class KeystonePondSuite(unittest.TestCase):
         self.assertIn("not-valid-json", q_text)
         self.assertIn("invalid_decimal", q_text)
 
-        summary = json.loads((root / "public_pond/variance_summary.json").read_text(encoding="utf-8"))
+        summary = json.loads(
+            (root / "public_pond/variance_summary.json").read_text(encoding="utf-8")
+        )
         self.assertEqual(summary["total_records"], 5)
         self.assertFalse(summary["small_cell_suppressed"])
         self.assertIn("do not constitute legal", summary["disclaimer"].lower())
 
-        for zone in ("raw", "_quarantine", "curated_ledger", "public_pond", "manifests"):
+        for zone in (
+            "raw",
+            "_quarantine",
+            "curated_ledger",
+            "public_pond",
+            "manifests",
+        ):
             mode = stat.S_IMODE((root / zone).stat().st_mode)
             self.assertEqual(mode, 0o700, f"{zone} mode expected 0700, got {oct(mode)}")
         self.assertEqual(stat.S_IMODE(manifest.stat().st_mode), 0o600)
@@ -146,7 +209,11 @@ class KeystonePondSuite(unittest.TestCase):
         self.assertEqual(counts["accepted"], 1)
         self.assertEqual(counts["quarantined"], 3)
 
-        q_rows = [json.loads(line) for line in quarantine_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        q_rows = [
+            json.loads(line)
+            for line in quarantine_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
         reasons = " | ".join(r["reason"] for r in q_rows)
         self.assertIn("ssn", reasons.lower())
         self.assertIn("mrn", reasons.lower())
@@ -155,11 +222,23 @@ class KeystonePondSuite(unittest.TestCase):
     def test_small_cell_suppression_under_five(self) -> None:
         root = self._make_pond()
         (root / "raw/one.jsonl").write_text(
-            json.dumps({"claim_id": "ONLY-1", "patient_id": "P-1", "statute_domain": "FCEUA", "statute_ref": "73 P.S. 2270.4", "billed_amount": "120.00", "benchmark_amount": "100.00"}) + "\n",
+            json.dumps(
+                {
+                    "claim_id": "ONLY-1",
+                    "patient_id": "P-1",
+                    "statute_domain": "FCEUA",
+                    "statute_ref": "73 P.S. 2270.4",
+                    "billed_amount": "120.00",
+                    "benchmark_amount": "100.00",
+                }
+            )
+            + "\n",
             encoding="utf-8",
         )
         self.pond_mod.build_curated_and_marts(root, self._salt)
-        summary = json.loads((root / "public_pond/variance_summary.json").read_text(encoding="utf-8"))
+        summary = json.loads(
+            (root / "public_pond/variance_summary.json").read_text(encoding="utf-8")
+        )
         self.assertTrue(summary["small_cell_suppressed"])
         self.assertEqual(summary["tier_counts"], {})
 
@@ -202,11 +281,13 @@ class KeystonePondSuite(unittest.TestCase):
         self.pond_mod.build_curated_and_marts(root, salt_a)
         manifest_a = self.pond_mod.write_manifest(root)
         self.assertTrue(self.pond_mod.verify_manifest(root))
-        digest_a = __import__('hashlib').sha256(manifest_a.read_bytes()).hexdigest()
+        digest_a = __import__("hashlib").sha256(manifest_a.read_bytes()).hexdigest()
 
         ledger_a = [
             json.loads(line)
-            for line in (root / "curated_ledger/ledger.jsonl").read_text(encoding="utf-8").splitlines()
+            for line in (root / "curated_ledger/ledger.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
             if line.strip()
         ]
         self.assertEqual(len(ledger_a), 5)
@@ -214,19 +295,32 @@ class KeystonePondSuite(unittest.TestCase):
         env = dict(os.environ)
         env["KEYSTONE_HMAC_SALT"] = salt_b.decode("utf-8")
         proc = subprocess.run(
-            [sys.executable, str(SCAFFOLD_PATH), "--root", str(root), "--salt-env", "KEYSTONE_HMAC_SALT", "--verify"],
-            env=env, capture_output=True, text=True, check=False,
+            [
+                sys.executable,
+                str(SCAFFOLD_PATH),
+                "--root",
+                str(root),
+                "--salt-env",
+                "KEYSTONE_HMAC_SALT",
+                "--verify",
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         self.assertTrue(self.pond_mod.verify_manifest(root))
 
         manifest_b = root / "manifests/MANIFEST.sha256"
-        digest_b = __import__('hashlib').sha256(manifest_b.read_bytes()).hexdigest()
+        digest_b = __import__("hashlib").sha256(manifest_b.read_bytes()).hexdigest()
         self.assertNotEqual(digest_a, digest_b)
 
         ledger_b = [
             json.loads(line)
-            for line in (root / "curated_ledger/ledger.jsonl").read_text(encoding="utf-8").splitlines()
+            for line in (root / "curated_ledger/ledger.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
             if line.strip()
         ]
         self.assertEqual(len(ledger_b), 5)

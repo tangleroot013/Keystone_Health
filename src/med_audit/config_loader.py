@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "audit_rules.yaml"
+DEFAULT_CONFIG_PATH = (
+    Path(__file__).resolve().parents[2] / "config" / "audit_rules.yaml"
+)
 
 
 def _strip_comment(line: str) -> str:

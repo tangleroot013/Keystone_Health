@@ -62,7 +62,9 @@ class ManifestHygieneTests(unittest.TestCase):
 
     def test_entries_are_sorted_in_c_order(self):
         paths = [line[66:] for line in self.raw_lines]
-        expected = sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
+        expected = sorted(
+            paths, key=lambda path: path.encode("utf-8", "surrogateescape")
+        )
         self.assertEqual(expected, paths)
 
     def test_no_bytecode_or_cache_paths(self):
@@ -72,8 +74,14 @@ class ManifestHygieneTests(unittest.TestCase):
             self.assertFalse(path.endswith(".pyc"), path)
 
     def test_listed_files_exist(self):
-        missing = [line[66:] for line in self.raw_lines if not (REPO_ROOT / line[66:]).is_file()]
-        self.assertEqual([], missing[:10], f"{len(missing)} manifest entries missing on disk")
+        missing = [
+            line[66:]
+            for line in self.raw_lines
+            if not (REPO_ROOT / line[66:]).is_file()
+        ]
+        self.assertEqual(
+            [], missing[:10], f"{len(missing)} manifest entries missing on disk"
+        )
 
 
 if __name__ == "__main__":

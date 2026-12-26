@@ -61,7 +61,7 @@ def audit_claim_line(
 
 
 def _token(prefix: str, value: str, salt: str) -> str:
-    digest = hashlib.sha256(f"{salt}:{prefix}:{value}".encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha256(f"{salt}:{prefix}:{value}".encode()).hexdigest()[:12]
     return f"[{prefix}:{digest}]"
 
 

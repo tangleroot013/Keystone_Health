@@ -1,4 +1,5 @@
 """Tests for src/refresh_check.py: retry behavior against a local fake server, and comparison outcomes."""
+
 import json
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-import refresh_check as rc  # noqa: E402
+import refresh_check as rc
 
 DS = json.loads((ROOT / "data" / "pa_ra_validated_dataset.json").read_text())
 
@@ -53,8 +54,11 @@ class Server:
 
 
 def page(mutate=None):
-    body = " ".join(f"{e['name']} {e['req27']:.2f}% {e['app27']:.2f}% 1.00% filler text to make the page long enough " * 2
-                    for e in DS["individual"] + DS["small_group"])
+    body = " ".join(
+        f"{e['name']} {e['req27']:.2f}% {e['app27']:.2f}% 1.00% filler text to make the page long enough "
+        * 2
+        for e in DS["individual"] + DS["small_group"]
+    )
     return mutate(body) if mutate else body
 
 
@@ -63,7 +67,9 @@ class TestFetch(unittest.TestCase):
         srv, sleeps = Server(script), []
         try:
             try:
-                out = rc.fetch(srv.url, timeout=kw.pop("timeout", 5), sleep=sleeps.append, **kw)
+                out = rc.fetch(
+                    srv.url, timeout=kw.pop("timeout", 5), sleep=sleeps.append, **kw
+                )
                 return out, None, srv.hits, sleeps
             except rc.FetchError as e:
                 return None, e, srv.hits, sleeps
@@ -71,7 +77,9 @@ class TestFetch(unittest.TestCase):
             srv.close()
 
     def test_recovers_after_transient_503(self):
-        out, err, hits, sleeps = self.run_fetch([(503, {}, "", 0), (503, {}, "", 0), (200, {}, "ok", 0)])
+        out, err, hits, sleeps = self.run_fetch(
+            [(503, {}, "", 0), (503, {}, "", 0), (200, {}, "ok", 0)]
+        )
         self.assertEqual(out, "ok")
         self.assertEqual((hits, len(sleeps)), (3, 2))
 
@@ -88,13 +96,19 @@ class TestFetch(unittest.TestCase):
         self.assertEqual((hits, len(sleeps)), (3, 2))
 
     def test_retry_after_is_honored_and_capped(self):
-        out, err, hits, sleeps = self.run_fetch([(429, {"Retry-After": "7"}, "", 0), (200, {}, "ok", 0)])
+        out, err, hits, sleeps = self.run_fetch(
+            [(429, {"Retry-After": "7"}, "", 0), (200, {}, "ok", 0)]
+        )
         self.assertEqual((out, sleeps), ("ok", [7]))
-        out, err, hits, sleeps = self.run_fetch([(503, {"Retry-After": "9999"}, "", 0), (200, {}, "ok", 0)])
+        out, err, hits, sleeps = self.run_fetch(
+            [(503, {"Retry-After": "9999"}, "", 0), (200, {}, "ok", 0)]
+        )
         self.assertEqual(sleeps, [60])
 
     def test_timeout_is_transient(self):
-        out, err, hits, sleeps = self.run_fetch([(200, {}, "slow", 1.2), (200, {}, "ok", 0)], timeout=0.4)
+        out, err, hits, sleeps = self.run_fetch(
+            [(200, {}, "slow", 1.2), (200, {}, "ok", 0)], timeout=0.4
+        )
         self.assertEqual(out, "ok")
         self.assertGreaterEqual(hits, 2)
 
@@ -104,8 +118,19 @@ class TestCompare(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "page.html"
             f.write_text(text)
-            r = subprocess.run([sys.executable, str(ROOT / "src" / "refresh_check.py"), "--file", str(f), "--json", "--no-state"] + list(extra),
-                               capture_output=True, text=True)
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "src" / "refresh_check.py"),
+                    "--file",
+                    str(f),
+                    "--json",
+                    "--no-state",
+                ]
+                + list(extra),
+                capture_output=True,
+                text=True,
+            )
             return r.returncode, json.loads(r.stdout)
 
     def test_clean_page_passes(self):
@@ -130,8 +155,10 @@ class TestCompare(unittest.TestCase):
     def test_state_note_reports_page_change(self):
         with tempfile.TemporaryDirectory() as d:
             st = Path(d) / "state.json"
-            self.assertEqual(rc.page_state_note("a" * 10, st), "")      # first run: baseline
-            self.assertEqual(rc.page_state_note("a" * 10, st), "")      # unchanged
+            self.assertEqual(
+                rc.page_state_note("a" * 10, st), ""
+            )  # first run: baseline
+            self.assertEqual(rc.page_state_note("a" * 10, st), "")  # unchanged
             self.assertIn("changed", rc.page_state_note("b" * 10, st))  # changed
 
 

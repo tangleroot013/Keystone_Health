@@ -11,14 +11,15 @@ Standard library only.  This module is technical tooling, not legal advice.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from src.ledger_reader import LedgerEntry, stream_ledger_file
 
-_ZERO_DECIMAL = Decimal("0")
+_ZERO_DECIMAL = Decimal(0)
 
 
 @dataclass(frozen=True)
@@ -115,12 +116,12 @@ class _MutableStatusAccumulator:
     """Internal per-status accumulator using exact Decimal arithmetic."""
 
     __slots__ = (
-        "status",
         "entry_count",
-        "violation_count",
+        "status",
         "total_fmv_amount",
-        "total_variance_ratio",
         "total_variance_pct",
+        "total_variance_ratio",
+        "violation_count",
     )
 
     def __init__(self, status: str) -> None:
@@ -181,9 +182,7 @@ def aggregate_ledger_entries(entries: Iterable[LedgerEntry]) -> LedgerMartSummar
 
         normalized_status = entry.status.strip().upper()
         if not normalized_status:
-            raise ValueError(
-                f"Line {entry.line_number}: LedgerEntry has empty status."
-            )
+            raise ValueError(f"Line {entry.line_number}: LedgerEntry has empty status.")
 
         total_entries += 1
         total_violations += entry.violation_count

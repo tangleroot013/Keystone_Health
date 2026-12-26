@@ -1,8 +1,9 @@
 import calendar
 from dataclasses import dataclass, field
 from datetime import date
-from typing import List, Optional, Protocol
-from src.schema import ClaimRecord, ProviderType, ClaimStatus, ReviewStatus
+from typing import Protocol
+
+from src.schema import ClaimRecord, ClaimStatus, ProviderType, ReviewStatus
 
 
 def _add_years_clamped(d: date, years: int) -> date:
@@ -23,20 +24,20 @@ class AuditViolation:
 class AuditResult:
     claim_id: str
     status: ClaimStatus
-    violations: List[AuditViolation] = field(default_factory=list)
+    violations: list[AuditViolation] = field(default_factory=list)
     is_time_barred: bool = False
     review_status: ReviewStatus = ReviewStatus.UNREVIEWED
     reviewer_notes: str = ""
 
 
 class AuditRule(Protocol):
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
-        ...
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None: ...
 
 
 class PASOLRule:
     """42 Pa.C.S. § 5525(a) 4-year SOL with calendar leap clamping and restart anchors."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
         anchors = [record.date_of_service]
         if record.last_payment_date:
             anchors.append(record.last_payment_date)
@@ -56,8 +57,13 @@ class PASOLRule:
 
 class NSACostSharingRule:
     """No Surprises Act (42 U.S.C. § 300gg-111) emergency OON balance billing check."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
-        if record.is_emergency and record.is_out_of_network and record.billed_amount > record.paid_amount:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
+        if (
+            record.is_emergency
+            and record.is_out_of_network
+            and record.billed_amount > record.paid_amount
+        ):
             return AuditViolation(
                 rule_id="NSA-01",
                 severity="CRITICAL",
@@ -69,8 +75,12 @@ class NSACostSharingRule:
 
 class NonProfit501rRule:
     """IRS 26 U.S.C. § 501(r)(6) FAP screening check prior to collection."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
-        if record.provider_type == ProviderType.NONPROFIT and not record.has_financial_assistance_applied:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
+        if (
+            record.provider_type == ProviderType.NONPROFIT
+            and not record.has_financial_assistance_applied
+        ):
             return AuditViolation(
                 rule_id="IRS-501r-01",
                 severity="WARNING",
@@ -82,7 +92,8 @@ class NonProfit501rRule:
 
 class FCEUAUnauthorizedFeeRule:
     """FCEUA Track B: Uncontracted collection fee / surcharge added by creditor or collector."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
         if record.collection_fee_added > 0 and not record.contract_authorizes_fee:
             return AuditViolation(
                 rule_id="FCEUA-FEE-01",
@@ -95,7 +106,8 @@ class FCEUAUnauthorizedFeeRule:
 
 class FCEUADeceptiveThreatRule:
     """FCEUA Track B: Threatening action that cannot legally be taken (e.g., suing on time-barred debt)."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
         if record.threatened_unlawful_action:
             return AuditViolation(
                 rule_id="FCEUA-DECEPT-02",
@@ -108,7 +120,8 @@ class FCEUADeceptiveThreatRule:
 
 class FCEUAUnverifiedDisputeRule:
     """FCEUA Track B: Continuing collection activity on written dispute without verification."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
         if record.disputed_in_writing and not record.verification_provided:
             return AuditViolation(
                 rule_id="FCEUA-VERIF-03",
@@ -121,7 +134,8 @@ class FCEUAUnverifiedDisputeRule:
 
 class MPFSHeuristicRule:
     """Medicare Physician Fee Schedule variance screen (>300% billed-to-paid ratio)."""
-    def evaluate(self, record: ClaimRecord, as_of: date) -> Optional[AuditViolation]:
+
+    def evaluate(self, record: ClaimRecord, as_of: date) -> AuditViolation | None:
         if record.paid_amount > 0 and (record.billed_amount / record.paid_amount) > 3.0:
             return AuditViolation(
                 rule_id="PRICE-VAR-01",
@@ -134,7 +148,7 @@ class MPFSHeuristicRule:
 
 class AuditEngine:
     def __init__(self) -> None:
-        self.rules: List[AuditRule] = [
+        self.rules: list[AuditRule] = [
             PASOLRule(),
             NSACostSharingRule(),
             NonProfit501rRule(),
@@ -144,9 +158,11 @@ class AuditEngine:
             MPFSHeuristicRule(),
         ]
 
-    def audit_claim(self, record: ClaimRecord, as_of: Optional[date] = None) -> AuditResult:
+    def audit_claim(
+        self, record: ClaimRecord, as_of: date | None = None
+    ) -> AuditResult:
         eval_date = as_of or date.today()
-        violations: List[AuditViolation] = []
+        violations: list[AuditViolation] = []
         is_time_barred = False
 
         for rule in self.rules:

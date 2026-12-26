@@ -5,14 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from ..models import (
+    ZERO,
     AuditFinding,
     SanitizedClaim,
-    ZERO,
     add_business_days,
     count_business_days,
 )
 from ..registry import default_registry
-
 
 NSA_PROTECTED_CATEGORIES = {
     "emergency",
@@ -55,9 +54,7 @@ def evaluate_nsa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFin
     balance_billing_prohibited = False
     waiver_invalid_reasons: list[str] = []
 
-    if is_oon and cat == "emergency":
-        balance_billing_prohibited = True
-    elif is_oon and cat == "air_ambulance":
+    if is_oon and cat == "emergency" or is_oon and cat == "air_ambulance":
         balance_billing_prohibited = True
     elif is_oon and cat == "ancillary" and in_net_facility:
         balance_billing_prohibited = True
@@ -65,14 +62,20 @@ def evaluate_nsa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFin
             waiver_invalid_reasons.append(
                 "Ancillary specialists at in-network facilities cannot obtain a valid NSA balance-billing waiver"
             )
-    elif is_oon and (cat == "post_stabilization" or (cat == "non_emergency" and in_net_facility)):
+    elif is_oon and (
+        cat == "post_stabilization" or (cat == "non_emergency" and in_net_facility)
+    ):
         if not claim.notice_and_consent_signed:
             balance_billing_prohibited = True
-            waiver_invalid_reasons.append("No signed written Notice & Consent waiver on file")
+            waiver_invalid_reasons.append(
+                "No signed written Notice & Consent waiver on file"
+            )
         else:
             if not claim.notice_and_consent_voluntary:
                 waiver_invalid_reasons.append("Consent was not obtained voluntarily")
-            required_hours = same_day_hours if cat == "post_stabilization" else standard_hours
+            required_hours = (
+                same_day_hours if cat == "post_stabilization" else standard_hours
+            )
             if claim.notice_and_consent_hours_prior < required_hours:
                 waiver_invalid_reasons.append(
                     f"Notice provided {claim.notice_and_consent_hours_prior}h prior (requires >= {required_hours}h)"
@@ -101,7 +104,10 @@ def evaluate_nsa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFin
 
     if balance_billing_prohibited:
         overcharge = ZERO
-        if claim.in_network_cost_share > ZERO and claim.demanded_amount > claim.in_network_cost_share:
+        if (
+            claim.in_network_cost_share > ZERO
+            and claim.demanded_amount > claim.in_network_cost_share
+        ):
             overcharge = claim.demanded_amount - claim.in_network_cost_share
         elif claim.in_network_cost_share == ZERO and claim.demanded_amount > ZERO:
             # Flag full demanded balance if cost-share not yet reduced to in-network level
@@ -142,7 +148,9 @@ def evaluate_nsa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFin
             )
 
     # 2. Federal IDR & QPA Disclosure Rules
-    if nsa_applicable and (not claim.qpa_disclosed or claim.allowed_or_qpa_amount <= ZERO):
+    if nsa_applicable and (
+        not claim.qpa_disclosed or claim.allowed_or_qpa_amount <= ZERO
+    ):
         findings.append(
             AuditFinding(
                 rule_id="nsa_qpa_disclosure_missing",
@@ -162,7 +170,9 @@ def evaluate_nsa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditFin
     if claim.open_negotiation_start_date is not None:
         neg_end = add_business_days(claim.open_negotiation_start_date, open_neg_bdays)
         idr_deadline = add_business_days(neg_end, idr_init_bdays)
-        elapsed_bdays = count_business_days(claim.open_negotiation_start_date, claim.audit_date)
+        elapsed_bdays = count_business_days(
+            claim.open_negotiation_start_date, claim.audit_date
+        )
 
         if elapsed_bdays < open_neg_bdays:
             findings.append(

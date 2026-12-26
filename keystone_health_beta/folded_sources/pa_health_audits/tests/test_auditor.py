@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
-import pytest
 
+import pytest
 from pa_health_audits.auditor import audit_claim_line, compute_fmv, scrub_pii_line
 
 
@@ -31,7 +31,12 @@ def test_scrub_pii_deterministic():
 
 
 def test_py2027_dataset_schema():
-    data_path = Path(__file__).resolve().parents[1] / "data" / "py2027" / "pa_rate_review_2027.json"
+    data_path = (
+        Path(__file__).resolve().parents[1]
+        / "data"
+        / "py2027"
+        / "pa_rate_review_2027.json"
+    )
     payload = json.loads(data_path.read_text(encoding="utf-8"))
     assert payload["plan_year"] == 2027
     assert payload["individual_market"]["approved_pct"] == pytest.approx(15.97)

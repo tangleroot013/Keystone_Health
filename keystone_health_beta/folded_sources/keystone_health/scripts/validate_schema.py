@@ -22,8 +22,9 @@ Schema (JSON Schema):
 
 import json
 import sys
-from jsonschema import validate, ValidationError
-from pathlib import Path
+
+from jsonschema import ValidationError, validate
+
 
 def load_schema() -> dict:
     """Hard-code schema inline for simplicity."""
@@ -49,9 +50,11 @@ def load_schema() -> dict:
         },
     }
 
+
 def load_data(path: str = "data/debts.json") -> list:
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
+
 
 def validate(data: list) -> bool:
     try:
@@ -61,10 +64,12 @@ def validate(data: list) -> bool:
         print(f"Schema validation FAILED: {e.message}", file=sys.stderr)
         return False
 
+
 def main() -> int:
     data = load_data()
     ok = validate(data)
     return 1 if not ok else 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

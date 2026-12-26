@@ -138,6 +138,7 @@ import json
 import argparse
 from pathlib import Path
 
+
 def validate_structure(payload_path, schema_path):
     print(f"[*] Validating payload: {payload_path}")
     print(f"[*] Using schema: {schema_path}")
@@ -150,7 +151,7 @@ def validate_structure(payload_path, schema_path):
         print(f"[!] Error: Schema file not found: {schema_path}", file=sys.stderr)
         return False
 
-    with open(payload_path, 'r', encoding='utf-8') as p_file:
+    with open(payload_path, "r", encoding="utf-8") as p_file:
         try:
             payload = json.load(p_file)
         except json.JSONDecodeError as err:
@@ -161,11 +162,15 @@ def validate_structure(payload_path, schema_path):
     required_keys = ["audit_id", "period", "timestamp", "assessor", "assertions"]
     missing = [k for k in required_keys if k not in payload]
     if missing:
-        print(f"[!] Validation failed: Missing required root keys: {missing}", file=sys.stderr)
+        print(
+            f"[!] Validation failed: Missing required root keys: {missing}",
+            file=sys.stderr,
+        )
         return False
 
     print("[+] Structure validation passed (stub validator).")
     return True
+
 
 def main():
     parser = argparse.ArgumentParser(description="Validate compliance audit files.")
@@ -178,6 +183,7 @@ def main():
     if not success:
         sys.exit(1)
     sys.exit(0)
+
 
 if __name__ == "__main__":
     main()

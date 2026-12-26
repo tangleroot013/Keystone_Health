@@ -4,7 +4,7 @@ import calendar
 from dataclasses import dataclass, field, fields
 from datetime import date, timedelta
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 
 class FindingSeverity(str, Enum):
@@ -20,7 +20,7 @@ class AuditFinding:
     severity: FindingSeverity
     statute_citation: str
     summary: str
-    recommended_template_id: Optional[str] = None
+    recommended_template_id: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -52,7 +52,7 @@ class BaseAuditRule:
         for key, val in params.items():
             setattr(self, key, val)
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         raise NotImplementedError("Subclasses must implement evaluate()")
 
 
@@ -62,22 +62,24 @@ class StatuteOfLimitationsRule(BaseAuditRule):
     sol_years: int = 4
     statute_citation: str = "42 Pa.C.S. § 5525(a)"
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         if not self.enabled:
             return None
 
-        breach_date: Optional[date] = getattr(record, "breach_date", None)
+        breach_date: date | None = getattr(record, "breach_date", None)
         if breach_date is None:
             raise ValueError("Record missing required breach_date for SOL evaluation")
 
-        as_of: date = getattr(record, "audit_as_of_date")
-        last_payment: Optional[date] = getattr(record, "last_payment_date", None)
-        written_ack: Optional[date] = getattr(record, "written_ack_date", None)
+        as_of: date = record.audit_as_of_date
+        last_payment: date | None = getattr(record, "last_payment_date", None)
+        written_ack: date | None = getattr(record, "written_ack_date", None)
         tolling_days: int = int(getattr(record, "tolling_pause_days", 0) or 0)
 
         activity_dates = [d for d in (last_payment, written_ack) if d is not None]
         accrual_date = max([breach_date, *activity_dates])
-        exp_date = add_years_clamped(accrual_date, self.sol_years) + timedelta(days=tolling_days)
+        exp_date = add_years_clamped(accrual_date, self.sol_years) + timedelta(
+            days=tolling_days
+        )
 
         if as_of <= exp_date:
             return None
@@ -100,8 +102,12 @@ class StatuteOfLimitationsRule(BaseAuditRule):
                     "accrual_date": accrual_date.isoformat(),
                     "expiration_date": exp_date.isoformat(),
                     "tolling_pause_days": tolling_days,
-                    "last_payment_date": last_payment.isoformat() if last_payment else None,
-                    "written_ack_date": written_ack.isoformat() if written_ack else None,
+                    "last_payment_date": last_payment.isoformat()
+                    if last_payment
+                    else None,
+                    "written_ack_date": written_ack.isoformat()
+                    if written_ack
+                    else None,
                 },
             )
 
@@ -142,15 +148,21 @@ class ExtendedSolRule(StatuteOfLimitationsRule):
             raise ConfigValidationError(
                 f"[{source_label}] rule '{config_key}' ({self.rule_id}): sol_years must be an int, got {type(self.sol_years).__name__}"
             )
-        if isinstance(self.moratorium_days, bool) or not isinstance(self.moratorium_days, int):
+        if isinstance(self.moratorium_days, bool) or not isinstance(
+            self.moratorium_days, int
+        ):
             raise ConfigValidationError(
                 f"[{source_label}] rule '{config_key}' ({self.rule_id}): moratorium_days must be an int, got {type(self.moratorium_days).__name__}"
             )
-        if isinstance(self.pass_band_max, bool) or not isinstance(self.pass_band_max, (int, float)):
+        if isinstance(self.pass_band_max, bool) or not isinstance(
+            self.pass_band_max, (int, float)
+        ):
             raise ConfigValidationError(
                 f"[{source_label}] rule '{config_key}' ({self.rule_id}): pass_band_max must be a number, got {type(self.pass_band_max).__name__}"
             )
-        if isinstance(self.audit_band_max, bool) or not isinstance(self.audit_band_max, (int, float)):
+        if isinstance(self.audit_band_max, bool) or not isinstance(
+            self.audit_band_max, (int, float)
+        ):
             raise ConfigValidationError(
                 f"[{source_label}] rule '{config_key}' ({self.rule_id}): audit_band_max must be a number, got {type(self.audit_band_max).__name__}"
             )

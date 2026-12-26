@@ -345,7 +345,7 @@ import os
 from dotenv import load_dotenv
 
 load_dotenv()
-SMTP_PASSWORD = os.getenv('SMTP_PASSWORD')  # Fail if missing
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")  # Fail if missing
 ```
 
 ---

@@ -183,7 +183,9 @@ def redact_mapping(
             for key, item in value.items()
         }
     if isinstance(value, (list, tuple)):
-        rendered = [redact_mapping(item, patterns, placeholder=placeholder) for item in value]
+        rendered = [
+            redact_mapping(item, patterns, placeholder=placeholder) for item in value
+        ]
         return tuple(rendered) if isinstance(value, tuple) else rendered
     return value
 

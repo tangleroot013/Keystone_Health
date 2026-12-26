@@ -136,7 +136,11 @@ def _resolve_state_external_review(
     basis = normalized.denialBasis
     if basis is None:
         return "Indeterminate"
-    if basis in EXCLUDED_ELIGIBILITY_BASES or basis in {"BENEFIT", "BENEFIT_LIMIT", "ADMINISTRATIVE"}:
+    if basis in EXCLUDED_ELIGIBILITY_BASES or basis in {
+        "BENEFIT",
+        "BENEFIT_LIMIT",
+        "ADMINISTRATIVE",
+    }:
         return "Excluded"
     if basis not in ELIGIBLE_CLINICAL_OR_NSA_BASES:
         # Mixed or unparsed denial bases remain Indeterminate.
@@ -151,7 +155,9 @@ def _resolve_state_external_review(
     return "Applicable"
 
 
-def _resolve_medicaid_tracks(normalized: AppealFacts) -> tuple[TrackStatus, TrackStatus]:
+def _resolve_medicaid_tracks(
+    normalized: AppealFacts,
+) -> tuple[TrackStatus, TrackStatus]:
     """Resolve (MEDICAID_EXTERNAL_GRIEVANCE, STATE_FAIR_HEARING) for PA Medicaid/CHIP."""
     if normalized.issuingStateCode != "PA":
         return ("Excluded", "Excluded")
@@ -204,6 +210,8 @@ def route_tracks(facts: Mapping[str, Any] | AppealFacts) -> dict[str, TrackStatu
         "STATE_EXTERNAL_REVIEW": _resolve_state_external_review(normalized, fact_map),
         "MEDICAID_EXTERNAL_GRIEVANCE": medicaid_grievance,
         "STATE_FAIR_HEARING": fair_hearing,
-        "FEDERAL_EXTERNAL_REVIEW": _resolve_federal_external_review(normalized, fact_map),
+        "FEDERAL_EXTERNAL_REVIEW": _resolve_federal_external_review(
+            normalized, fact_map
+        ),
         "FEDERAL_PPDR": _resolve_federal_ppdr(normalized),
     }

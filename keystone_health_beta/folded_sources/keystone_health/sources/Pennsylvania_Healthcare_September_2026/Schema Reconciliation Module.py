@@ -8,10 +8,10 @@ unweighted fallback mechanics, and county rate matrix generation.
 import csv
 import json
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Any
 
 
-def load_crosswalk(path: Optional[Path] = None) -> Dict[str, Any]:
+def load_crosswalk(path: Path | None = None) -> dict[str, Any]:
     """Load Pennsylvania county rating area crosswalk."""
     if path is not None and Path(path).exists():
         with open(path, "r", encoding="utf-8") as f:
@@ -25,12 +25,13 @@ def load_crosswalk(path: Optional[Path] = None) -> Dict[str, Any]:
     # Fallback to canonical python dictionary if JSON artifact missing
     try:
         from bootstrap.pa_crosswalk_data import PA_RATING_AREA_MAP
+
         return PA_RATING_AREA_MAP
     except ImportError:
         return {}
 
 
-def validate_filings(filings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def validate_filings(filings: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Validate and normalize filing data structures.
 
@@ -48,17 +49,23 @@ def validate_filings(filings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         record["carrier"] = str(carrier).strip()
 
         # Normalize rate change
-        raw_rate = record.get("rate_change") if "rate_change" in record else record.get("approved_rate_change")
+        raw_rate = (
+            record.get("rate_change")
+            if "rate_change" in record
+            else record.get("approved_rate_change")
+        )
         if raw_rate is None:
             raise ValueError(f"Missing rate_change for carrier '{carrier}'")
         try:
             record["rate_change"] = float(raw_rate)
         except (ValueError, TypeError):
-            raise ValueError(f"Unparseable numeric rate_change '{raw_rate}' for carrier '{carrier}'")
+            raise ValueError(
+                f"Unparseable numeric rate_change '{raw_rate}' for carrier '{carrier}'"
+            )
 
         # Normalize rating area(s)
         areas = []
-        if "rating_areas" in record and record["rating_areas"]:
+        if record.get("rating_areas"):
             r_areas = record["rating_areas"]
             if isinstance(r_areas, (list, tuple, set)):
                 areas = [int(a) for a in r_areas]
@@ -102,13 +109,15 @@ def validate_filings(filings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return validated
 
 
-def compute_rating_area_exposure(filings: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
+def compute_rating_area_exposure(
+    filings: list[dict[str, Any]],
+) -> dict[int, dict[str, Any]]:
     """
     Compute rating area rate changes weighted by covered lives.
 
     Falls back to simple unweighted average if covered lives are missing or 0.
     """
-    area_data: Dict[int, List[Dict[str, Any]]] = {}
+    area_data: dict[int, list[dict[str, Any]]] = {}
 
     for f in filings:
         areas = f.get("rating_areas", [])
@@ -134,11 +143,9 @@ def compute_rating_area_exposure(filings: List[Dict[str, Any]]) -> Dict[int, Dic
                 except (ValueError, TypeError, ZeroDivisionError):
                     lives = 0.0
 
-            area_data[a_int].append({
-                "rate": rate,
-                "lives": lives,
-                "verified": verified
-            })
+            area_data[a_int].append(
+                {"rate": rate, "lives": lives, "verified": verified}
+            )
 
     exposure = {}
     all_areas = sorted(set(area_data.keys()).union(set(range(1, 10))))
@@ -150,7 +157,7 @@ def compute_rating_area_exposure(filings: List[Dict[str, Any]]) -> Dict[int, Dic
                 "weighted_rate_change": 0.0,
                 "verified": True,
                 "basis": "unweighted_fallback",
-                "total_lives": 0.0
+                "total_lives": 0.0,
             }
             continue
 
@@ -169,13 +176,15 @@ def compute_rating_area_exposure(filings: List[Dict[str, Any]]) -> Dict[int, Dic
             "weighted_rate_change": weighted_rate,
             "verified": all_verified,
             "basis": basis,
-            "total_lives": total_lives
+            "total_lives": total_lives,
         }
 
     return exposure
 
 
-def build_county_rate_matrix(filings: List[Dict[str, Any]], crosswalk: Optional[Dict[str, Any]] = None) -> Dict[str, Dict[str, Any]]:
+def build_county_rate_matrix(
+    filings: list[dict[str, Any]], crosswalk: dict[str, Any] | None = None
+) -> dict[str, dict[str, Any]]:
     """Bind rating area rate exposure onto individual Pennsylvania county FIPS codes."""
     if crosswalk is None:
         crosswalk = load_crosswalk()
@@ -207,13 +216,13 @@ def build_county_rate_matrix(filings: List[Dict[str, Any]], crosswalk: Optional[
             "weighted_rate_change": w_rate,
             "rate_change": w_rate,
             "verified": exp.get("verified", True),
-            "basis": exp.get("basis", "unweighted_fallback")
+            "basis": exp.get("basis", "unweighted_fallback"),
         }
 
     return matrix
 
 
-def load_filings_from_csv(csv_path: Path) -> List[Dict[str, Any]]:
+def load_filings_from_csv(csv_path: Path) -> list[dict[str, Any]]:
     """Load, merge, and validate filing records from a local CSV file."""
     if not csv_path.exists():
         raise FileNotFoundError(f"Carrier rate CSV not found at: {csv_path}")
@@ -243,7 +252,7 @@ def load_filings_from_csv(csv_path: Path) -> List[Dict[str, Any]]:
                     norm_row[key_clean] = v.strip() if v else ""
             raw_rows.append(norm_row)
 
-    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    grouped: dict[str, list[dict[str, Any]]] = {}
     ungrouped = []
     for r in raw_rows:
         serff = r.get("serff_id")
@@ -257,7 +266,9 @@ def load_filings_from_csv(csv_path: Path) -> List[Dict[str, Any]]:
     # Merge grouped SERFF records (poisoning verified flag if any row is unverified)
     for serff, rows in grouped.items():
         carrier = rows[0]["carrier"]
-        verified = all(r.get("verified", "True").lower() in ("true", "1", "yes") for r in rows)
+        verified = all(
+            r.get("verified", "True").lower() in ("true", "1", "yes") for r in rows
+        )
 
         areas = set()
         lives_by_area = {}
@@ -275,17 +286,23 @@ def load_filings_from_csv(csv_path: Path) -> List[Dict[str, Any]]:
             total_rate_sum += rate * (lives if lives > 0 else 1.0)
             total_lives += lives
 
-        weighted_rate = total_rate_sum / total_lives if total_lives > 0 else total_rate_sum / len(rows)
+        weighted_rate = (
+            total_rate_sum / total_lives
+            if total_lives > 0
+            else total_rate_sum / len(rows)
+        )
 
-        processed_filings.append({
-            "carrier": carrier,
-            "serff_id": serff,
-            "rating_areas": sorted(list(areas)),
-            "rate_change": round(weighted_rate, 2),
-            "lives_by_area": lives_by_area,
-            "covered_lives": total_lives,
-            "verified": verified
-        })
+        processed_filings.append(
+            {
+                "carrier": carrier,
+                "serff_id": serff,
+                "rating_areas": sorted(list(areas)),
+                "rate_change": round(weighted_rate, 2),
+                "lives_by_area": lives_by_area,
+                "covered_lives": total_lives,
+                "verified": verified,
+            }
+        )
 
     for r in ungrouped:
         verified = r.get("verified", "True").lower() in ("true", "1", "yes")
@@ -293,15 +310,17 @@ def load_filings_from_csv(csv_path: Path) -> List[Dict[str, Any]]:
         rate = float(r.get("rate_change", 0.0))
         lives = float(r.get("covered_lives", 0.0))
 
-        processed_filings.append({
-            "carrier": r.get("carrier", ""),
-            "serff_id": r.get("serff_id", ""),
-            "rating_areas": [area] if area else [],
-            "rating_area": area,
-            "rate_change": rate,
-            "covered_lives": lives,
-            "lives_by_area": {area: lives} if area else {},
-            "verified": verified
-        })
+        processed_filings.append(
+            {
+                "carrier": r.get("carrier", ""),
+                "serff_id": r.get("serff_id", ""),
+                "rating_areas": [area] if area else [],
+                "rating_area": area,
+                "rate_change": rate,
+                "covered_lives": lives,
+                "lives_by_area": {area: lives} if area else {},
+                "verified": verified,
+            }
+        )
 
     return validate_filings(processed_filings)

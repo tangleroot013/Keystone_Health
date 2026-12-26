@@ -13,6 +13,7 @@ def _is_ignored_gradle_path(rel_path: str) -> bool:
     norm = rel_path.replace("\\", "/").lstrip("./")
     return norm == ".gradle" or norm.startswith(".gradle/")
 
+
 EXCLUDED_DIRS = {
     ".git",
     "__pycache__",
@@ -66,7 +67,9 @@ def build_manifest(root: Path) -> str:
             if _should_skip(rel_dir.parts + (d,), d):
                 continue
             cand_dir = dp / d
-            if cand_dir.is_symlink() and not cand_dir.resolve().is_relative_to(root_resolved):
+            if cand_dir.is_symlink() and not cand_dir.resolve().is_relative_to(
+                root_resolved
+            ):
                 continue
             kept_dirs.append(d)
         dirnames[:] = kept_dirs
@@ -81,7 +84,10 @@ def build_manifest(root: Path) -> str:
                     resolved_target = fpath.resolve(strict=True)
                 except OSError:
                     continue
-                if not resolved_target.is_relative_to(root_resolved) or not resolved_target.is_file():
+                if (
+                    not resolved_target.is_relative_to(root_resolved)
+                    or not resolved_target.is_file()
+                ):
                     continue
                 hash_target = resolved_target
             else:
@@ -118,13 +124,19 @@ def verify_manifest(root: Path, manifest_path: Path, verbose: bool = False) -> b
         target = (root_resolved / rel_name).resolve()
         if not target.is_relative_to(root_resolved) or not target.is_file():
             if verbose:
-                print(f"Missing or out-of-root target on line {idx}: {rel_name}", file=sys.stderr)
+                print(
+                    f"Missing or out-of-root target on line {idx}: {rel_name}",
+                    file=sys.stderr,
+                )
             return False
         try:
             actual_hash = _sha256_file(target)
         except OSError as exc:
             if verbose:
-                print(f"Unreadable target on line {idx} ({rel_name}): {exc}", file=sys.stderr)
+                print(
+                    f"Unreadable target on line {idx} ({rel_name}): {exc}",
+                    file=sys.stderr,
+                )
             return False
         if not hmac.compare_digest(actual_hash.lower(), expected_hash.lower()):
             if verbose:
@@ -158,18 +170,12 @@ def _remove_path(target: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Repository build and manifest helper"
-    )
+    parser = argparse.ArgumentParser(description="Repository build and manifest helper")
     parser.add_argument("--root", default=".", help="Repository root path")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser(
-        "manifest-write", help="Atomically regenerate MANIFEST.sha256"
-    )
-    sub.add_parser(
-        "manifest-check", help="Verify MANIFEST.sha256 checksums"
-    )
+    sub.add_parser("manifest-write", help="Atomically regenerate MANIFEST.sha256")
+    sub.add_parser("manifest-check", help="Verify MANIFEST.sha256 checksums")
     sub.add_parser(
         "build-check",
         help="Run flake8, pytest, and clean artifacts",

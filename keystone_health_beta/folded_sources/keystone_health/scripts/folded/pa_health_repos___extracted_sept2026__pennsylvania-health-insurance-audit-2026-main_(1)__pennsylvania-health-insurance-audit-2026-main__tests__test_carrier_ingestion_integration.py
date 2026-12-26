@@ -4,6 +4,7 @@ Integration tests for bootstrap/05_ingest_carrier_extensions.py.
 Verifies carrier rate weighting, county termination aggregation, rating-area
 cross-validation against the crosswalk, and exception boundaries.
 """
+
 import csv
 import importlib.util
 import json
@@ -13,12 +14,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-MODULE_PATH = Path(__file__).resolve().parent.parent / "bootstrap" / "05_ingest_carrier_extensions.py"
+MODULE_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "bootstrap"
+    / "05_ingest_carrier_extensions.py"
+)
 
 spec = importlib.util.spec_from_file_location("carrier_module", MODULE_PATH)
 carrier_module = importlib.util.module_from_spec(spec)
 sys.modules["carrier_module"] = carrier_module
 spec.loader.exec_module(carrier_module)
+
 
 class BaseCarrierTest(unittest.TestCase):
     def setUp(self):
@@ -45,12 +51,22 @@ class BaseCarrierTest(unittest.TestCase):
             "TERMINATION_AGGREGATE_FILE": carrier_module.TERMINATION_AGGREGATE_FILE,
         }
 
-        carrier_module.CROSSWALK_FILE = self.public_dir / "pa_county_fips_crosswalk.json"
+        carrier_module.CROSSWALK_FILE = (
+            self.public_dir / "pa_county_fips_crosswalk.json"
+        )
         carrier_module.CARRIER_RATES_FILE = self.data_dir / "carrier-rate-changes.csv"
-        carrier_module.COUNTY_TERMINATIONS_FILE = self.data_dir / "county-termination-rates.csv"
-        carrier_module.CARRIER_ANOMALY_FILE = self.private_dir / "carrier_anomalies_2026.csv"
-        carrier_module.CARRIER_AGGREGATE_FILE = self.private_dir / "carrier_aggregates_2026.csv"
-        carrier_module.TERMINATION_AGGREGATE_FILE = self.private_dir / "county_termination_aggregates_2026.csv"
+        carrier_module.COUNTY_TERMINATIONS_FILE = (
+            self.data_dir / "county-termination-rates.csv"
+        )
+        carrier_module.CARRIER_ANOMALY_FILE = (
+            self.private_dir / "carrier_anomalies_2026.csv"
+        )
+        carrier_module.CARRIER_AGGREGATE_FILE = (
+            self.private_dir / "carrier_aggregates_2026.csv"
+        )
+        carrier_module.TERMINATION_AGGREGATE_FILE = (
+            self.private_dir / "county_termination_aggregates_2026.csv"
+        )
 
     def tearDown(self):
         for key, value in self._orig.items():
@@ -65,6 +81,7 @@ class BaseCarrierTest(unittest.TestCase):
         with open(carrier_module.COUNTY_TERMINATIONS_FILE, "w", encoding="utf-8") as f:
             f.write(content)
 
+
 class TestCarrierRateIngestion(BaseCarrierTest):
     def test_weighted_carrier_rate_aggregation(self):
         self.write_carrier_rates(
@@ -72,7 +89,9 @@ class TestCarrierRateIngestion(BaseCarrierTest):
             "Highmark,10.0%,4,1000\n"
             "Highmark,20.0%,4,3000\n"
         )
-        self.write_terminations("county,termination_count,total_enrollees\nAllegheny,500,10000\n")
+        self.write_terminations(
+            "county,termination_count,total_enrollees\nAllegheny,500,10000\n"
+        )
 
         summary = carrier_module.run_carrier_ingestion()
         self.assertEqual(summary["anomalies_count"], 0)
@@ -148,10 +167,15 @@ class TestCarrierRateIngestion(BaseCarrierTest):
         with self.assertRaises(carrier_module.CarrierSchemaError):
             carrier_module.run_carrier_ingestion()
 
+
 class TestCountyTerminationIngestion(BaseCarrierTest):
     def test_county_termination_rate_calculation(self):
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,12.5%,1\n")
-        self.write_terminations("county,termination_count,total_enrollees\nErie,250,2500\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,12.5%,1\n"
+        )
+        self.write_terminations(
+            "county,termination_count,total_enrollees\nErie,250,2500\n"
+        )
 
         carrier_module.run_carrier_ingestion()
 
@@ -165,7 +189,9 @@ class TestCountyTerminationIngestion(BaseCarrierTest):
 
     def test_termination_rate_defaults_to_zero_without_enrollee_column(self):
         # total_enrollees is optional; its absence must not crash the pipeline.
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n"
+        )
         self.write_terminations("county,termination_count\nErie,50\n")
 
         carrier_module.run_carrier_ingestion()
@@ -175,7 +201,9 @@ class TestCountyTerminationIngestion(BaseCarrierTest):
         self.assertEqual(rows[0]["termination_rate_pct"], "0.00%")
 
     def test_unknown_county_is_flagged_and_excluded(self):
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n"
+        )
         self.write_terminations("county,termination_count\nNowhereville,50\n")
 
         summary = carrier_module.run_carrier_ingestion()
@@ -183,27 +211,36 @@ class TestCountyTerminationIngestion(BaseCarrierTest):
         self.assertEqual(summary["termination_areas"], 0)
 
     def test_negative_termination_count_is_invalid(self):
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n"
+        )
         self.write_terminations("county,termination_count\nErie,-5\n")
 
         summary = carrier_module.run_carrier_ingestion()
         self.assertEqual(summary["anomalies_count"], 1)
 
     def test_missing_termination_header_raises_schema_error(self):
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n"
+        )
         self.write_terminations("county\nErie\n")  # no termination_count column
 
         with self.assertRaises(carrier_module.CarrierSchemaError):
             carrier_module.run_carrier_ingestion()
 
     def test_missing_termination_file_raises_schema_error(self):
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n"
+        )
         with self.assertRaises(carrier_module.CarrierSchemaError):
             carrier_module.run_carrier_ingestion()
 
+
 class TestAnomalyFileBehavior(BaseCarrierTest):
     def test_no_anomaly_file_written_when_all_records_valid(self):
-        self.write_carrier_rates("carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n")
+        self.write_carrier_rates(
+            "carrier_name,approved_rate_change,rating_area\nHighmark,1.0,1\n"
+        )
         self.write_terminations("county,termination_count\nErie,10\n")
 
         carrier_module.run_carrier_ingestion()
@@ -221,6 +258,7 @@ class TestAnomalyFileBehavior(BaseCarrierTest):
         with open(carrier_module.CARRIER_ANOMALY_FILE, "r") as f:
             sources = {row["source"] for row in csv.DictReader(f)}
         self.assertEqual(sources, {"carrier_rates", "county_terminations"})
+
 
 if __name__ == "__main__":
     unittest.main()

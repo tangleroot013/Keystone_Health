@@ -47,7 +47,7 @@ class AdvocacyLetterError(ValueError):
     """Raised when advocacy letter inputs fail validation."""
 
 
-def _to_decimal(value: Decimal | int | float | str, field_name: str) -> Decimal:
+def _to_decimal(value: Decimal | float | str, field_name: str) -> Decimal:
     """Coerce a non-negative, finite amount to a two-decimal Decimal."""
     if isinstance(value, bool):
         raise AdvocacyLetterError(f"Invalid boolean for {field_name}")
@@ -160,7 +160,9 @@ def render_advocacy_letter(
     scrub = _resolve_redactor(redact)
     recipient = scrub(ctx.recipient_name)
     notes = scrub(ctx.summary_notes) if ctx.summary_notes else "None provided."
-    citations = ", ".join(ctx.statute_citations) if ctx.statute_citations else "Unspecified"
+    citations = (
+        ", ".join(ctx.statute_citations) if ctx.statute_citations else "Unspecified"
+    )
 
     lines = [
         f"Case Reference: {ctx.case_id}",
@@ -310,7 +312,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 data = json.load(handle)
         ctx = context_from_mapping(data)
         if args.payload:
-            text = json.dumps(build_letter_payload(ctx), indent=2, sort_keys=True) + "\n"
+            text = (
+                json.dumps(build_letter_payload(ctx), indent=2, sort_keys=True) + "\n"
+            )
         else:
             text = render_advocacy_letter(ctx)
         if args.output is None:

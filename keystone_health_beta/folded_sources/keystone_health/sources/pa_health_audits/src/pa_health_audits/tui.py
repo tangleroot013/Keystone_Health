@@ -8,12 +8,8 @@ from pathlib import Path
 
 from .cli import main as cli_main
 
-
 DEFAULT_RATE_JSON = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "py2027"
-    / "pa_rate_review_2027.json"
+    Path(__file__).resolve().parents[2] / "data" / "py2027" / "pa_rate_review_2027.json"
 )
 
 
@@ -100,7 +96,9 @@ def _show_text(screen: curses.window, title: str, text: str) -> None:
             elif "PASS" in line:
                 color = 3
             try:
-                screen.addnstr(row, 0, line, max(1, width - 1), curses.color_pair(color))
+                screen.addnstr(
+                    row, 0, line, max(1, width - 1), curses.color_pair(color)
+                )
             except curses.error:
                 pass
 
@@ -156,7 +154,9 @@ def _ask_number(screen: curses.window, label: str) -> str:
             float(value)
             return value
         except ValueError:
-            _show_text(screen, "Invalid input", "Enter a number, or press Enter to cancel.")
+            _show_text(
+                screen, "Invalid input", "Enter a number, or press Enter to cancel."
+            )
 
 
 def _rate_summary(screen: curses.window) -> None:
@@ -198,17 +198,25 @@ def _audit_line(screen: curses.window) -> None:
 
     salt = _prompt(screen, "PII HMAC salt (input is hidden):", secret=True)
     if not salt:
-        _show_text(screen, "Salt required", "No audit was run because no salt was provided.")
+        _show_text(
+            screen, "Salt required", "No audit was run because no salt was provided."
+        )
         return
 
     argv = [
         "audit-line",
-        "--record-id", record_id,
-        "--base-rate", base_rate,
-        "--billed-amount", billed_amount,
-        "--modifier", modifier,
-        "--note", note,
-        "--pii-salt", salt,
+        "--record-id",
+        record_id,
+        "--base-rate",
+        base_rate,
+        "--billed-amount",
+        billed_amount,
+        "--modifier",
+        modifier,
+        "--note",
+        note,
+        "--pii-salt",
+        salt,
     ]
 
     output_path = _prompt(screen, "Optional output file path (Enter to skip):")

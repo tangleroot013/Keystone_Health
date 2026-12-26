@@ -110,7 +110,9 @@ def cmd_check(repo: Path) -> int:
 
     missing = sorted(set(expected) - set(current))
     extra = sorted(set(current) - set(expected))
-    changed = sorted(p for p in set(expected) & set(current) if expected[p] != current[p])
+    changed = sorted(
+        p for p in set(expected) & set(current) if expected[p] != current[p]
+    )
     if missing or extra or changed:
         for p in missing[:10]:
             print(f"MISSING {p}", file=sys.stderr)

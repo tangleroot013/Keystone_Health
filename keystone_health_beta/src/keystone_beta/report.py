@@ -10,12 +10,19 @@ from pathlib import Path
 from typing import Any
 
 
-def render_executive_html(records: list[dict[str, Any]], title: str = "Keystone Health Executive Audit Summary") -> str:
+def render_executive_html(
+    records: list[dict[str, Any]],
+    title: str = "Keystone Health Executive Audit Summary",
+) -> str:
     """Render a self-contained HTML executive summary from ledger dictionaries."""
     total = len(records)
     red_count = sum(1 for r in records if str(r.get("risk_level", "")).upper() == "RED")
-    yellow_count = sum(1 for r in records if str(r.get("risk_level", "")).upper() == "YELLOW")
-    green_count = sum(1 for r in records if str(r.get("risk_level", "")).upper() == "GREEN")
+    yellow_count = sum(
+        1 for r in records if str(r.get("risk_level", "")).upper() == "YELLOW"
+    )
+    green_count = sum(
+        1 for r in records if str(r.get("risk_level", "")).upper() == "GREEN"
+    )
     total_billed = sum(float(r.get("billed_amount", 0.0) or 0.0) for r in records)
     total_fmv = sum(float(r.get("fmv_benchmark", 0.0) or 0.0) for r in records)
 
@@ -30,7 +37,11 @@ def render_executive_html(records: list[dict[str, Any]], title: str = "Keystone 
         tier = html.escape(str(rec.get("pricing_tier", "")))
         risk = html.escape(str(rec.get("risk_level", "")).upper())
         reasons_list = rec.get("reasons") or []
-        reasons_text = html.escape("; ".join(str(x) for x in reasons_list)) if reasons_list else "None"
+        reasons_text = (
+            html.escape("; ".join(str(x) for x in reasons_list))
+            if reasons_list
+            else "None"
+        )
 
         rows_html.append(
             f"<tr>"
@@ -41,12 +52,16 @@ def render_executive_html(records: list[dict[str, Any]], title: str = "Keystone 
             f"<td>${fmv:,.2f}</td>"
             f"<td>{var_pct:+.2f}%</td>"
             f"<td>{tier}</td>"
-            f"<td class=\"risk-{risk.lower()}\">{risk}</td>"
+            f'<td class="risk-{risk.lower()}">{risk}</td>'
             f"<td>{reasons_text}</td>"
             f"</tr>"
         )
 
-    table_body = "\n".join(rows_html) if rows_html else '<tr><td colspan="9">No audit records found.</td></tr>'
+    table_body = (
+        "\n".join(rows_html)
+        if rows_html
+        else '<tr><td colspan="9">No audit records found.</td></tr>'
+    )
     escaped_title = html.escape(title)
 
     return f"""<!DOCTYPE html>
@@ -105,7 +120,11 @@ def render_executive_html(records: list[dict[str, Any]], title: str = "Keystone 
 """
 
 
-def write_executive_report(ledger_path: Path, output_html_path: Path, title: str = "Keystone Health Executive Audit Summary") -> Path:
+def write_executive_report(
+    ledger_path: Path,
+    output_html_path: Path,
+    title: str = "Keystone Health Executive Audit Summary",
+) -> Path:
     """Read a JSONL audit ledger and atomically write a standalone HTML summary file."""
     records: list[dict[str, Any]] = []
     if ledger_path.exists():
@@ -118,7 +137,9 @@ def write_executive_report(ledger_path: Path, output_html_path: Path, title: str
     output_html_path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(output_html_path.parent, 0o700)
 
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{output_html_path.name}.", dir=str(output_html_path.parent))
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{output_html_path.name}.", dir=str(output_html_path.parent)
+    )
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:

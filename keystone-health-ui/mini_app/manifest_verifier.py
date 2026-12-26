@@ -73,10 +73,14 @@ def parse_manifest(manifest_path: Path, bounds: ExportBounds) -> dict[str, str]:
         digest_hex = line[:64].lower()
         rel_path = line[66:]
         if not _SHA256_RE.match(digest_hex):
-            raise BoundsValidationError(f"Invalid SHA-256 hex digest on line {line_no}.")
+            raise BoundsValidationError(
+                f"Invalid SHA-256 hex digest on line {line_no}."
+            )
         validate_relative_artifact_path(rel_path, max_depth=bounds.max_path_depth)
         if rel_path in entries:
-            raise BoundsValidationError(f"Duplicate manifest path on line {line_no}: {rel_path}")
+            raise BoundsValidationError(
+                f"Duplicate manifest path on line {line_no}: {rel_path}"
+            )
         entries[rel_path] = digest_hex
 
     if len(entries) > bounds.max_artifacts:
@@ -96,7 +100,9 @@ def collect_disk_artifacts(export_dir: Path, bounds: ExportBounds) -> list[str]:
         if path.name == "MANIFEST.sha256":
             continue
         if path.is_symlink():
-            raise BoundsValidationError(f"Symlink found in export directory: {path.name}")
+            raise BoundsValidationError(
+                f"Symlink found in export directory: {path.name}"
+            )
         if path.is_file():
             rel_str = path.relative_to(root).as_posix()
             validate_relative_artifact_path(rel_str, max_depth=bounds.max_path_depth)
@@ -127,8 +133,12 @@ def verify_export_manifest(
     for rel_path in all_paths:
         expected = expected_map.get(rel_path)
         if expected is None:
-            file_path = resolve_within_root(export_dir, rel_path, max_depth=bounds.max_path_depth)
-            actual, size_bytes = compute_sha256_bounded(file_path, max_bytes=bounds.max_file_bytes)
+            file_path = resolve_within_root(
+                export_dir, rel_path, max_depth=bounds.max_path_depth
+            )
+            actual, size_bytes = compute_sha256_bounded(
+                file_path, max_bytes=bounds.max_file_bytes
+            )
             results.append(
                 ArtifactVerification(
                     rel_path=rel_path,
@@ -152,8 +162,12 @@ def verify_export_manifest(
             )
             continue
 
-        file_path = resolve_within_root(export_dir, rel_path, max_depth=bounds.max_path_depth)
-        actual, size_bytes = compute_sha256_bounded(file_path, max_bytes=bounds.max_file_bytes)
+        file_path = resolve_within_root(
+            export_dir, rel_path, max_depth=bounds.max_path_depth
+        )
+        actual, size_bytes = compute_sha256_bounded(
+            file_path, max_bytes=bounds.max_file_bytes
+        )
         status = "MATCH" if actual == expected else "MISMATCH"
         results.append(
             ArtifactVerification(

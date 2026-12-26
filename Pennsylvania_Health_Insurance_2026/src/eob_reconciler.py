@@ -1,10 +1,10 @@
 """EOB reconciler comparing billed charges, EOB allowed/cost-share, and CPT benchmarks."""
 
 from __future__ import annotations
-import os
-import tempfile
 
+import os
 import sqlite3
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -95,8 +95,12 @@ class EOBReconciler:
                     "description": row["description"],
                     "category": row["category"],
                     "median_charge": float(row["median_charge"]),
-                    "p75_charge": float(row["p75_charge"]) if row["p75_charge"] is not None else None,
-                    "p90_charge": float(row["p90_charge"]) if row["p90_charge"] is not None else None,
+                    "p75_charge": float(row["p75_charge"])
+                    if row["p75_charge"] is not None
+                    else None,
+                    "p90_charge": float(row["p90_charge"])
+                    if row["p90_charge"] is not None
+                    else None,
                     "nsa_protected": bool(row["nsa_protected"]),
                     "source": row["source"],
                     "as_of": row["as_of"],
@@ -116,21 +120,33 @@ class EOBReconciler:
         reason_codes: list[str] = []
         flags: list[str] = []
 
-        median = float(benchmark["median_charge"]) if benchmark and benchmark.get("median_charge") is not None else None
+        median = (
+            float(benchmark["median_charge"])
+            if benchmark and benchmark.get("median_charge") is not None
+            else None
+        )
         nsa_protected = (
             line.nsa_protected_override
             if line.nsa_protected_override is not None
-            else bool(benchmark.get("nsa_protected", False)) if benchmark else False
+            else bool(benchmark.get("nsa_protected", False))
+            if benchmark
+            else False
         )
 
-        billed_vs_median_pct = _compute_pct(line.billed_amount, median) if median is not None else None
+        billed_vs_median_pct = (
+            _compute_pct(line.billed_amount, median) if median is not None else None
+        )
         allowed_vs_median_pct = (
-            _compute_pct(line.eob_allowed_amount, median) if median is not None else None
+            _compute_pct(line.eob_allowed_amount, median)
+            if median is not None
+            else None
         )
         billed_to_allowed_delta = round(line.billed_amount - line.eob_allowed_amount, 2)
         covered_sum = round(line.plan_paid_amount + line.patient_cost_share, 2)
         unaccounted_balance = round(line.eob_allowed_amount - covered_sum, 2)
-        cost_share_over_allowed = round(line.patient_cost_share - line.eob_allowed_amount, 2)
+        cost_share_over_allowed = round(
+            line.patient_cost_share - line.eob_allowed_amount, 2
+        )
 
         if benchmark is None or median is None:
             reason_codes.append("MISSING_BENCHMARK")
@@ -157,7 +173,8 @@ class EOBReconciler:
             flags.append("potential_audit")
 
         if (line.is_out_of_network or line.is_emergency or nsa_protected) and (
-            billed_to_allowed_delta > self.tolerance_usd or cost_share_over_allowed > self.tolerance_usd
+            billed_to_allowed_delta > self.tolerance_usd
+            or cost_share_over_allowed > self.tolerance_usd
         ):
             reason_codes.append("NSA_BALANCE_BILL_RISK")
             flags.append("critical")
@@ -184,7 +201,9 @@ class EOBReconciler:
             "context": line.context,
         }
 
-    def reconcile_lines(self, raw_lines: list[dict[str, Any] | EOBLineItem]) -> dict[str, Any]:
+    def reconcile_lines(
+        self, raw_lines: list[dict[str, Any] | EOBLineItem]
+    ) -> dict[str, Any]:
         parsed = [
             item if isinstance(item, EOBLineItem) else EOBLineItem.from_dict(item, idx)
             for idx, item in enumerate(raw_lines)
@@ -193,8 +212,7 @@ class EOBReconciler:
         benchmarks = self._load_benchmarks(codes)
 
         results = [
-            self.reconcile_line(item, benchmarks.get(item.cpt_code))
-            for item in parsed
+            self.reconcile_line(item, benchmarks.get(item.cpt_code)) for item in parsed
         ]
 
         counts = {"pass": 0, "potential_audit": 0, "critical": 0}
@@ -205,7 +223,9 @@ class EOBReconciler:
         total_billed = round(sum(r["billed_amount"] for r in results), 2)
         total_allowed = round(sum(r["eob_allowed_amount"] for r in results), 2)
         total_cost_share = round(sum(r["patient_cost_share"] for r in results), 2)
-        total_billed_to_allowed_delta = round(sum(r["billed_to_allowed_delta"] for r in results), 2)
+        total_billed_to_allowed_delta = round(
+            sum(r["billed_to_allowed_delta"] for r in results), 2
+        )
         discrepancy_count = sum(1 for r in results if r["reason_codes"])
 
         return {
@@ -241,16 +261,17 @@ class EOBReconciler:
         next_state["warnings"] = warnings
         return next_state
 
+
 # --- KEYSTONE_EOB_CLI_FORMATTER ---
 
 
 import argparse as _argparse
 import json as _json
 import sys as _sys
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 
-def money(amount: str | int | float | Decimal) -> Decimal:
+def money(amount: str | float | Decimal) -> Decimal:
     """Quantize a monetary amount to cents with ROUND_HALF_UP.
 
     Accepts str, int, float, or Decimal and returns a Decimal quantized to 0.01.
@@ -272,7 +293,9 @@ def format_eob_report_json(report: dict[str, Any], indent: int | None = 2) -> st
     ) + chr(10)
 
 
-def format_eob_report_jsonl(report: dict[str, Any], include_summary: bool = True) -> str:
+def format_eob_report_jsonl(
+    report: dict[str, Any], include_summary: bool = True
+) -> str:
     """Serialize an EOB reconciliation report deterministically as JSONL records."""
     records: list[str] = []
     if include_summary:
@@ -285,7 +308,12 @@ def format_eob_report_jsonl(report: dict[str, Any], include_summary: bool = True
             "totals": report.get("totals", {}),
         }
         records.append(
-            _json.dumps(summary_record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            _json.dumps(
+                summary_record,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            )
         )
 
     for line_entry in report.get("lines", []):
@@ -321,7 +349,9 @@ def _load_eob_input_lines(input_path: Path) -> list[dict[str, Any]]:
             return [item for item in payload["eob_lines"] if isinstance(item, dict)]
         if isinstance(payload.get("lines"), list):
             return [item for item in payload["lines"] if isinstance(item, dict)]
-    raise ValueError("Input JSON must be a list of line items or an object containing eob_lines")
+    raise ValueError(
+        "Input JSON must be a list of line items or an object containing eob_lines"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -329,8 +359,12 @@ def main(argv: list[str] | None = None) -> int:
         prog="eob_reconciler",
         description="Reconcile EOB lines against billed charges and CPT benchmarks.",
     )
-    parser.add_argument("--input", required=True, help="Path to input .json or .jsonl EOB lines")
-    parser.add_argument("--db", default=None, help="Optional path to cpt_benchmarks.db SQLite file")
+    parser.add_argument(
+        "--input", required=True, help="Path to input .json or .jsonl EOB lines"
+    )
+    parser.add_argument(
+        "--db", default=None, help="Optional path to cpt_benchmarks.db SQLite file"
+    )
     parser.add_argument(
         "--format",
         choices=("json", "jsonl"),
@@ -347,7 +381,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Return exit code 4 when any line is flagged critical",
     )
-    parser.add_argument("--out", default=None, help="Optional output file path (writes atomically)")
+    parser.add_argument(
+        "--out", default=None, help="Optional output file path (writes atomically)"
+    )
     args = parser.parse_args(argv)
 
     input_path = Path(args.input)

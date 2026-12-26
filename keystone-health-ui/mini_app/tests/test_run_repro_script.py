@@ -48,7 +48,9 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
         path_override: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
-        env["REPO_ROOT"] = str(repo_root_override if repo_root_override is not None else dst_repo_root)
+        env["REPO_ROOT"] = str(
+            repo_root_override if repo_root_override is not None else dst_repo_root
+        )
         if path_override is not None:
             env["PATH"] = path_override
         env.pop("PYTHONPATH", None)
@@ -68,7 +70,9 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(script_path.stat().st_mode), 0o600)
 
             proc = self._run_script(dst_repo_root, script_path)
-            self.assertEqual(proc.returncode, 0, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+            self.assertEqual(
+                proc.returncode, 0, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}"
+            )
             self.assertIn("REPRO_OK:", proc.stdout)
 
     def test_run_repro_exits_one_when_python3_missing_from_path(self) -> None:
@@ -83,7 +87,9 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
                 script_path,
                 path_override=str(empty_bin),
             )
-            self.assertEqual(proc.returncode, 1, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+            self.assertEqual(
+                proc.returncode, 1, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}"
+            )
             self.assertIn("RUNNER_ERROR:", proc.stderr)
 
     def test_run_repro_exits_one_when_repo_root_is_empty(self) -> None:
@@ -98,7 +104,9 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
                 script_path,
                 repo_root_override=empty_repo_root,
             )
-            self.assertEqual(proc.returncode, 1, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+            self.assertEqual(
+                proc.returncode, 1, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}"
+            )
             self.assertIn("RUNNER_ERROR:", proc.stderr)
 
     def test_run_repro_exits_one_when_tests_dir_missing(self) -> None:
@@ -109,7 +117,9 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
                 shutil.rmtree(tests_dir)
 
             proc = self._run_script(dst_repo_root, script_path)
-            self.assertEqual(proc.returncode, 1, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+            self.assertEqual(
+                proc.returncode, 1, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}"
+            )
             self.assertIn("RUNNER_ERROR:", proc.stderr)
 
     def test_run_repro_exits_two_when_no_python_files_exist(self) -> None:
@@ -120,14 +130,18 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
                 py_file.unlink()
 
             proc = self._run_script(dst_repo_root, script_path)
-            self.assertEqual(proc.returncode, 2, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+            self.assertEqual(
+                proc.returncode, 2, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}"
+            )
             self.assertIn("AST_COMPILE_FAIL:", proc.stderr)
 
     def test_run_repro_exits_zero_when_valid(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dst_repo_root, script_path = self._stage_workspace(Path(tmp))
             proc = self._run_script(dst_repo_root, script_path)
-            self.assertEqual(proc.returncode, 0, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+            self.assertEqual(
+                proc.returncode, 0, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}"
+            )
             self.assertIn("REPRO_OK:", proc.stdout)
 
     def test_run_repro_exits_two_on_syntax_error_fixture(self) -> None:
@@ -139,7 +153,11 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
 
             try:
                 proc = self._run_script(dst_repo_root, script_path)
-                self.assertEqual(proc.returncode, 2, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+                self.assertEqual(
+                    proc.returncode,
+                    2,
+                    msg=f"stderr={proc.stderr}\nstdout={proc.stdout}",
+                )
                 self.assertIn("AST_COMPILE_FAIL:", proc.stderr)
             finally:
                 if bad_fixture.exists():
@@ -148,13 +166,19 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
     def test_run_repro_exits_two_on_invalid_utf8_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dst_repo_root, script_path = self._stage_workspace(Path(tmp))
-            invalid_utf8_fixture = dst_repo_root / "mini_app" / "_invalid_utf8_fixture.py"
+            invalid_utf8_fixture = (
+                dst_repo_root / "mini_app" / "_invalid_utf8_fixture.py"
+            )
             invalid_utf8_fixture.write_bytes(b"\xff\xfe\x00\x01")
             invalid_utf8_fixture.chmod(stat.S_IRUSR | stat.S_IWUSR)
 
             try:
                 proc = self._run_script(dst_repo_root, script_path)
-                self.assertEqual(proc.returncode, 2, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+                self.assertEqual(
+                    proc.returncode,
+                    2,
+                    msg=f"stderr={proc.stderr}\nstdout={proc.stdout}",
+                )
                 self.assertIn("AST_COMPILE_FAIL:", proc.stderr)
             finally:
                 if invalid_utf8_fixture.exists():
@@ -163,7 +187,9 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
     def test_run_repro_exits_three_on_failing_unittest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dst_repo_root, script_path = self._stage_workspace(Path(tmp))
-            failing_test = dst_repo_root / "mini_app" / "tests" / "test_failing_fixture.py"
+            failing_test = (
+                dst_repo_root / "mini_app" / "tests" / "test_failing_fixture.py"
+            )
             failing_test.write_text(
                 "from __future__ import annotations\n"
                 "import unittest\n\n"
@@ -176,7 +202,11 @@ class RunReproScriptExitCodeTests(unittest.TestCase):
 
             try:
                 proc = self._run_script(dst_repo_root, script_path)
-                self.assertEqual(proc.returncode, 3, msg=f"stderr={proc.stderr}\nstdout={proc.stdout}")
+                self.assertEqual(
+                    proc.returncode,
+                    3,
+                    msg=f"stderr={proc.stderr}\nstdout={proc.stdout}",
+                )
                 self.assertIn("UNIT_TESTS_FAIL:", proc.stderr)
             finally:
                 if failing_test.exists():

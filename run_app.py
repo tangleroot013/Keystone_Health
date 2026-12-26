@@ -65,8 +65,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Medical Debt Audit and Regulatory Framework Automation"
     )
-    parser.add_argument("--host", default="127.0.0.1", help="HTTP bind host (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8765, help="HTTP port (default: 8765)")
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="HTTP bind host (default: 127.0.0.1)"
+    )
+    parser.add_argument(
+        "--port", type=int, default=8765, help="HTTP port (default: 8765)"
+    )
     parser.add_argument(
         "--cli",
         type=Path,

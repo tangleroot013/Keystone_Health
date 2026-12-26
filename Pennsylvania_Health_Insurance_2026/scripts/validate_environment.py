@@ -3,8 +3,8 @@
 
 import os
 import stat
-import sys
 import subprocess
+import sys
 from pathlib import Path
 
 # Core paths required for repository validity
@@ -35,7 +35,9 @@ def check_repository_structure(root: Path) -> bool:
         if full_path.exists():
             log_status("Structure", f"Found required file: {relative_path}")
         else:
-            log_status("Structure", f"Missing required file: {relative_path}", success=False)
+            log_status(
+                "Structure", f"Missing required file: {relative_path}", success=False
+            )
             all_found = False
     return all_found
 
@@ -56,11 +58,14 @@ def check_file_permissions(root: Path) -> bool:
             log_status(
                 "Security",
                 f"Insecure permissions on {relative_path}: octal({oct(file_perm)}) - expected 0o600",
-                success=False
+                success=False,
             )
             all_secure = False
         else:
-            log_status("Security", f"Correct strict permissions on {relative_path}: octal({oct(file_perm)})")
+            log_status(
+                "Security",
+                f"Correct strict permissions on {relative_path}: octal({oct(file_perm)})",
+            )
     return all_secure
 
 
@@ -71,9 +76,17 @@ def check_environment_secrets() -> bool:
     valid = True
 
     if not secret:
-        log_status("Env", "HMAC_SECRET is missing from local environment (Warning only for local offline runs)", success=False)
+        log_status(
+            "Env",
+            "HMAC_SECRET is missing from local environment (Warning only for local offline runs)",
+            success=False,
+        )
     elif len(secret) < 32:
-        log_status("Env", f"HMAC_SECRET length ({len(secret)} bytes) is below minimum required 32 bytes", success=False)
+        log_status(
+            "Env",
+            f"HMAC_SECRET length ({len(secret)} bytes) is below minimum required 32 bytes",
+            success=False,
+        )
         valid = False
     else:
         log_status("Env", "HMAC_SECRET meets 32-byte security requirement")
@@ -102,7 +115,11 @@ def run_pytest_suite() -> bool:
             log_status("Pytest", "All unit tests passed successfully")
             return True
         else:
-            log_status("Pytest", f"Test suite failed with exit code {result.returncode}", success=False)
+            log_status(
+                "Pytest",
+                f"Test suite failed with exit code {result.returncode}",
+                success=False,
+            )
             return False
     except Exception as e:
         log_status("Pytest", f"Failed to execute pytest runner: {e}", success=False)

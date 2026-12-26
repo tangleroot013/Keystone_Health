@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
-from html.parser import HTMLParser
 import json
 import unittest
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from html.parser import HTMLParser
 
 
 @dataclass
@@ -56,8 +56,13 @@ class _HtmlTableParser(HTMLParser):
                 self._finalize_cell()
             self._in_cell = True
             self._buf = []
-            self._span_rowspan = self._parse_span(attr_map.get("rowspan"), default=1, allow_zero=True)
-            self._span_colspan = max(1, self._parse_span(attr_map.get("colspan"), default=1, allow_zero=False))
+            self._span_rowspan = self._parse_span(
+                attr_map.get("rowspan"), default=1, allow_zero=True
+            )
+            self._span_colspan = max(
+                1,
+                self._parse_span(attr_map.get("colspan"), default=1, allow_zero=False),
+            )
 
     def handle_data(self, data: str) -> None:
         if self._in_cell:
@@ -129,8 +134,7 @@ class _HtmlTableParser(HTMLParser):
                 c = self._col_idx + c_off
                 # Preserve earlier overlapping span instead of clobbering.
                 self._grid.setdefault((r, c), text)
-                if c + 1 > self._max_col_seen:
-                    self._max_col_seen = c + 1
+                self._max_col_seen = max(self._max_col_seen, c + 1)
 
         self._col_idx += colspan
 
@@ -204,7 +208,7 @@ def coinsurance_cents_half_up(allowed_cents: int, rate: Decimal) -> int:
     if allowed_cents <= 0:
         return 0
     exact = Decimal(allowed_cents) * rate
-    return int(exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return int(exact.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 class TestPaRateAndEobSuite(unittest.TestCase):
@@ -229,7 +233,10 @@ class TestPaRateAndEobSuite(unittest.TestCase):
         tables = parse_rate_filing_html(html)
         self.assertEqual(len(tables), 1)
         rows = tables[0].rows
-        self.assertEqual(rows[0], ["Rating Area", "PY2027 Silver Benchmark", "PY2027 Silver Benchmark"])
+        self.assertEqual(
+            rows[0],
+            ["Rating Area", "PY2027 Silver Benchmark", "PY2027 Silver Benchmark"],
+        )
         self.assertEqual(rows[1], ["Rating Area", "Age 21", "Age 40"])
         self.assertEqual(rows[2], ["RA-6 (Lehigh)", "$450.00", "$575.10"])
 

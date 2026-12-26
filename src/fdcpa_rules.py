@@ -20,13 +20,12 @@ Standard library only.  This module is technical tooling, not legal advice.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from src.audit_types import (
-    AuditRule,
     AuditViolation,
     ClaimRecord,
     CollectorType,
@@ -125,16 +124,14 @@ class ValidationNotice:
             "collection_activity_dates",
             tuple(self.collection_activity_dates),
         )
-        object.__setattr__(
-            self, "collector_type", CollectorType(self.collector_type)
-        )
+        object.__setattr__(self, "collector_type", CollectorType(self.collector_type))
         if self.itemization_anchor is not None:
             object.__setattr__(
                 self, "itemization_anchor", self.itemization_anchor.strip().lower()
             )
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "ValidationNotice":
+    def from_dict(cls, data: Mapping[str, Any]) -> ValidationNotice:
         kwargs: dict[str, Any] = dict(data)
         for name in _DATE_FIELDS:
             raw = kwargs.get(name)
@@ -169,8 +166,12 @@ def _present(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def _violation(rule_id: str, citation: str, severity: str, message: str) -> AuditViolation:
-    return AuditViolation(rule_id=rule_id, citation=citation, severity=severity, message=message)
+def _violation(
+    rule_id: str, citation: str, severity: str, message: str
+) -> AuditViolation:
+    return AuditViolation(
+        rule_id=rule_id, citation=citation, severity=severity, message=message
+    )
 
 
 def audit_validation_notice(notice: ValidationNotice) -> FdcpaAuditResult:
@@ -182,79 +183,99 @@ def audit_validation_notice(notice: ValidationNotice) -> FdcpaAuditResult:
     warnings: list[AuditViolation] = []
 
     if not notice.has_mini_miranda:
-        violations.append(_violation(
-            "REGF-MINI-MIRANDA",
-            "15 U.S.C. § 1692e(11) / 12 CFR § 1006.34(c)(1)",
-            "HIGH",
-            "Notice is missing the debt-collector communication statement.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-MINI-MIRANDA",
+                "15 U.S.C. § 1692e(11) / 12 CFR § 1006.34(c)(1)",
+                "HIGH",
+                "Notice is missing the debt-collector communication statement.",
+            )
+        )
     if not _present(notice.collector_name) or not _present(notice.collector_address):
-        violations.append(_violation(
-            "REGF-COLLECTOR-IDENTIFICATION",
-            "12 CFR § 1006.34(c)(2)(i)",
-            "HIGH",
-            "Notice is missing the collector name or mailing address.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-COLLECTOR-IDENTIFICATION",
+                "12 CFR § 1006.34(c)(2)(i)",
+                "HIGH",
+                "Notice is missing the collector name or mailing address.",
+            )
+        )
     if not _present(notice.consumer_name) or not _present(notice.consumer_address):
-        violations.append(_violation(
-            "REGF-CONSUMER-IDENTIFICATION",
-            "12 CFR § 1006.34(c)(2)(ii)",
-            "HIGH",
-            "Notice is missing the consumer name or address.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-CONSUMER-IDENTIFICATION",
+                "12 CFR § 1006.34(c)(2)(ii)",
+                "HIGH",
+                "Notice is missing the consumer name or address.",
+            )
+        )
     if not notice.has_validation_info_address:
-        violations.append(_violation(
-            "REGF-VALIDATION-ADDRESS",
-            "12 CFR § 1006.34(c)(2)(i)",
-            "HIGH",
-            "Notice is missing the address for disputes and verification requests.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-VALIDATION-ADDRESS",
+                "12 CFR § 1006.34(c)(2)(i)",
+                "HIGH",
+                "Notice is missing the address for disputes and verification requests.",
+            )
+        )
     if not _present(notice.current_creditor_name):
-        violations.append(_violation(
-            "REGF-CURRENT-CREDITOR",
-            "12 CFR § 1006.34(c)(2)(iii)",
-            "HIGH",
-            "Notice is missing the current creditor name.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-CURRENT-CREDITOR",
+                "12 CFR § 1006.34(c)(2)(iii)",
+                "HIGH",
+                "Notice is missing the current creditor name.",
+            )
+        )
     if not notice.current_creditor_is_original and not _present(
         notice.original_creditor_name
     ):
-        violations.append(_violation(
-            "REGF-ORIGINAL-CREDITOR",
-            "12 CFR § 1006.34(c)(2)(v)",
-            "HIGH",
-            "Notice is missing the original creditor name.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-ORIGINAL-CREDITOR",
+                "12 CFR § 1006.34(c)(2)(v)",
+                "HIGH",
+                "Notice is missing the original creditor name.",
+            )
+        )
 
     if notice.itemization_date is None:
-        violations.append(_violation(
-            "REGF-ITEMIZATION-DATE",
-            "12 CFR § 1006.34(c)(2)(vi)-(vii)",
-            "HIGH",
-            "Notice is missing an itemization reference date.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-ITEMIZATION-DATE",
+                "12 CFR § 1006.34(c)(2)(vi)-(vii)",
+                "HIGH",
+                "Notice is missing an itemization reference date.",
+            )
+        )
     elif notice.itemization_anchor is None:
-        warnings.append(_violation(
-            "REGF-ITEMIZATION-ANCHOR-AMBIGUOUS",
-            "12 CFR § 1006.34(c)(2)(vi)",
-            "LOW",
-            "Itemization date is present but its anchor type is ambiguous.",
-        ))
+        warnings.append(
+            _violation(
+                "REGF-ITEMIZATION-ANCHOR-AMBIGUOUS",
+                "12 CFR § 1006.34(c)(2)(vi)",
+                "LOW",
+                "Itemization date is present but its anchor type is ambiguous.",
+            )
+        )
     elif notice.itemization_anchor not in ITEMIZATION_ANCHORS:
-        violations.append(_violation(
-            "REGF-ITEMIZATION-ANCHOR",
-            "12 CFR § 1006.34(c)(2)(vi)",
-            "HIGH",
-            "Itemization anchor is not one of the five statutory reference dates.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-ITEMIZATION-ANCHOR",
+                "12 CFR § 1006.34(c)(2)(vi)",
+                "HIGH",
+                "Itemization anchor is not one of the five statutory reference dates.",
+            )
+        )
 
     if notice.amount is None:
-        violations.append(_violation(
-            "REGF-ITEMIZATION-AMOUNT",
-            "12 CFR § 1006.34(c)(2)(vii)",
-            "HIGH",
-            "Notice is missing the itemization-date balance.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-ITEMIZATION-AMOUNT",
+                "12 CFR § 1006.34(c)(2)(vii)",
+                "HIGH",
+                "Notice is missing the itemization-date balance.",
+            )
+        )
 
     itemization_values = (
         notice.post_itemization_interest,
@@ -264,12 +285,14 @@ def audit_validation_notice(notice: ValidationNotice) -> FdcpaAuditResult:
         notice.current_balance,
     )
     if any(value is None for value in itemization_values):
-        violations.append(_violation(
-            "REGF-ITEMIZATION-TABLE",
-            "12 CFR § 1006.34(c)(2)(viii)",
-            "HIGH",
-            "Notice is missing itemized interest, fees, payments, credits, or current balance.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-ITEMIZATION-TABLE",
+                "12 CFR § 1006.34(c)(2)(viii)",
+                "HIGH",
+                "Notice is missing itemized interest, fees, payments, credits, or current balance.",
+            )
+        )
     elif notice.amount is not None:
         reconciled = (
             notice.amount
@@ -279,55 +302,69 @@ def audit_validation_notice(notice: ValidationNotice) -> FdcpaAuditResult:
             - notice.post_itemization_credits
         )
         if money(reconciled) != notice.current_balance:
-            violations.append(_violation(
-                "REGF-ITEMIZATION-RECONCILIATION",
-                "12 CFR § 1006.34(c)(2)(viii)",
-                "MEDIUM",
-                "Itemization does not reconcile to the stated current balance.",
-            ))
+            violations.append(
+                _violation(
+                    "REGF-ITEMIZATION-RECONCILIATION",
+                    "12 CFR § 1006.34(c)(2)(viii)",
+                    "MEDIUM",
+                    "Itemization does not reconcile to the stated current balance.",
+                )
+            )
 
     if not notice.has_30_day_assumed_valid:
-        violations.append(_violation(
-            "REGF-30-DAY-VALIDITY",
-            "15 U.S.C. § 1692g(a)(3) / 12 CFR § 1006.34(c)(3)(i)",
-            "HIGH",
-            "Notice is missing the 30-day dispute right and assumed-valid statement.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-30-DAY-VALIDITY",
+                "15 U.S.C. § 1692g(a)(3) / 12 CFR § 1006.34(c)(3)(i)",
+                "HIGH",
+                "Notice is missing the 30-day dispute right and assumed-valid statement.",
+            )
+        )
     if not notice.has_verification_right:
-        violations.append(_violation(
-            "REGF-VERIFICATION-RIGHT",
-            "15 U.S.C. § 1692g(a)(4) / 12 CFR § 1006.34(c)(3)(ii)",
-            "HIGH",
-            "Notice is missing the written-verification right.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-VERIFICATION-RIGHT",
+                "15 U.S.C. § 1692g(a)(4) / 12 CFR § 1006.34(c)(3)(ii)",
+                "HIGH",
+                "Notice is missing the written-verification right.",
+            )
+        )
     if not notice.has_original_creditor_right:
-        violations.append(_violation(
-            "REGF-ORIGINAL-CREDITOR-RIGHT",
-            "15 U.S.C. § 1692g(a)(5) / 12 CFR § 1006.34(c)(3)(iii)",
-            "HIGH",
-            "Notice is missing the original-creditor request right.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-ORIGINAL-CREDITOR-RIGHT",
+                "15 U.S.C. § 1692g(a)(5) / 12 CFR § 1006.34(c)(3)(iii)",
+                "HIGH",
+                "Notice is missing the original-creditor request right.",
+            )
+        )
     if _present(notice.overshadowing_language):
-        violations.append(_violation(
-            "REGF-OVERSHADOWING",
-            "15 U.S.C. § 1692g(b)",
-            "CRITICAL",
-            "Payment demand or adverse-action language may overshadow dispute rights.",
-        ))
+        violations.append(
+            _violation(
+                "REGF-OVERSHADOWING",
+                "15 U.S.C. § 1692g(b)",
+                "CRITICAL",
+                "Payment demand or adverse-action language may overshadow dispute rights.",
+            )
+        )
     if not notice.has_cfpb_reference:
-        warnings.append(_violation(
-            "REGF-CFPB-REFERENCE",
-            "12 CFR § 1006.34(c)(3)(iv)",
-            "LOW",
-            "Notice is missing the CFPB consumer-information reference.",
-        ))
+        warnings.append(
+            _violation(
+                "REGF-CFPB-REFERENCE",
+                "12 CFR § 1006.34(c)(3)(iv)",
+                "LOW",
+                "Notice is missing the CFPB consumer-information reference.",
+            )
+        )
     if not notice.has_response_prompts:
-        warnings.append(_violation(
-            "REGF-RESPONSE-PROMPTS",
-            "12 CFR § 1006.34(c)(4) / (d)(2)",
-            "LOW",
-            "Notice is missing the tear-off or checkbox response prompts (safe harbor).",
-        ))
+        warnings.append(
+            _violation(
+                "REGF-RESPONSE-PROMPTS",
+                "12 CFR § 1006.34(c)(4) / (d)(2)",
+                "LOW",
+                "Notice is missing the tear-off or checkbox response prompts (safe harbor).",
+            )
+        )
 
     return FdcpaAuditResult(
         violations=tuple(violations), warnings=tuple(warnings), applied=True
@@ -369,7 +406,9 @@ def evaluate_dispute_window(notice: ValidationNotice) -> DisputeWindowResult:
         )
     else:
         return DisputeWindowResult(
-            warnings=("No receipt_date or notice_date; cannot compute the validation window.",),
+            warnings=(
+                "No receipt_date or notice_date; cannot compute the validation window.",
+            ),
             applied=True,
         )
 
@@ -399,12 +438,14 @@ def evaluate_dispute_window(notice: ValidationNotice) -> DisputeWindowResult:
             )
 
     for breach in sorted(set(breaches)):
-        violations.append(_violation(
-            "FDCPA-CEASE-COLLECTION",
-            "15 U.S.C. § 1692g(b)",
-            "HIGH",
-            f"Collection activity on {breach.isoformat()} after a timely written dispute.",
-        ))
+        violations.append(
+            _violation(
+                "FDCPA-CEASE-COLLECTION",
+                "15 U.S.C. § 1692g(b)",
+                "HIGH",
+                f"Collection activity on {breach.isoformat()} after a timely written dispute.",
+            )
+        )
 
     return DisputeWindowResult(
         window_end=window_end,

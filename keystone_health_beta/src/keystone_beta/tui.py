@@ -22,12 +22,16 @@ def load_ledger_records(ledger_path: Path) -> list[dict[str, Any]]:
     return records
 
 
-def filter_records_by_risk(records: list[dict[str, Any]], risk_filter: str) -> list[dict[str, Any]]:
+def filter_records_by_risk(
+    records: list[dict[str, Any]], risk_filter: str
+) -> list[dict[str, Any]]:
     """Return records matching risk_filter ('ALL', 'RED', 'YELLOW', 'GREEN')."""
     normalized = risk_filter.strip().upper()
     if normalized == "ALL":
         return list(records)
-    return [r for r in records if str(r.get("risk_level", "")).strip().upper() == normalized]
+    return [
+        r for r in records if str(r.get("risk_level", "")).strip().upper() == normalized
+    ]
 
 
 def format_finding_summary(record: dict[str, Any]) -> str:
@@ -77,7 +81,9 @@ def _safe_addstr(win: Any, y: int, x: int, text: str, attr: int = 0) -> None:
         win.addstr(y, x, clipped, attr)
 
 
-def run_ledger_tui(stdscr: Any, records: list[dict[str, Any]], ledger_path: Path) -> None:
+def run_ledger_tui(
+    stdscr: Any, records: list[dict[str, Any]], ledger_path: Path
+) -> None:
     """Interactive curses loop for browsing ledger findings and risk tiers."""
     curses.curs_set(0)
     stdscr.nodelay(False)
@@ -103,15 +109,27 @@ def run_ledger_tui(stdscr: Any, records: list[dict[str, Any]], ledger_path: Path
         elif selected_idx >= len(visible):
             selected_idx = len(visible) - 1
 
-        red_total = sum(1 for r in records if str(r.get("risk_level", "")).upper() == "RED")
-        yellow_total = sum(1 for r in records if str(r.get("risk_level", "")).upper() == "YELLOW")
-        green_total = sum(1 for r in records if str(r.get("risk_level", "")).upper() == "GREEN")
+        red_total = sum(
+            1 for r in records if str(r.get("risk_level", "")).upper() == "RED"
+        )
+        yellow_total = sum(
+            1 for r in records if str(r.get("risk_level", "")).upper() == "YELLOW"
+        )
+        green_total = sum(
+            1 for r in records if str(r.get("risk_level", "")).upper() == "GREEN"
+        )
 
         stdscr.erase()
         height, width = stdscr.getmaxyx()
 
         header = f"Keystone Health Ledger TUI | Filter: {current_filter} | Total:{len(records)} R:{red_total} Y:{yellow_total} G:{green_total}"
-        _safe_addstr(stdscr, 0, 0, header, curses.A_BOLD | (curses.color_pair(4) if has_colors else 0))
+        _safe_addstr(
+            stdscr,
+            0,
+            0,
+            header,
+            curses.A_BOLD | (curses.color_pair(4) if has_colors else 0),
+        )
         _safe_addstr(stdscr, 1, 0, f"Ledger: {ledger_path}")
 
         list_top = 3
@@ -123,7 +141,9 @@ def run_ledger_tui(stdscr: Any, records: list[dict[str, Any]], ledger_path: Path
             start_idx = selected_idx - list_height + 1
 
         if not visible:
-            _safe_addstr(stdscr, list_top, 2, f"No claims match risk tier '{current_filter}'.")
+            _safe_addstr(
+                stdscr, list_top, 2, f"No claims match risk tier '{current_filter}'."
+            )
         else:
             for offset in range(min(list_height, len(visible) - start_idx)):
                 idx = start_idx + offset
@@ -144,12 +164,16 @@ def run_ledger_tui(stdscr: Any, records: list[dict[str, Any]], ledger_path: Path
         if detail_top < height - 1:
             _safe_addstr(stdscr, detail_top - 1, 0, "-" * max(1, width - 1))
             if visible:
-                for offset, dline in enumerate(format_finding_detail_lines(visible[selected_idx])):
+                for offset, dline in enumerate(
+                    format_finding_detail_lines(visible[selected_idx])
+                ):
                     if detail_top + offset >= height - 1:
                         break
                     _safe_addstr(stdscr, detail_top + offset, 0, dline)
 
-        footer = "[Up/Down or j/k] Select  [f/Tab] Cycle Risk Tier  [r] Reload  [q] Quit"
+        footer = (
+            "[Up/Down or j/k] Select  [f/Tab] Cycle Risk Tier  [r] Reload  [q] Quit"
+        )
         _safe_addstr(stdscr, max(0, height - 1), 0, footer, curses.A_DIM)
         stdscr.refresh()
 
@@ -175,6 +199,8 @@ def launch_ledger_tui(ledger_path: Path) -> int:
     records = load_ledger_records(ledger_path)
     curses.wrapper(run_ledger_tui, records, ledger_path)
     return 0
+
+
 def prompt_choice(
     prompt_text: str,
     valid_options: tuple[str, ...] | list[str],
@@ -184,7 +210,9 @@ def prompt_choice(
     """Prompt for a validated option with clear feedback and EOF safety."""
     normalized = [opt.strip().lower() for opt in valid_options]
     display_opts = "/".join(
-        f"[{opt.upper()}]" if default and opt.lower() == default.lower() else opt.upper()
+        f"[{opt.upper()}]"
+        if default and opt.lower() == default.lower()
+        else opt.upper()
         for opt in valid_options
     )
     attempts = 0
@@ -200,7 +228,9 @@ def prompt_choice(
             return raw
         attempts += 1
         remaining = max_attempts - attempts
-        print(f"Invalid selection '{raw}'. Expected one of: {', '.join(opt.upper() for opt in valid_options)} ({remaining} attempt(s) left).")
+        print(
+            f"Invalid selection '{raw}'. Expected one of: {', '.join(opt.upper() for opt in valid_options)} ({remaining} attempt(s) left)."
+        )
     print("Max attempts reached; returning default/cancel.")
     return default.lower() if default is not None else None
 
@@ -220,7 +250,9 @@ def render_feedback_and_next_steps(
     return "\n".join(lines)
 
 
-def run_interactive_session(records: list[dict], ledger_path: str | Path | None = None) -> int:
+def run_interactive_session(
+    records: list[dict], ledger_path: str | Path | None = None
+) -> int:
     """Interactive loop for filtering findings, inspecting risk tiers, and routing next steps."""
     current = list(records)
     print(f"Loaded {len(current)} claim record(s).")
@@ -240,12 +272,17 @@ def run_interactive_session(records: list[dict], ledger_path: str | Path | None 
             )
             return 0
         if choice == "f":
-            tier = prompt_choice("Risk/tier filter", ("all", "red", "yellow", "green", "elevated", "standard"), default="all")
+            tier = prompt_choice(
+                "Risk/tier filter",
+                ("all", "red", "yellow", "green", "elevated", "standard"),
+                default="all",
+            )
             if tier == "all" or tier is None:
                 filtered = list(records)
             else:
                 filtered = [
-                    r for r in records
+                    r
+                    for r in records
                     if str(r.get("risk_level", "")).lower() == tier
                     or str(r.get("pricing_tier", "")).lower() == tier
                 ]
@@ -261,13 +298,29 @@ def run_interactive_session(records: list[dict], ledger_path: str | Path | None 
                 )
             )
         elif choice == "s":
-            red_count = sum(1 for r in current if str(r.get("risk_level", "")).upper() == "RED")
+            red_count = sum(
+                1 for r in current if str(r.get("risk_level", "")).upper() == "RED"
+            )
             steps = []
             if red_count > 0:
-                steps.append(f"Review {red_count} RED-flagged claim(s) for FMV variance, NCCI bundling, or SOL/501(r) deadlines.")
+                steps.append(
+                    f"Review {red_count} RED-flagged claim(s) for FMV variance, NCCI bundling, or SOL/501(r) deadlines."
+                )
             else:
-                steps.append("Verify baseline FMV and deadline outputs on remaining records.")
+                steps.append(
+                    "Verify baseline FMV and deadline outputs on remaining records."
+                )
             if ledger_path:
-                steps.append(f"Append verified findings to ledger at {ledger_path} and confirm JSONL reload.")
-            steps.append("Generate or review the executive HTML report before packaging.")
-            print(render_feedback_and_next_steps("READY", f"Active view has {len(current)} record(s) ({red_count} RED).", steps))
+                steps.append(
+                    f"Append verified findings to ledger at {ledger_path} and confirm JSONL reload."
+                )
+            steps.append(
+                "Generate or review the executive HTML report before packaging."
+            )
+            print(
+                render_feedback_and_next_steps(
+                    "READY",
+                    f"Active view has {len(current)} record(s) ({red_count} RED).",
+                    steps,
+                )
+            )

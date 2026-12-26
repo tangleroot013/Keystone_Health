@@ -55,9 +55,7 @@ class TestConsensusGatingAndBaselineIsolation(unittest.TestCase):
         self.assertFalse(is_iqr_outlier(candidate, uniform_baseline))
         self.assertTrue(is_percentile_outlier(candidate, uniform_baseline))
 
-        consensus = evaluate_consensus_anomaly(
-            candidate, uniform_baseline, min_votes=2
-        )
+        consensus = evaluate_consensus_anomaly(candidate, uniform_baseline, min_votes=2)
         self.assertEqual(consensus["vote_count"], 1)
         self.assertFalse(consensus["is_anomaly"])
 

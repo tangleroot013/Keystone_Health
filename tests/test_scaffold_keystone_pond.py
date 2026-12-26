@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 import stat
@@ -9,7 +8,14 @@ from pathlib import Path
 
 def _run(root: Path, *extra: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "scripts/scaffold_keystone_pond.py", "--root", str(root), "--verify", *extra],
+        [
+            sys.executable,
+            "scripts/scaffold_keystone_pond.py",
+            "--root",
+            str(root),
+            "--verify",
+            *extra,
+        ],
         cwd=Path(__file__).resolve().parents[1],
         text=True,
         capture_output=True,
@@ -22,7 +28,13 @@ def test_scaffold_creates_zones_and_manifest(tmp_path: Path) -> None:
     env = os.environ.copy()
     env["KEYSTONE_HMAC_SALT"] = "unit-test-salt-0123456789"
     cp = subprocess.run(
-        [sys.executable, "scripts/scaffold_keystone_pond.py", "--root", str(root), "--verify"],
+        [
+            sys.executable,
+            "scripts/scaffold_keystone_pond.py",
+            "--root",
+            str(root),
+            "--verify",
+        ],
         cwd=Path(__file__).resolve().parents[1],
         text=True,
         capture_output=True,
@@ -51,11 +63,17 @@ def test_small_cell_suppression_and_quarantine(tmp_path: Path) -> None:
     raw.mkdir(parents=True)
     (raw / "claims.jsonl").write_text(
         '{"claim_id":"C1","patient_id":"P1","billed_amount":"120.00","benchmark_amount":"100.00","statute_ref":"NSA"}\n'
-        '{bad json}\n',
+        "{bad json}\n",
         encoding="utf-8",
     )
     cp = subprocess.run(
-        [sys.executable, "scripts/scaffold_keystone_pond.py", "--root", str(root), "--verify"],
+        [
+            sys.executable,
+            "scripts/scaffold_keystone_pond.py",
+            "--root",
+            str(root),
+            "--verify",
+        ],
         cwd=Path(__file__).resolve().parents[1],
         text=True,
         capture_output=True,

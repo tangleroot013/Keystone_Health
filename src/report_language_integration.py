@@ -95,9 +95,7 @@ def render_safe_sections(
             )
             was_rewritten = candidate != raw_text
         elif (
-            append_review_note
-            and not initial.has_neutral_framing
-            and candidate.strip()
+            append_review_note and not initial.has_neutral_framing and candidate.strip()
         ):
             sep = "" if candidate.endswith((".", "!", "?")) else "."
             candidate = f"{candidate}{sep} Flagged for review."

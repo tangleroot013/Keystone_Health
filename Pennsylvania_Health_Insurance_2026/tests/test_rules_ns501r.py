@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import pytest
 
+import pytest
 from src.rules_ns501r import NoSurprisesActRule
 from src.sol_rule import FindingSeverity
 

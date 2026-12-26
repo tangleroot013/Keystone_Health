@@ -257,6 +257,7 @@ from medical_debt_cms import (
     generate_irs_501r_complaint,
 )
 
+
 @pytest.fixture
 def valid_record() -> dict:
     return {
@@ -278,6 +279,7 @@ def valid_record() -> dict:
         "accrual_date": "2022-05-15",
     }
 
+
 @pytest.fixture
 def missing_field_record() -> dict:
     return {
@@ -288,11 +290,13 @@ def missing_field_record() -> dict:
         "risk_tier": "GREEN",
     }
 
+
 @pytest.fixture
 def mock_session() -> Mock:
     session = Mock(spec=requests.Session)
     session.post.return_value = Mock(status_code=200, text='{"ok":true}')
     return session
+
 
 def test_generate_pa_sol_notice_valid():
     record = valid_record.copy()
@@ -303,14 +307,17 @@ def test_generate_pa_sol_notice_valid():
     assert "CEASE AND DESIST" in result
     assert "REDACTED (ACC-1003)" in result
 
+
 def test_generate_pa_sol_notice_missing_fields(missing_field_record):
     """Should return empty string and log warning."""
     import sys
+
     sys.stdout = io.StringIO()  # suppress console warnings for test
     result = generate_pa_sol_notice(missing_field_record)
     assert result == ""
     captured = sys.stdout.getvalue()
     assert "Missing field" in captured
+
 
 def test_generate_irs_501r_complaint_valid(mock_session: Mock):
     record = {
@@ -327,15 +334,13 @@ def test_generate_irs_501r_complaint_valid(mock_session: Mock):
     assert "IRC § 501(r)" in result
     assert "Financial Assistance Policy" in result
 
+
 def test_idempotency_key_different_params_differs():
     """Ensure slight change in parameters produces different key."""
-    k1 = idempotency_key(
-        "ACC-1003", "SOL-TERM-001", "2026-11-05T00:00:00Z"
-    )
-    k2 = idempotency_key(
-        "ACC-1003", "SOL-TERM-001", "2026-11-06T00:00:00Z"
-    )
+    k1 = idempotency_key("ACC-1003", "SOL-TERM-001", "2026-11-05T00:00:00Z")
+    k2 = idempotency_key("ACC-1003", "SOL-TERM-001", "2026-11-06T00:00:00Z")
     assert k1 != k2
+
 
 def test_dispatch_with_mock(mock_session: Mock):
     """Verify payload structure matches expectations."""
@@ -344,7 +349,11 @@ def test_dispatch_with_mock(mock_session: Mock):
     mock_session.post.assert_called_once_with(
         "https://test.example.com/dispatch",
         json=payload,
-        headers={"Idempotency-Key": idempotency_key(record["account_id"], record["document_id"], record["action_deadline"])},
+        headers={
+            "Idempotency-Key": idempotency_key(
+                record["account_id"], record["document_id"], record["action_deadline"]
+            )
+        },
         allow_redirects=False,
     )
 ```

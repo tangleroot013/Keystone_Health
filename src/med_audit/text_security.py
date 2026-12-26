@@ -6,7 +6,6 @@ import re
 import unicodedata
 from typing import Any
 
-
 # 28-entry high-risk confusable map across Cyrillic (10), Greek (10), Armenian (4), Georgian (4).
 # Used strictly for detection/skeleton comparison (UTS #39), never chained with NFKC remapping.
 CONFUSABLE_MAP: dict[str, str] = {
@@ -55,11 +54,36 @@ ZERO_WIDTH_CHARS = (
 )
 
 VAGUE_TOKENS = frozenset(
-    """
-    other others misc miscellaneous none na unknown various pending review
-    denied reject rejected deny xx 9999 999 0000 tbd see notes per policy
-    attached notapplicable n a above
-    """.split()
+    [
+        "other",
+        "others",
+        "misc",
+        "miscellaneous",
+        "none",
+        "na",
+        "unknown",
+        "various",
+        "pending",
+        "review",
+        "denied",
+        "reject",
+        "rejected",
+        "deny",
+        "xx",
+        "9999",
+        "999",
+        "0000",
+        "tbd",
+        "see",
+        "notes",
+        "per",
+        "policy",
+        "attached",
+        "notapplicable",
+        "n",
+        "a",
+        "above",
+    ]
 )
 
 

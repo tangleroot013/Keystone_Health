@@ -65,12 +65,18 @@ def load_claims_batch(source_path: Path) -> list[dict[str, Any]]:
         payload = json.loads(source_path.read_text(encoding="utf-8"))
         rows = payload.get("claims", payload) if isinstance(payload, dict) else payload
         if not isinstance(rows, list):
-            raise ValueError("JSON claims input must be a list or an object with a 'claims' list")
+            raise ValueError(
+                "JSON claims input must be a list or an object with a 'claims' list"
+            )
         return [_normalize_claim(item) for item in rows]
 
     if suffix == ".csv":
         with source_path.open("r", encoding="utf-8", newline="") as handle:
             reader = csv.DictReader(handle)
-            return [_normalize_claim(dict(row)) for row in reader if any((v or "").strip() for v in row.values())]
+            return [
+                _normalize_claim(dict(row))
+                for row in reader
+                if any((v or "").strip() for v in row.values())
+            ]
 
     raise ValueError(f"Unsupported batch claims file format: {source_path.suffix}")

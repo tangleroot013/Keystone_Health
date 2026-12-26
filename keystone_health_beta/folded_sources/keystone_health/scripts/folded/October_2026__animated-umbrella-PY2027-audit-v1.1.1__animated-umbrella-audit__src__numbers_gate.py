@@ -11,6 +11,7 @@ It also blocks phrases we could not verify, unless the line is tagged UNVERIFIED
 Usage: python3 src/numbers_gate.py FILE [FILE ...]      exit 1 on any finding
 Files named in ALLOW_BANNED (the corrections/registry pages) may quote bad values on purpose.
 """
+
 import json
 import re
 import sys
@@ -19,15 +20,46 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "pa_ra_validated_dataset.json"
 TOL = 0.06
-ALLOW_BANNED = {"Corrections-and-Open-Items.md", "Citation-Registry.md", "CORRECTIONS.md"}
-BANNED = ["removed its bronze", "bronze tier discontinu", "$600m", "417,158", "203,000", "sept. 19", "september 19",
-          "sb 1071", "act 252", "28-725", "29-8719", "bulletin #23-04", "geisinger hmo", "flex blue"]
+ALLOW_BANNED = {
+    "Corrections-and-Open-Items.md",
+    "Citation-Registry.md",
+    "CORRECTIONS.md",
+}
+BANNED = [
+    "removed its bronze",
+    "bronze tier discontinu",
+    "$600m",
+    "417,158",
+    "203,000",
+    "sept. 19",
+    "september 19",
+    "sb 1071",
+    "act 252",
+    "28-725",
+    "29-8719",
+    "bulletin #23-04",
+    "geisinger hmo",
+    "flex blue",
+]
 TAGS = ("UNVERIFIED", "NOT FOUND", "FAILED", "do not cite", "Do not cite")
 ALIASES = {  # alias -> dataset id (longest first when matching)
-    "Ambetter Health Solutions": "AHS", "Ambetter": "AHP", "Capital Advantage": "CAAC", "Geisinger Health Plan": "GHP", "Geisinger Quality Options": "GQO",
-    "Health Partners": "HPP", "Highmark Benefits": "HBG", "Highmark, Inc.": "HIG", "Keystone Health Plan Central": "KHPC",
-    "Keystone Central": "KHPC", "Keystone Health Plan East": "KHPE", "Keystone East": "KHPE", "Oscar": "OSC",
-    "Partners Insurance": "PIC", "QCC": "QCC", "UPMC Health Network": "UHN", "UPMC Health Plan": "UHP",
+    "Ambetter Health Solutions": "AHS",
+    "Ambetter": "AHP",
+    "Capital Advantage": "CAAC",
+    "Geisinger Health Plan": "GHP",
+    "Geisinger Quality Options": "GQO",
+    "Health Partners": "HPP",
+    "Highmark Benefits": "HBG",
+    "Highmark, Inc.": "HIG",
+    "Keystone Health Plan Central": "KHPC",
+    "Keystone Central": "KHPC",
+    "Keystone Health Plan East": "KHPE",
+    "Keystone East": "KHPE",
+    "Oscar": "OSC",
+    "Partners Insurance": "PIC",
+    "QCC": "QCC",
+    "UPMC Health Network": "UHN",
+    "UPMC Health Plan": "UHP",
 }
 PCT = re.compile(r"([+-]?\d+(?:\.\d+)?)\s*%")
 
@@ -40,7 +72,11 @@ def known_values(ds):
             pair.setdefault(i, []).append((e["req27"], e["app27"]))
         vals = [e["req27"], e["app27"], e["share26"]]
         if "app26" in e:
-            vals += [e["app26"], e["share25"], ((1 + e["app26"] / 100) * (1 + e["app27"] / 100) - 1) * 100]
+            vals += [
+                e["app26"],
+                e["share25"],
+                ((1 + e["app26"] / 100) * (1 + e["app27"] / 100) - 1) * 100,
+            ]
         single.setdefault(i, []).extend(vals)
     for e in ds["small_group"]:
         i = e["id"]
@@ -65,8 +101,13 @@ def find_hits(text):
 def judge(n, pcts, pair, single):
     cid = ALIASES[n]
     if len(pcts) >= 2:
-        if not any(any(near(p, rq) for p in pcts) and any(near(p, ap) for p in pcts) for rq, ap in pair.get(cid, [])):
-            return [f"{n}: {pcts} does not include its requested/approved pair {pair.get(cid)}"]
+        if not any(
+            any(near(p, rq) for p in pcts) and any(near(p, ap) for p in pcts)
+            for rq, ap in pair.get(cid, [])
+        ):
+            return [
+                f"{n}: {pcts} does not include its requested/approved pair {pair.get(cid)}"
+            ]
     elif len(pcts) == 1 and not any(near(pcts[0], v) for v in single.get(cid, [])):
         return [f"{n}: {pcts[0]}% is not a known value for this carrier"]
     return []
@@ -96,7 +137,7 @@ def scan(path, ds):
     p = Path(path)
     text = p.read_text(encoding="utf-8", errors="ignore")
     if p.suffix.lower() in {".html", ".htm"}:
-        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.S)
+        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.DOTALL)
         text = re.sub(r"<[^>]+>", " ", text)
     findings = []
     allow = p.name in ALLOW_BANNED

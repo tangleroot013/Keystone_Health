@@ -50,7 +50,10 @@ def evaluate_fdcpa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditF
                     )
                 )
         else:
-            delay = (claim.validation_notice_sent_date - claim.initial_collection_contact_date).days
+            delay = (
+                claim.validation_notice_sent_date
+                - claim.initial_collection_contact_date
+            ).days
             if delay > notice_days:
                 findings.append(
                     AuditFinding(
@@ -65,7 +68,10 @@ def evaluate_fdcpa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditF
                         ),
                         recommended_action="Document late notice and issue Template A-1 validation demand.",
                         recommended_template="A-1",
-                        evidence={"notice_delay_days": delay, "statutory_limit_days": notice_days},
+                        evidence={
+                            "notice_delay_days": delay,
+                            "statutory_limit_days": notice_days,
+                        },
                     )
                 )
 
@@ -87,7 +93,10 @@ def evaluate_fdcpa(claim: SanitizedClaim, config: dict[str, Any]) -> list[AuditF
         )
 
     # Active 30-day dispute window check
-    if claim.validation_notice_sent_date is not None and claim.written_dispute_sent_date is None:
+    if (
+        claim.validation_notice_sent_date is not None
+        and claim.written_dispute_sent_date is None
+    ):
         days_since_notice = (claim.audit_date - claim.validation_notice_sent_date).days
         if 0 <= days_since_notice <= dispute_window_days:
             days_left = dispute_window_days - days_since_notice

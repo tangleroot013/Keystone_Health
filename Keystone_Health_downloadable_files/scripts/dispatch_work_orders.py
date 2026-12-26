@@ -53,18 +53,14 @@ def load_rows(path: str) -> list[dict[str, str]]:
 
         missing = REQUIRED_COLUMNS - set(reader.fieldnames)
         if missing:
-            raise RuntimeError(
-                f"{path}: missing columns: {', '.join(sorted(missing))}"
-            )
+            raise RuntimeError(f"{path}: missing columns: {', '.join(sorted(missing))}")
 
         rows = list(reader)
 
     for row_number, row in enumerate(rows, start=2):
         for column in REQUIRED_COLUMNS:
             if not (row.get(column) or "").strip():
-                raise RuntimeError(
-                    f"{path}: blank required value in row {row_number}."
-                )
+                raise RuntimeError(f"{path}: blank required value in row {row_number}.")
 
     return rows
 
@@ -78,9 +74,7 @@ def idempotency_key(secret: bytes, category: str, row: dict[str, str]) -> str:
         "action_deadline": row["Action Deadline"].strip(),
     }
     canonical = json.dumps(identity, sort_keys=True, separators=(",", ":"))
-    return hmac.new(
-        secret, canonical.encode("utf-8"), hashlib.sha256
-    ).hexdigest()
+    return hmac.new(secret, canonical.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def post_work_order(
@@ -111,15 +105,11 @@ def post_work_order(
             )
         except (requests.Timeout, requests.ConnectionError) as exc:
             if attempt == MAX_ATTEMPTS:
-                raise DispatchError(
-                    f"network failure ({type(exc).__name__})"
-                ) from None
+                raise DispatchError(f"network failure ({type(exc).__name__})") from None
             time.sleep(2 ** (attempt - 1))
             continue
         except requests.RequestException as exc:
-            raise DispatchError(
-                f"request failure ({type(exc).__name__})"
-            ) from None
+            raise DispatchError(f"request failure ({type(exc).__name__})") from None
 
         # With redirects disabled, explicitly reject all non-2xx responses.
         if 200 <= response.status_code < 300:

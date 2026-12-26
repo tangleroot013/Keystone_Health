@@ -20,9 +20,10 @@ import fnmatch
 import json
 import re
 import sys
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Sequence, Set, Tuple
+from typing import Any
 
 ERROR = "error"
 WARN = "warn"
@@ -45,7 +46,7 @@ _JSON_SUMMARY_KEYS = {"files", "errors", "warnings"}
 _SARIF_LEVELS = {"error", "warning", "note", "none"}
 
 
-def _pat(*alts: str) -> "re.Pattern[str]":
+def _pat(*alts: str) -> re.Pattern[str]:
     """Whole-word, case-insensitive match. Uses letter look-arounds instead of
     \\b so identifier forms such as CRITICAL_OVERCHARGE are caught too."""
     return re.compile(
@@ -57,7 +58,7 @@ def _pat(*alts: str) -> "re.Pattern[str]":
 class Rule:
     rule_id: str
     severity: str
-    pattern: "re.Pattern[str]"
+    pattern: re.Pattern[str]
     message: str
     suggestion: str
 
@@ -73,10 +74,12 @@ class Finding:
     suggestion: str
 
     def format(self, path: str = "<text>") -> str:
-        return (f"{path}:{self.line}:{self.col}: {self.severity} {self.rule} "
-                f"'{self.match}' - {self.message} Try: {self.suggestion}")
+        return (
+            f"{path}:{self.line}:{self.col}: {self.severity} {self.rule} "
+            f"'{self.match}' - {self.message} Try: {self.suggestion}"
+        )
 
-    def as_dict(self, path: str = "<text>") -> Dict[str, Any]:
+    def as_dict(self, path: str = "<text>") -> dict[str, Any]:
         return {
             "path": path,
             "line": self.line,
@@ -89,50 +92,106 @@ class Finding:
         }
 
 
-RULES: Tuple[Rule, ...] = (
-    Rule("ACCUSATION-FRAUD", ERROR,
-         _pat(r"defraud(?:s|ed|ing)?", r"fraud(?:s|ulent(?:ly)?|sters?)?"),
-         "Alleges fraud, which is a legal conclusion we cannot make.",
-         "Describe the observed variance and say it is flagged for review."),
-    Rule("ACCUSATION-OVERCHARGE", ERROR,
-         _pat(r"over[-_ ]?charg(?:e|es|ed|ing)"),
-         "Asserts the amount was wrong rather than describing the comparison.",
-         "State billed amount, benchmark and variance; say it is flagged for review."),
-    Rule("ACCUSATION-DECEPTION", ERROR,
-         _pat(r"cheat(?:s|ed|ing)?", r"scam(?:s|med|ming)?",
-              r"swindl(?:e|es|ed|ing)", r"rip[- ]?offs?",
-              r"goug(?:e|es|ed|ing)", r"steal(?:s|ing)?", r"stole(?:n)?",
-              r"theft"),
-         "Accusatory language about a named or identifiable party.",
-         "Use neutral terms: 'variance', 'flagged', 'warrants review'."),
-    Rule("LEGAL-CONCLUSION", ERROR,
-         _pat(r"illegal(?:ly)?", r"unlawful(?:ly)?", r"criminal(?:ly|s)?",
-              r"kickbacks?", r"brib(?:e|es|ed|ery)", r"(?:broke|violated) the law"),
-         "States a legal conclusion that only a regulator or court can reach.",
-         "Quote the provision and say the charge 'may not be consistent with' it."),
-    Rule("IMPUTED-INTENT", ERROR,
-         _pat(r"intentional(?:ly)?", r"deliberate(?:ly)?", r"knowingly",
-              r"on purpose", r"willful(?:ly)?", r"wilful(?:ly)?"),
-         "Imputes intent or state of mind we have no evidence of.",
-         "Describe what the record shows, not why it happened."),
-    Rule("LEGAL-CONCLUSION-SOFT", WARN,
-         _pat(r"violat(?:e|es|ed|ing|ion|ions)"),
-         "'Violation' reads as a finding.",
-         "Say 'may not be consistent with <provision>' and let the regulator decide."),
-    Rule("BILLING-ALLEGATION", WARN,
-         _pat(r"unbundl(?:e|es|ed|ing)", r"upcod(?:e|es|ed|ing)",
-              r"improper(?:ly)?", r"excessive(?:ly)?", r"unjustified",
-              r"abusive", r"predatory"),
-         "Characterises a billing practice rather than describing a data point.",
-         "Say 'possible code-bundling question' or describe the variance."),
-    Rule("ABSOLUTE-CERTAINTY", WARN,
-         _pat(r"clearly", r"obviously", r"undoubtedly", r"definitely",
-              r"proves?", r"proven", r"guaranteed?", r"no doubt"),
-         "Overstates certainty.",
-         "Use 'appears', 'is consistent with', or cite the source."),
+RULES: tuple[Rule, ...] = (
+    Rule(
+        "ACCUSATION-FRAUD",
+        ERROR,
+        _pat(r"defraud(?:s|ed|ing)?", r"fraud(?:s|ulent(?:ly)?|sters?)?"),
+        "Alleges fraud, which is a legal conclusion we cannot make.",
+        "Describe the observed variance and say it is flagged for review.",
+    ),
+    Rule(
+        "ACCUSATION-OVERCHARGE",
+        ERROR,
+        _pat(r"over[-_ ]?charg(?:e|es|ed|ing)"),
+        "Asserts the amount was wrong rather than describing the comparison.",
+        "State billed amount, benchmark and variance; say it is flagged for review.",
+    ),
+    Rule(
+        "ACCUSATION-DECEPTION",
+        ERROR,
+        _pat(
+            r"cheat(?:s|ed|ing)?",
+            r"scam(?:s|med|ming)?",
+            r"swindl(?:e|es|ed|ing)",
+            r"rip[- ]?offs?",
+            r"goug(?:e|es|ed|ing)",
+            r"steal(?:s|ing)?",
+            r"stole(?:n)?",
+            r"theft",
+        ),
+        "Accusatory language about a named or identifiable party.",
+        "Use neutral terms: 'variance', 'flagged', 'warrants review'.",
+    ),
+    Rule(
+        "LEGAL-CONCLUSION",
+        ERROR,
+        _pat(
+            r"illegal(?:ly)?",
+            r"unlawful(?:ly)?",
+            r"criminal(?:ly|s)?",
+            r"kickbacks?",
+            r"brib(?:e|es|ed|ery)",
+            r"(?:broke|violated) the law",
+        ),
+        "States a legal conclusion that only a regulator or court can reach.",
+        "Quote the provision and say the charge 'may not be consistent with' it.",
+    ),
+    Rule(
+        "IMPUTED-INTENT",
+        ERROR,
+        _pat(
+            r"intentional(?:ly)?",
+            r"deliberate(?:ly)?",
+            r"knowingly",
+            r"on purpose",
+            r"willful(?:ly)?",
+            r"wilful(?:ly)?",
+        ),
+        "Imputes intent or state of mind we have no evidence of.",
+        "Describe what the record shows, not why it happened.",
+    ),
+    Rule(
+        "LEGAL-CONCLUSION-SOFT",
+        WARN,
+        _pat(r"violat(?:e|es|ed|ing|ion|ions)"),
+        "'Violation' reads as a finding.",
+        "Say 'may not be consistent with <provision>' and let the regulator decide.",
+    ),
+    Rule(
+        "BILLING-ALLEGATION",
+        WARN,
+        _pat(
+            r"unbundl(?:e|es|ed|ing)",
+            r"upcod(?:e|es|ed|ing)",
+            r"improper(?:ly)?",
+            r"excessive(?:ly)?",
+            r"unjustified",
+            r"abusive",
+            r"predatory",
+        ),
+        "Characterises a billing practice rather than describing a data point.",
+        "Say 'possible code-bundling question' or describe the variance.",
+    ),
+    Rule(
+        "ABSOLUTE-CERTAINTY",
+        WARN,
+        _pat(
+            r"clearly",
+            r"obviously",
+            r"undoubtedly",
+            r"definitely",
+            r"proves?",
+            r"proven",
+            r"guaranteed?",
+            r"no doubt",
+        ),
+        "Overstates certainty.",
+        "Use 'appears', 'is consistent with', or cite the source.",
+    ),
 )
 
-_EXTRA_RULE_META: Dict[str, Tuple[str, str, str]] = {
+_EXTRA_RULE_META: dict[str, tuple[str, str, str]] = {
     "NEEDS-QUALIFIER": (
         WARN,
         "Figure about billing or rates stated without a qualifier.",
@@ -145,13 +204,24 @@ _EXTRA_RULE_META: Dict[str, Tuple[str, str, str]] = {
     ),
 }
 
-_KNOWN_RULE_IDS: Set[str] = {r.rule_id for r in RULES} | set(_EXTRA_RULE_META.keys())
+_KNOWN_RULE_IDS: set[str] = {r.rule_id for r in RULES} | set(_EXTRA_RULE_META.keys())
 
-_QUALIFIER = _pat(r"variance", r"flag(?:s|ged|ging)?", r"review", r"benchmark",
-                  r"may", r"appears?", r"might", r"possibl[ey]",
-                  r"estimat(?:e|es|ed)", r"requested", r"filed")
-_BILLING_WORDS = _pat(r"bill(?:s|ed|ing)?", r"charg(?:e|es|ed|ing)",
-                      r"claims?", r"rates?")
+_QUALIFIER = _pat(
+    r"variance",
+    r"flag(?:s|ged|ging)?",
+    r"review",
+    r"benchmark",
+    r"may",
+    r"appears?",
+    r"might",
+    r"possibl[ey]",
+    r"estimat(?:e|es|ed)",
+    r"requested",
+    r"filed",
+)
+_BILLING_WORDS = _pat(
+    r"bill(?:s|ed|ing)?", r"charg(?:e|es|ed|ing)", r"claims?", r"rates?"
+)
 _PERCENT = re.compile(r"\d+(?:\.\d+)?\s*%")
 _SUPPRESS_ANY = re.compile(r"legal-ok", re.IGNORECASE)
 _SUPPRESS_OK = re.compile(r"legal-ok:\s*(?!-->|\*/)\S", re.IGNORECASE)
@@ -162,7 +232,7 @@ DEFAULT_EXTS = (".md", ".txt", ".html", ".htm", ".csv")
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
 
 # Internal status codes are never shown to the public; map them explicitly.
-PUBLIC_LABELS: Dict[str, str] = {
+PUBLIC_LABELS: dict[str, str] = {
     "PASS": "Within expected range",
     "POTENTIAL_AUDIT": "Flagged for review",
     "AUDIT_REQUIRED": "High variance - priority review",
@@ -184,7 +254,7 @@ def _strip_inline_code(line: str) -> str:
     return _INLINE_CODE.sub(lambda m: " " * len(m.group(0)), line)
 
 
-def _iter_lintable_lines(text: str) -> Iterator[Tuple[int, str]]:
+def _iter_lintable_lines(text: str) -> Iterator[tuple[int, str]]:
     """Yield (1-based line_no, line) outside fenced code blocks."""
     fence_char: str | None = None
     fence_len = 0
@@ -207,7 +277,7 @@ def _iter_lintable_lines(text: str) -> Iterator[Tuple[int, str]]:
                         fence_len = 0
 
 
-def _paragraphs(text: str) -> Iterator[Tuple[int, str]]:
+def _paragraphs(text: str) -> Iterator[tuple[int, str]]:
     start, buf = None, []
     for i, line in _iter_lintable_lines(text):
         if line.strip():
@@ -221,60 +291,89 @@ def _paragraphs(text: str) -> Iterator[Tuple[int, str]]:
         yield start, "\n".join(buf)
 
 
-def _needs_qualifier(text: str) -> List[Finding]:
-    out: List[Finding] = []
+def _needs_qualifier(text: str) -> list[Finding]:
+    out: list[Finding] = []
     for start, para in _paragraphs(text):
         if _SUPPRESS_OK.search(para):
             continue
         pct = _PERCENT.search(para)
         if pct and _BILLING_WORDS.search(para) and not _QUALIFIER.search(para):
-            out.append(Finding(
-                start, 1, "NEEDS-QUALIFIER", WARN, pct.group(0),
-                "Figure about billing or rates stated without a qualifier.",
-                "Add 'variance', 'benchmark', 'requested' or 'flagged for review'."))
+            out.append(
+                Finding(
+                    start,
+                    1,
+                    "NEEDS-QUALIFIER",
+                    WARN,
+                    pct.group(0),
+                    "Figure about billing or rates stated without a qualifier.",
+                    "Add 'variance', 'benchmark', 'requested' or 'flagged for review'.",
+                )
+            )
     return out
 
 
-def lint(text: str, allow: Iterable[str] = ()) -> List[Finding]:
+def lint(text: str, allow: Iterable[str] = ()) -> list[Finding]:
     allow_l = {a.lower() for a in allow}
-    findings: List[Finding] = []
+    findings: list[Finding] = []
     for i, line in _iter_lintable_lines(text):
         if _SUPPRESS_ANY.search(line):
             if _SUPPRESS_OK.search(line):
                 continue
-            findings.append(Finding(
-                i, line.lower().find("legal-ok") + 1,
-                "INLINE-SUPPRESSION-NEEDS-REASON", ERROR, "legal-ok",
-                "Suppression marker has no reason.",
-                "Write 'legal-ok: <reason>'."))
+            findings.append(
+                Finding(
+                    i,
+                    line.lower().find("legal-ok") + 1,
+                    "INLINE-SUPPRESSION-NEEDS-REASON",
+                    ERROR,
+                    "legal-ok",
+                    "Suppression marker has no reason.",
+                    "Write 'legal-ok: <reason>'.",
+                )
+            )
         for rule in RULES:
             for m in rule.pattern.finditer(line):
                 if m.group(0).lower() in allow_l:
                     continue
-                findings.append(Finding(i, m.start() + 1, rule.rule_id,
-                                        rule.severity, m.group(0),
-                                        rule.message, rule.suggestion))
+                findings.append(
+                    Finding(
+                        i,
+                        m.start() + 1,
+                        rule.rule_id,
+                        rule.severity,
+                        m.group(0),
+                        rule.message,
+                        rule.suggestion,
+                    )
+                )
     findings.extend(_needs_qualifier(text))
     findings.sort(key=lambda f: (f.line, f.col, f.rule))
     return findings
 
 
 def _excluded(path: Path, patterns: Sequence[str]) -> bool:
-    return any(fnmatch.fnmatch(str(path), p) or fnmatch.fnmatch(path.name, p)
-               for p in patterns)
+    return any(
+        fnmatch.fnmatch(str(path), p) or fnmatch.fnmatch(path.name, p) for p in patterns
+    )
 
 
-def scan_paths(paths: Sequence[str], exts: Sequence[str] = DEFAULT_EXTS,
-               exclude: Sequence[str] = (),
-               allow: Iterable[str] = ()) -> Dict[str, List[Finding]]:
+def scan_paths(
+    paths: Sequence[str],
+    exts: Sequence[str] = DEFAULT_EXTS,
+    exclude: Sequence[str] = (),
+    allow: Iterable[str] = (),
+) -> dict[str, list[Finding]]:
     allow = tuple(allow)
-    results: Dict[str, List[Finding]] = {}
+    results: dict[str, list[Finding]] = {}
     for raw in paths:
         p = Path(raw)
         if p.is_dir():
-            files = [f for f in sorted(p.rglob("*"))
-                     if f.is_file() and f.suffix.lower() in exts
-                     and not (SKIP_DIRS & set(f.parts))]
+            files = [
+                f
+                for f in sorted(p.rglob("*"))
+                if f.is_file()
+                and f.suffix.lower() in exts
+                and not (SKIP_DIRS & set(f.parts))
+            ]
         else:
             files = [p]  # an explicitly named file is always linted
         for f in files:
@@ -285,7 +384,7 @@ def scan_paths(paths: Sequence[str], exts: Sequence[str] = DEFAULT_EXTS,
     return results
 
 
-def _counts(results: Dict[str, List[Finding]]) -> Tuple[int, int]:
+def _counts(results: dict[str, list[Finding]]) -> tuple[int, int]:
     errors = warns = 0
     for findings in results.values():
         for f in findings:
@@ -296,12 +395,10 @@ def _counts(results: Dict[str, List[Finding]]) -> Tuple[int, int]:
     return errors, warns
 
 
-def format_json(results: Dict[str, List[Finding]]) -> str:
+def format_json(results: dict[str, list[Finding]]) -> str:
     errors, warns = _counts(results)
     findings_out = [
-        f.as_dict(path)
-        for path, findings in results.items()
-        for f in findings
+        f.as_dict(path) for path, findings in results.items() for f in findings
     ]
     payload = {
         "files": list(results.keys()),
@@ -319,12 +416,12 @@ def _is_strict_int(val: Any) -> bool:
     return isinstance(val, int) and not isinstance(val, bool)
 
 
-def validate_json_report(payload: Any) -> List[str]:
+def validate_json_report(payload: Any) -> list[str]:
     """Validate a parsed JSON report dict against the legal_language JSON schema.
 
     Returns a list of schema violation messages (empty list if valid).
     """
-    errors: List[str] = []
+    errors: list[str] = []
     if not isinstance(payload, dict):
         return [f"root must be an object, got {type(payload).__name__}"]
 
@@ -338,7 +435,7 @@ def validate_json_report(payload: Any) -> List[str]:
     files = payload.get("files")
     if not isinstance(files, list) or not all(isinstance(item, str) for item in files):
         errors.append("'files' must be a list of strings")
-        files_list: List[str] = []
+        files_list: list[str] = []
     else:
         files_list = files
 
@@ -359,7 +456,14 @@ def validate_json_report(payload: Any) -> List[str]:
             if extra_f:
                 errors.append(f"findings[{idx}] unexpected keys: {', '.join(extra_f)}")
 
-            for str_key in ("path", "rule", "severity", "match", "message", "suggestion"):
+            for str_key in (
+                "path",
+                "rule",
+                "severity",
+                "match",
+                "message",
+                "suggestion",
+            ):
                 if str_key in item and not isinstance(item[str_key], str):
                     errors.append(f"findings[{idx}].{str_key} must be a string")
 
@@ -367,7 +471,9 @@ def validate_json_report(payload: Any) -> List[str]:
                 if pos_key in item:
                     val = item[pos_key]
                     if not _is_strict_int(val) or val < 1:
-                        errors.append(f"findings[{idx}].{pos_key} must be an integer >= 1")
+                        errors.append(
+                            f"findings[{idx}].{pos_key} must be an integer >= 1"
+                        )
 
             rule_id = item.get("rule")
             if isinstance(rule_id, str) and rule_id not in _KNOWN_RULE_IDS:
@@ -420,7 +526,7 @@ def validate_json_report(payload: Any) -> List[str]:
     return errors
 
 
-def validate_json_report_str(raw_json: str) -> List[str]:
+def validate_json_report_str(raw_json: str) -> list[str]:
     """Parse raw JSON text and validate against the legal_language JSON schema."""
     try:
         parsed = json.loads(raw_json)
@@ -429,7 +535,7 @@ def validate_json_report_str(raw_json: str) -> List[str]:
     return validate_json_report(parsed)
 
 
-def validate_json_report_file(report_path: str | Path) -> List[str]:
+def validate_json_report_file(report_path: str | Path) -> list[str]:
     """Read a JSON report file from disk and validate against the JSON schema."""
     path = Path(report_path)
     try:
@@ -439,9 +545,9 @@ def validate_json_report_file(report_path: str | Path) -> List[str]:
     return validate_json_report_str(raw_text)
 
 
-def validate_sarif_report(payload: Any) -> List[str]:
+def validate_sarif_report(payload: Any) -> list[str]:
     """Validate a parsed SARIF 2.1.0 report dict produced by or compatible with legal_language."""
-    errors: List[str] = []
+    errors: list[str] = []
     if not isinstance(payload, dict):
         return [f"SARIF root must be an object, got {type(payload).__name__}"]
 
@@ -476,7 +582,7 @@ def validate_sarif_report(payload: Any) -> List[str]:
         if not isinstance(driver_name, str) or not driver_name.strip():
             errors.append(f"runs[{r_idx}].tool.driver.name must be a non-empty string")
 
-        declared_rules: Set[str] = set()
+        declared_rules: set[str] = set()
         rules_list = driver.get("rules")
         if rules_list is not None:
             if not isinstance(rules_list, list):
@@ -484,7 +590,9 @@ def validate_sarif_report(payload: Any) -> List[str]:
             else:
                 for d_idx, desc in enumerate(rules_list):
                     if not isinstance(desc, dict):
-                        errors.append(f"runs[{r_idx}].tool.driver.rules[{d_idx}] must be an object")
+                        errors.append(
+                            f"runs[{r_idx}].tool.driver.rules[{d_idx}] must be an object"
+                        )
                         continue
                     rid = desc.get("id")
                     if not isinstance(rid, str) or not rid.strip():
@@ -494,7 +602,9 @@ def validate_sarif_report(payload: Any) -> List[str]:
                     else:
                         declared_rules.add(rid)
                     short_desc = desc.get("shortDescription")
-                    if not isinstance(short_desc, dict) or not isinstance(short_desc.get("text"), str):
+                    if not isinstance(short_desc, dict) or not isinstance(
+                        short_desc.get("text"), str
+                    ):
                         errors.append(
                             f"runs[{r_idx}].tool.driver.rules[{d_idx}].shortDescription.text must be a string"
                         )
@@ -511,7 +621,9 @@ def validate_sarif_report(payload: Any) -> List[str]:
 
             rule_id = res.get("ruleId")
             if not isinstance(rule_id, str) or not rule_id.strip():
-                errors.append(f"runs[{r_idx}].results[{res_idx}].ruleId must be a non-empty string")
+                errors.append(
+                    f"runs[{r_idx}].results[{res_idx}].ruleId must be a non-empty string"
+                )
             elif declared_rules and rule_id not in declared_rules:
                 errors.append(
                     f"runs[{r_idx}].results[{res_idx}].ruleId {rule_id!r} not declared in driver.rules"
@@ -525,12 +637,20 @@ def validate_sarif_report(payload: Any) -> List[str]:
                     )
 
             msg = res.get("message")
-            if not isinstance(msg, dict) or not isinstance(msg.get("text"), str) or not msg["text"].strip():
-                errors.append(f"runs[{r_idx}].results[{res_idx}].message.text must be a non-empty string")
+            if (
+                not isinstance(msg, dict)
+                or not isinstance(msg.get("text"), str)
+                or not msg["text"].strip()
+            ):
+                errors.append(
+                    f"runs[{r_idx}].results[{res_idx}].message.text must be a non-empty string"
+                )
 
             locs = res.get("locations")
             if not isinstance(locs, list) or len(locs) < 1:
-                errors.append(f"runs[{r_idx}].results[{res_idx}].locations must be a non-empty list")
+                errors.append(
+                    f"runs[{r_idx}].results[{res_idx}].locations must be a non-empty list"
+                )
                 continue
 
             for loc_idx, loc in enumerate(locs):
@@ -546,7 +666,11 @@ def validate_sarif_report(payload: Any) -> List[str]:
                     )
                     continue
                 art = phys.get("artifactLocation")
-                if not isinstance(art, dict) or not isinstance(art.get("uri"), str) or not art["uri"].strip():
+                if (
+                    not isinstance(art, dict)
+                    or not isinstance(art.get("uri"), str)
+                    or not art["uri"].strip()
+                ):
                     errors.append(
                         f"runs[{r_idx}].results[{res_idx}].locations[{loc_idx}].physicalLocation.artifactLocation.uri must be a non-empty string"
                     )
@@ -558,13 +682,15 @@ def validate_sarif_report(payload: Any) -> List[str]:
                         )
                     else:
                         if "startLine" in region and (
-                            not _is_strict_int(region["startLine"]) or region["startLine"] < 1
+                            not _is_strict_int(region["startLine"])
+                            or region["startLine"] < 1
                         ):
                             errors.append(
                                 f"runs[{r_idx}].results[{res_idx}].locations[{loc_idx}].physicalLocation.region.startLine must be an int >= 1"
                             )
                         if "startColumn" in region and (
-                            not _is_strict_int(region["startColumn"]) or region["startColumn"] < 1
+                            not _is_strict_int(region["startColumn"])
+                            or region["startColumn"] < 1
                         ):
                             errors.append(
                                 f"runs[{r_idx}].results[{res_idx}].locations[{loc_idx}].physicalLocation.region.startColumn must be an int >= 1"
@@ -573,7 +699,7 @@ def validate_sarif_report(payload: Any) -> List[str]:
     return errors
 
 
-def validate_sarif_report_str(raw_sarif: str) -> List[str]:
+def validate_sarif_report_str(raw_sarif: str) -> list[str]:
     """Parse raw SARIF JSON text and validate against SARIF 2.1.0 rules."""
     try:
         parsed = json.loads(raw_sarif)
@@ -586,49 +712,55 @@ def _sarif_level(severity: str) -> str:
     return "error" if severity == ERROR else "warning"
 
 
-def _sarif_rules() -> List[Dict[str, Any]]:
-    descriptors: List[Dict[str, Any]] = []
+def _sarif_rules() -> list[dict[str, Any]]:
+    descriptors: list[dict[str, Any]] = []
     for r in RULES:
-        descriptors.append({
-            "id": r.rule_id,
-            "shortDescription": {"text": r.message},
-            "help": {"text": f"{r.message} Try: {r.suggestion}"},
-            "defaultConfiguration": {"level": _sarif_level(r.severity)},
-        })
+        descriptors.append(
+            {
+                "id": r.rule_id,
+                "shortDescription": {"text": r.message},
+                "help": {"text": f"{r.message} Try: {r.suggestion}"},
+                "defaultConfiguration": {"level": _sarif_level(r.severity)},
+            }
+        )
     for rule_id, (sev, msg, sug) in _EXTRA_RULE_META.items():
-        descriptors.append({
-            "id": rule_id,
-            "shortDescription": {"text": msg},
-            "help": {"text": f"{msg} Try: {sug}"},
-            "defaultConfiguration": {"level": _sarif_level(sev)},
-        })
+        descriptors.append(
+            {
+                "id": rule_id,
+                "shortDescription": {"text": msg},
+                "help": {"text": f"{msg} Try: {sug}"},
+                "defaultConfiguration": {"level": _sarif_level(sev)},
+            }
+        )
     return descriptors
 
 
-def format_sarif(results: Dict[str, List[Finding]]) -> str:
-    sarif_results: List[Dict[str, Any]] = []
+def format_sarif(results: dict[str, list[Finding]]) -> str:
+    sarif_results: list[dict[str, Any]] = []
     for path, findings in results.items():
         for f in findings:
-            sarif_results.append({
-                "ruleId": f.rule,
-                "level": _sarif_level(f.severity),
-                "message": {
-                    "text": f"Matched '{f.match}': {f.message} Try: {f.suggestion}",
-                },
-                "locations": [
-                    {
-                        "physicalLocation": {
-                            "artifactLocation": {"uri": path},
-                            "region": {
-                                "startLine": max(1, f.line),
-                                "startColumn": max(1, f.col),
-                            },
+            sarif_results.append(
+                {
+                    "ruleId": f.rule,
+                    "level": _sarif_level(f.severity),
+                    "message": {
+                        "text": f"Matched '{f.match}': {f.message} Try: {f.suggestion}",
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {"uri": path},
+                                "region": {
+                                    "startLine": max(1, f.line),
+                                    "startColumn": max(1, f.col),
+                                },
+                            }
                         }
-                    }
-                ],
-            })
+                    ],
+                }
+            )
 
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "$schema": SARIF_SCHEMA_URL,
         "version": SARIF_VERSION,
         "runs": [
@@ -663,13 +795,24 @@ def _run_validate_json_cli(report_paths: Sequence[str]) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Publication-safety language linter.")
     ap.add_argument("paths", nargs="*")
-    ap.add_argument("--validate-json", nargs="+", metavar="REPORT_JSON", default=None,
-                    help="validate existing JSON report file(s) and exit")
+    ap.add_argument(
+        "--validate-json",
+        nargs="+",
+        metavar="REPORT_JSON",
+        default=None,
+        help="validate existing JSON report file(s) and exit",
+    )
     ap.add_argument("--exclude", action="append", default=[], help="glob to skip")
-    ap.add_argument("--allow", action="append", default=[], help="matched word to permit")
+    ap.add_argument(
+        "--allow", action="append", default=[], help="matched word to permit"
+    )
     ap.add_argument("--strict", action="store_true", help="warnings fail too")
-    ap.add_argument("--format", choices=("text", "json", "sarif"), default="text",
-                    help="output format (default: text)")
+    ap.add_argument(
+        "--format",
+        choices=("text", "json", "sarif"),
+        default="text",
+        help="output format (default: text)",
+    )
     args = ap.parse_args(argv)
 
     if args.validate_json is not None:
@@ -688,7 +831,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for path, findings in results.items():
             for f in findings:
                 print(f.format(path))
-        print(f"legal_language: {len(results)} file(s), {errors} error(s), {warns} warning(s)")
+        print(
+            f"legal_language: {len(results)} file(s), {errors} error(s), {warns} warning(s)"
+        )
     return 1 if errors or (args.strict and warns) else 0
 
 
@@ -713,16 +858,24 @@ _NEUTRAL_REWRITES: dict[str, str] = {
 }
 
 _NEUTRAL_FRAMING_TERMS: frozenset[str] = frozenset(
-    {"variance", "discrepancy", "flag", "flagged", "review", "indicator",
-     "potential", "benchmark", "audit"}
+    {
+        "variance",
+        "discrepancy",
+        "flag",
+        "flagged",
+        "review",
+        "indicator",
+        "potential",
+        "benchmark",
+        "audit",
+    }
 )
 
 
-def neutral_terms(text: str) -> List[str]:
+def neutral_terms(text: str) -> list[str]:
     """Return sorted unique neutral framing terms present in text."""
     words = {
-        word.lower()
-        for word in re.findall(r"[A-Za-z]+", _strip_inline_code(text))
+        word.lower() for word in re.findall(r"[A-Za-z]+", _strip_inline_code(text))
     }
     return sorted(words & _NEUTRAL_FRAMING_TERMS)
 
@@ -767,7 +920,7 @@ def _iter_non_fenced_lines(text: str) -> Iterator[tuple[str, bool]]:
 
 
 def _rewrite_words(segment: str) -> str:
-    def _replace(match: "re.Match[str]") -> str:
+    def _replace(match: re.Match[str]) -> str:
         original = match.group(0)
         replacement = _NEUTRAL_REWRITES.get(original.lower())
         if replacement is None:

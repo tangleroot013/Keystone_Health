@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from src.plugin_loader import (
     ConfigValidationError,
     ExtendedSolRule,
@@ -35,7 +34,9 @@ def test_registry_handles_falsy_values_and_overwrite() -> None:
         reg.get("missing")
 
 
-def test_loader_accepts_valid_config_and_preserves_disabled_rule(tmp_path: Path) -> None:
+def test_loader_accepts_valid_config_and_preserves_disabled_rule(
+    tmp_path: Path,
+) -> None:
     payload = {
         "version": "1.0",
         "rules": {
@@ -61,10 +62,15 @@ def test_loader_rejects_unknown_keys_and_bad_bands_with_context() -> None:
     with pytest.raises(ConfigValidationError, match="unknown rule key 'pa_sol_chech'"):
         YAMLPluginLoader.load_from_dict({"rules": {"pa_sol_chech": {"enabled": True}}})
 
-    with pytest.raises(ConfigValidationError, match="rule 'pa_sol_check': unknown parameter keys \\['sol_yeras'\\]"):
+    with pytest.raises(
+        ConfigValidationError,
+        match="rule 'pa_sol_check': unknown parameter keys \\['sol_yeras'\\]",
+    ):
         YAMLPluginLoader.load_from_dict({"rules": {"pa_sol_check": {"sol_yeras": 4}}})
 
-    with pytest.raises(ConfigValidationError, match="audit_band_max.*must be >= pass_band_max"):
+    with pytest.raises(
+        ConfigValidationError, match="audit_band_max.*must be >= pass_band_max"
+    ):
         YAMLPluginLoader.load_from_dict(
             {
                 "rules": {
@@ -82,7 +88,9 @@ def test_loader_reports_duplicate_rule_id_with_config_key() -> None:
         "rule_one": ExtendedSolRule,
         "rule_two": ExtendedSolRule,
     }
-    with pytest.raises(ConfigValidationError, match="rule 'rule_two' duplicate rule_id 'PA_SOL_CHECK'"):
+    with pytest.raises(
+        ConfigValidationError, match="rule 'rule_two' duplicate rule_id 'PA_SOL_CHECK'"
+    ):
         YAMLPluginLoader.load_from_dict(
             {
                 "rules": {

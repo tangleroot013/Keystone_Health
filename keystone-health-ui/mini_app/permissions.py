@@ -18,4 +18,6 @@ class MiniAppPermissions:
 
     def require_network_access(self) -> None:
         if not self.network_access:
-            raise PermissionDeniedError("Permission 'network_access' is disabled for offline v1.")
+            raise PermissionDeniedError(
+                "Permission 'network_access' is disabled for offline v1."
+            )

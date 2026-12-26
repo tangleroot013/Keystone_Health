@@ -4,8 +4,6 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import List
-
 
 DEFAULT_CANDIDATES = [
     "Keystone_Health",
@@ -45,19 +43,23 @@ def is_excluded_path(path: Path) -> bool:
     path_lower = str(path).lower()
     for pat in EXCLUDED_PATTERNS:
         pat_lower = pat.lower()
-        if fnmatch.fnmatchcase(name_lower, pat_lower) or fnmatch.fnmatchcase(path_lower, pat_lower):
+        if fnmatch.fnmatchcase(name_lower, pat_lower) or fnmatch.fnmatchcase(
+            path_lower, pat_lower
+        ):
             return True
     return False
 
 
-def collect_candidates(home_dir: Path, dest_repo: Path, extra_names: List[str] | None = None) -> List[Path]:
+def collect_candidates(
+    home_dir: Path, dest_repo: Path, extra_names: list[str] | None = None
+) -> list[Path]:
     names = list(DEFAULT_CANDIDATES)
     if extra_names:
         for item in extra_names:
             if item and item not in names:
                 names.append(item)
 
-    found: List[Path] = []
+    found: list[Path] = []
     dest_resolved = dest_repo.expanduser().resolve()
     for name in names:
         src = (home_dir / name).expanduser()
@@ -76,10 +78,10 @@ def fold_candidates(
     home_dir: Path,
     dest_repo: Path,
     dry_run: bool = True,
-    extra_names: List[str] | None = None,
-) -> List[str]:
+    extra_names: list[str] | None = None,
+) -> list[str]:
     fold_dir = dest_repo / "folded_inbox"
-    actions: List[str] = []
+    actions: list[str] = []
     for src in collect_candidates(home_dir, dest_repo, extra_names=extra_names):
         target = fold_dir / src.name
         if dry_run:
@@ -107,11 +109,15 @@ def run_git_sync(dest_repo: Path, commit_msg: str, do_push: bool = False) -> Non
             ["git", "-C", str(dest_repo), "rev-parse", "--abbrev-ref", "HEAD"],
             text=True,
         ).strip()
-        subprocess.run(["git", "-C", str(dest_repo), "push", "-u", "origin", branch], check=True)
+        subprocess.run(
+            ["git", "-C", str(dest_repo), "push", "-u", "origin", branch], check=True
+        )
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Fold Keystone & PA health files into PA_Health_Folded_2026")
+    parser = argparse.ArgumentParser(
+        description="Fold Keystone & PA health files into PA_Health_Folded_2026"
+    )
     parser.add_argument(
         "--home-dir",
         default=os.environ.get("HOME", str(Path.home())),
@@ -119,7 +125,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--dest-repo",
-        default=str(Path(os.environ.get("HOME", str(Path.home()))) / "pa_health_repos/PA_Health_Folded_2026"),
+        default=str(
+            Path(os.environ.get("HOME", str(Path.home())))
+            / "pa_health_repos/PA_Health_Folded_2026"
+        ),
         help="Target folded repository path",
     )
     parser.add_argument(
@@ -153,7 +162,9 @@ def main() -> int:
     dest_repo = Path(args.dest_repo).expanduser()
 
     dry_run = not args.apply
-    lines = fold_candidates(home_dir, dest_repo, dry_run=dry_run, extra_names=args.extra)
+    lines = fold_candidates(
+        home_dir, dest_repo, dry_run=dry_run, extra_names=args.extra
+    )
     for line in lines:
         print(line)
     print(f"Matched items: {len(lines)} (dry_run={dry_run})")

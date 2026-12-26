@@ -11,6 +11,7 @@ Format: Markdown-ready text with bold headers, bullet lists, and verified statut
 
 import datetime
 
+
 def generate_pa_health_advocacy_summary():
     """
     Returns a ready-to-paste Markdown string covering five legitimate appeal and rights routes
@@ -34,8 +35,8 @@ def generate_pa_health_advocacy_summary():
                 "Exhaust your internal appeal first (or request expedited concurrent review).",
                 "Submit a request for Independent External Review through the Pennsylvania Insurance Department (PID).",
                 "External review decisions are legally binding on fully insured plans in PA.",
-                "Statute: Act 146 of 2022 / Article XXI of PA Insurance Company Law (40 P.S. § 991.2101 et seq.)"
-            ]
+                "Statute: Act 146 of 2022 / Article XXI of PA Insurance Company Law (40 P.S. § 991.2101 et seq.)",
+            ],
         ),
         (
             "Route 2: Marketplace Income & Affordability Updates",
@@ -44,8 +45,8 @@ def generate_pa_health_advocacy_summary():
                 "Report the income change immediately on Pennie (PA's State-Based Exchange).",
                 "Recalculating Modified Adjusted Gross Income (MAGI) adjusts federal Advance Premium Tax Credits (APTC).",
                 "Updating your application quickly prevents overpayment or loss of Cost-Sharing Reductions (CSR).",
-                "Authority: ACA Section 1412 / 45 C.F.R. § 155.330"
-            ]
+                "Authority: ACA Section 1412 / 45 C.F.R. § 155.330",
+            ],
         ),
         (
             "Route 3: Income & Data Matching Inconsistencies (DMIs)",
@@ -53,8 +54,8 @@ def generate_pa_health_advocacy_summary():
                 "If Pennie flags a Data Matching Issue (DMI) between your attestation and IRS/state wage data:",
                 "Submit verifying documents (pay stubs, tax transcripts, employer statement) within the statutory window.",
                 "Coverage and financial assistance remain active during the documentation review period.",
-                "Regulations: 45 C.F.R. § 155.315(f) & 45 C.F.R. § 155.320"
-            ]
+                "Regulations: 45 C.F.R. § 155.315(f) & 45 C.F.R. § 155.320",
+            ],
         ),
         (
             "Route 4: Special Enrollment Periods (SEPs)",
@@ -62,8 +63,8 @@ def generate_pa_health_advocacy_summary():
                 "If you experience qualifying life events (loss of coverage, change in household, move) or exceptional circumstances:",
                 "You may request a Special Enrollment Period outside the standard Open Enrollment window.",
                 "If platform technical disruptions hinder enrollment, request administrative review via Pennie Customer Service.",
-                "Authority: 45 C.F.R. § 155.420 / Pennie Operational Rules (Act 42 of 2019 framework)"
-            ]
+                "Authority: 45 C.F.R. § 155.420 / Pennie Operational Rules (Act 42 of 2019 framework)",
+            ],
         ),
         (
             "Route 5: Minor Medical Treatment Consent Rights",
@@ -71,9 +72,9 @@ def generate_pa_health_advocacy_summary():
                 "Minors (ages 14+) hold independent legal authority in PA to consent to outpatient mental health treatment.",
                 "Protects patient confidentiality and control over medical records for qualified care.",
                 "Separate procedures exist for requesting confidential communication with insurance carriers.",
-                "Statutes: 35 P.S. § 10101 et seq. (Minors' Consent Act) / Mental Health Procedures Act"
-            ]
-        )
+                "Statutes: 35 P.S. § 10101 et seq. (Minors' Consent Act) / Mental Health Procedures Act",
+            ],
+        ),
     ]
 
     # Verified Consumer Guidance
@@ -81,7 +82,7 @@ def generate_pa_health_advocacy_summary():
         "Save all denial letters, Explanation of Benefits (EOB) notices, and appeal correspondence.",
         "Note all strict submission deadlines (typically 180 days for internal appeals; specific windows for DMIs).",
         "For disputes with fully-insured plans or exchange issues, file a complaint with the PA Insurance Department Consumer Services Bureau.",
-        "Note: Self-funded ERISA employer plans fall under federal U.S. Department of Labor (EBSA) oversight."
+        "Note: Self-funded ERISA employer plans fall under federal U.S. Department of Labor (EBSA) oversight.",
     ]
 
     # Build final markdown block

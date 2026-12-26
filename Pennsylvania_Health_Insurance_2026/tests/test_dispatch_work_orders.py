@@ -4,31 +4,37 @@ pytest unit tests for medical_debt_cms.dispatch_work_orders
 Note: These mock external calls; real integration requires a live webhook URL.
 """
 
-import pytest
-from unittest.mock import Mock, patch
 import datetime as dt
-import os
-import requests
 import importlib.util
-from pathlib import Path as _Path
+import os
 import os as _os
+from pathlib import Path as _Path
+from unittest.mock import Mock, patch
+
+import pytest
+import requests
 
 _os.environ.setdefault("DISPATCH_WEBHOOK_URL", "https://example.invalid/webhook")
-_SCRIPT_PATH = _Path(__file__).resolve().parent.parent / "scripts" / "medical_debt_cms.py"
-_SPEC = importlib.util.spec_from_file_location("_keystone_medical_debt_cms", _SCRIPT_PATH)
+_SCRIPT_PATH = (
+    _Path(__file__).resolve().parent.parent / "scripts" / "medical_debt_cms.py"
+)
+_SPEC = importlib.util.spec_from_file_location(
+    "_keystone_medical_debt_cms", _SCRIPT_PATH
+)
 assert _SPEC is not None and _SPEC.loader is not None
 _mod = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_mod)
 import time as _time
+
 _mod.time = _time
 
-current_date = getattr(_mod, 'current_date')
-redact_account_id = getattr(_mod, 'redact_account_id')
-idempotency_key = getattr(_mod, 'idempotency_key', getattr(_mod, '_idempotency_key'))
-build_payload = getattr(_mod, 'build_payload')
-post_with_retry = getattr(_mod, 'post_with_retry')
-classify_risk = getattr(_mod, 'classify_risk')
-load_debts = getattr(_mod, 'load_debts')
+current_date = _mod.current_date
+redact_account_id = _mod.redact_account_id
+idempotency_key = getattr(_mod, "idempotency_key", _mod._idempotency_key)
+build_payload = _mod.build_payload
+post_with_retry = _mod.post_with_retry
+classify_risk = _mod.classify_risk
+load_debts = _mod.load_debts
 
 # Sample valid debt record
 SAMPLE_DEBT = {
@@ -58,16 +64,19 @@ def mock_session():
     ],
 )
 def test_classify_risk(violation_type: str, expected_tier: str):
-    assert classify_risk({"account_id": "ACC-1003", "violation_type": violation_type}) == expected_tier
+    assert (
+        classify_risk({"account_id": "ACC-1003", "violation_type": violation_type})
+        == expected_tier
+    )
 
 
 def test_build_payload(mock_session: Mock, monkeypatch: pytest.MonkeyPatch):
-    fixed_now = dt.datetime(2026, 11, 5, 4, 39, 50, tzinfo=dt.timezone.utc)
+    fixed_now = dt.datetime(2026, 11, 5, 4, 39, 50, tzinfo=dt.UTC)
     monkeypatch.setattr(_mod, "current_date", lambda: fixed_now)
     item = SAMPLE_DEBT.copy()
     redacted_acc = redact_account_id(item["account_id"])
     redacted_doc = redact_account_id(item["document_id"])
-    expected_key = getattr(_mod, "_idempotency_key")(
+    expected_key = _mod._idempotency_key(
         redacted_acc,
         item["violation_type"],
         item["action_deadline"],
@@ -92,7 +101,11 @@ def test_build_payload(mock_session: Mock, monkeypatch: pytest.MonkeyPatch):
 
 
 @patch("requests.Session")
-def test_post_with_retry(mock_session: Mock, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch):
+def test_post_with_retry(
+    mock_session: Mock,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+):
     monkeypatch.setattr(_time, "sleep", lambda _s: None)
     url = "https://test.example.com/dispatch"
     payload = {"foo": "bar"}

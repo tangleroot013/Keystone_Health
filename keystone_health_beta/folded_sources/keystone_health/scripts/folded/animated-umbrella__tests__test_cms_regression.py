@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 # Import your existing parser – adjust the import path if needed
-from src.cms_parser import parse_crosswalk_from_html  # <-- replace with real function name
+from src.cms_parser import (
+    parse_crosswalk_from_html,  # <-- replace with real function name
+)
 
 
 @pytest.fixture(scope="session")
@@ -27,6 +29,6 @@ def test_cms_crosswalk_regression(baseline_checksum: str):
     normalized = json.dumps(parsed, sort_keys=True).encode()
     current_checksum = hashlib.sha256(normalized).hexdigest()
 
-    assert (
-        current_checksum == baseline_checksum
-    ), f"CMS parser output changed (got {current_checksum}, expected {baseline_checksum})"
+    assert current_checksum == baseline_checksum, (
+        f"CMS parser output changed (got {current_checksum}, expected {baseline_checksum})"
+    )

@@ -29,11 +29,17 @@ def classify_charge(charge: dict[str, object]) -> dict[str, object]:
     nsa_protected = False
     reason = ""
     if is_emergency and provider_oon:
-        nsa_protected, reason = True, "Emergency services: OON provider billing restricted under 45 CFR 149"
+        nsa_protected, reason = (
+            True,
+            "Emergency services: OON provider billing restricted under 45 CFR 149",
+        )
     elif facility_oon and is_emergency:
         nsa_protected, reason = True, "Emergency care at OON facility: NSA applies"
     elif facility_oon and provider_oon and ctype in ("ancillary",) and not consent:
-        nsa_protected, reason = True, "Ancillary OON provider at in-network facility without notice: likely NSA-protected - verify"
+        nsa_protected, reason = (
+            True,
+            "Ancillary OON provider at in-network facility without notice: likely NSA-protected - verify",
+        )
     elif provider_oon and not consent:
         reason = "Provider OON without documented consent: balance billing may be contestable - verify plan terms"
     else:

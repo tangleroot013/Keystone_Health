@@ -8,7 +8,7 @@ import hashlib
 import json
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -42,7 +42,7 @@ def _parse_iso_date(raw: str) -> date:
         return date.fromisoformat(text)
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
-    return datetime.fromisoformat(text).astimezone(timezone.utc).date()
+    return datetime.fromisoformat(text).astimezone(UTC).date()
 
 
 @dataclass
@@ -91,7 +91,9 @@ class BundleIntegrityChecker:
         hash_target = dict(bundle_obj)
         hash_target["content_hash"] = ""
         expected_hash = str(bundle_obj.get("content_hash", ""))
-        actual_hash = "sha256:" + hashlib.sha256(canonicalize_bundle(hash_target)).hexdigest()
+        actual_hash = (
+            "sha256:" + hashlib.sha256(canonicalize_bundle(hash_target)).hexdigest()
+        )
         if not expected_hash or expected_hash != actual_hash:
             return {
                 "ok": False,
@@ -102,8 +104,12 @@ class BundleIntegrityChecker:
             }
 
         try:
-            sig_bytes = base64.b64decode(self.sig_path.read_text(encoding="utf-8").strip(), validate=True)
-            pub_bytes = base64.b64decode(self.pub_key_path.read_text(encoding="utf-8").strip(), validate=True)
+            sig_bytes = base64.b64decode(
+                self.sig_path.read_text(encoding="utf-8").strip(), validate=True
+            )
+            pub_bytes = base64.b64decode(
+                self.pub_key_path.read_text(encoding="utf-8").strip(), validate=True
+            )
         except (OSError, UnicodeDecodeError, binascii.Error, ValueError) as exc:
             return {
                 "ok": False,
@@ -171,7 +177,7 @@ class BenchmarkFreshnessChecker:
             return self.as_of_date
         if state and isinstance(state.get("as_of_date"), str):
             return _parse_iso_date(state["as_of_date"])
-        return datetime.now(timezone.utc).date()
+        return datetime.now(UTC).date()
 
     def check_freshness(self, ref_date: date | None = None) -> dict[str, Any]:
         today = ref_date or self._reference_date()

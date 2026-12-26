@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import unittest
-from datetime import date
 from typing import Any
 
-from src.carc_rule_layer import _evaluate_claim_findings, _parse_service_date
+from src.carc_rule_layer import _evaluate_claim_findings
 
 
 def _call_evaluate_claim(service_date: object) -> Any:

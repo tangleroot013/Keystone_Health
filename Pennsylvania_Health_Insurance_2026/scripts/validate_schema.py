@@ -22,7 +22,8 @@ Schema (JSON Schema):
 
 import json
 import sys
-from jsonschema import validate, ValidationError
+
+from jsonschema import ValidationError, validate
 
 
 def load_schema() -> dict:

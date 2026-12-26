@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from keystone_beta.auditor import AuditFinding
 
@@ -19,7 +19,9 @@ def write_jsonl_ledger(findings: Iterable[AuditFinding], output_path: Path) -> P
     lines = [json.dumps(item.to_dict(), sort_keys=True) for item in findings]
     payload = ("\n".join(lines) + "\n") if lines else ""
 
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{output_path.name}.", dir=str(output_path.parent))
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{output_path.name}.", dir=str(output_path.parent)
+    )
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:

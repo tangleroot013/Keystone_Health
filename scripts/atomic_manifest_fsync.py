@@ -81,7 +81,9 @@ def atomic_write_manifest_fsync(target_path: str, lines: list[str]) -> None:
     os.makedirs(parent_dir, mode=0o700, exist_ok=True)
     payload = ("".join(f"{line.rstrip()}\n" for line in lines)).encode("utf-8")
 
-    fd, tmp_path = tempfile.mkstemp(prefix=".MANIFEST.sha256.", suffix=".tmp", dir=parent_dir)
+    fd, tmp_path = tempfile.mkstemp(
+        prefix=".MANIFEST.sha256.", suffix=".tmp", dir=parent_dir
+    )
     try:
         _try_fchmod(fd, 0o600, target_abs)
         view = memoryview(payload)

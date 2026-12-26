@@ -27,10 +27,11 @@ import os
 import secrets
 import stat
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from src.audit_types import AuditResult, AuditViolation
 
@@ -121,9 +122,7 @@ def load_or_create_salt(
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         # Another process won the race; validate what it wrote.
-        return load_or_create_salt(
-            target, env_var=env_var, create_if_missing=False
-        )
+        return load_or_create_salt(target, env_var=env_var, create_if_missing=False)
     try:
         os.write(fd, raw_salt + b"\n")
         os.fsync(fd)
@@ -145,13 +144,15 @@ class PIIScrubber:
     def __post_init__(self) -> None:
         object.__setattr__(self, "salt", _normalize_salt(self.salt))
         if not (8 <= self.token_length <= MAX_TOKEN_LENGTH):
-            raise ValueError(
-                f"token_length must be between 8 and {MAX_TOKEN_LENGTH}."
-            )
+            raise ValueError(f"token_length must be between 8 and {MAX_TOKEN_LENGTH}.")
         object.__setattr__(
             self,
             "pii_fields",
-            frozenset(str(item).strip().lower() for item in self.pii_fields if str(item).strip()),
+            frozenset(
+                str(item).strip().lower()
+                for item in self.pii_fields
+                if str(item).strip()
+            ),
         )
 
     def tokenize(self, value: Any, field_name: str = "") -> str:
@@ -161,7 +162,7 @@ class PIIScrubber:
         normalized = str(value).strip()
         if not normalized:
             return ""
-        message = f"{field_name.strip().lower()}\x00{normalized}".encode("utf-8")
+        message = f"{field_name.strip().lower()}\x00{normalized}".encode()
         digest = hmac.new(self.salt, message, hashlib.sha256).hexdigest()
         return f"{self.token_prefix}{digest[: self.token_length]}"
 
@@ -262,7 +263,7 @@ class AuditLedger:
     ) -> dict[str, Any]:
         """Scrub PII, attach ledger metadata, and append one JSON object line."""
         scrubbed_payload = self.scrubber.scrub_value(record)
-        ts = timestamp or dt.datetime.now(dt.timezone.utc).isoformat()
+        ts = timestamp or dt.datetime.now(dt.UTC).isoformat()
         canonical_body = json.dumps(
             {"timestamp": ts, "payload": scrubbed_payload},
             sort_keys=True,
@@ -277,9 +278,7 @@ class AuditLedger:
         }
 
         line = (json.dumps(entry, sort_keys=True) + "\n").encode("utf-8")
-        fd = os.open(
-            self.ledger_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600
-        )
+        fd = os.open(self.ledger_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)  # 0600
             fcntl.flock(fd, fcntl.LOCK_EX)
@@ -330,7 +329,7 @@ def audit_result_to_ledger_record(
     recorded_at: dt.datetime | None = None,
 ) -> dict[str, Any]:
     """Convert an AuditResult (and optional metadata) into a scrubbed ledger dict."""
-    timestamp = recorded_at or dt.datetime.now(dt.timezone.utc)
+    timestamp = recorded_at or dt.datetime.now(dt.UTC)
     violations_payload = [
         {
             "rule_id": violation.rule_id,

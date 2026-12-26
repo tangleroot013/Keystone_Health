@@ -7,7 +7,6 @@ import stat
 from pathlib import Path
 
 import pytest
-
 from pa_health_audits.cli import main
 
 
@@ -15,10 +14,21 @@ def test_cli_rate_summary_writes_atomic_0o600_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo_root = Path(__file__).resolve().parents[3]
-    dataset_path = repo_root / "sources/pa_health_audits/data/py2027/pa_rate_review_2027.json"
+    dataset_path = (
+        repo_root / "sources/pa_health_audits/data/py2027/pa_rate_review_2027.json"
+    )
     out_file = tmp_path / "artifacts/rate_summary.json"
 
-    rc = main(["rate-summary", "--rate-json", str(dataset_path), "--json", "--out", str(out_file)])
+    rc = main(
+        [
+            "rate-summary",
+            "--rate-json",
+            str(dataset_path),
+            "--json",
+            "--out",
+            str(out_file),
+        ]
+    )
     assert rc == 0
 
     stdout_data = json.loads(capsys.readouterr().out)
@@ -34,10 +44,14 @@ def test_cli_rate_summary_writes_atomic_0o600_text(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo_root = Path(__file__).resolve().parents[3]
-    dataset_path = repo_root / "sources/pa_health_audits/data/py2027/pa_rate_review_2027.json"
+    dataset_path = (
+        repo_root / "sources/pa_health_audits/data/py2027/pa_rate_review_2027.json"
+    )
     out_file = tmp_path / "artifacts/rate_summary.txt"
 
-    rc = main(["rate-summary", "--rate-json", str(dataset_path), "--out", str(out_file)])
+    rc = main(
+        ["rate-summary", "--rate-json", str(dataset_path), "--out", str(out_file)]
+    )
     assert rc == 0
 
     captured = capsys.readouterr().out
@@ -53,7 +67,9 @@ def test_cli_rate_summary_missing_path_raises_file_not_found(tmp_path: Path) -> 
         main(["rate-summary", "--rate-json", str(missing_path)])
 
 
-def test_cli_rate_summary_malformed_json_raises_json_decode_error(tmp_path: Path) -> None:
+def test_cli_rate_summary_malformed_json_raises_json_decode_error(
+    tmp_path: Path,
+) -> None:
     bad_json = tmp_path / "corrupt.json"
     bad_json.write_text("{not-valid-json", encoding="utf-8")
     with pytest.raises(json.JSONDecodeError):
@@ -62,7 +78,9 @@ def test_cli_rate_summary_malformed_json_raises_json_decode_error(tmp_path: Path
 
 def test_cli_rate_summary_invalid_schema_raises_value_error(tmp_path: Path) -> None:
     invalid_payload = tmp_path / "invalid_schema.json"
-    invalid_payload.write_text(json.dumps({"plan_year": 2027, "jurisdiction": ""}), encoding="utf-8")
+    invalid_payload.write_text(
+        json.dumps({"plan_year": 2027, "jurisdiction": ""}), encoding="utf-8"
+    )
     with pytest.raises(ValueError, match="jurisdiction"):
         main(["rate-summary", "--rate-json", str(invalid_payload)])
 

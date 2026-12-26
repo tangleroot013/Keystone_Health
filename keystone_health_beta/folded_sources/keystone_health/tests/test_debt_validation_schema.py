@@ -3,14 +3,19 @@
 Spec-artifact tests only: they validate the template/schema files against
 each other. They do NOT exercise medical_debt_cms.py runtime behavior.
 """
+
 import json
 import re
 from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCHEMA_PATH = REPO / "sources/keystone_health/schema/debt_validation_dv001_014.schema.json"
-TEMPLATE_PATH = REPO / "sources/keystone_health/schema/debt_validation_dv001_014.template.md"
+SCHEMA_PATH = (
+    REPO / "sources/keystone_health/schema/debt_validation_dv001_014.schema.json"
+)
+TEMPLATE_PATH = (
+    REPO / "sources/keystone_health/schema/debt_validation_dv001_014.template.md"
+)
 
 
 def _load():
@@ -31,14 +36,19 @@ def test_field_ids_match_template_tags():
 def test_every_placeholder_string_present_in_template():
     schema, template = _load()
     for f in schema["fields"]:
-        needle = "VIA CERTIFIED MAIL" if f["field_id"] == "DV-002" else f["raw_placeholder"]
+        needle = (
+            "VIA CERTIFIED MAIL" if f["field_id"] == "DV-002" else f["raw_placeholder"]
+        )
         assert needle in template, f"missing placeholder for {f['field_id']}: {needle}"
 
 
 def test_conditional_fields_have_required_when_variant():
     schema, _ = _load()
-    cond = {f["field_id"]: f for f in schema["fields"] if f["field_id"] in
-            ("DV-012", "DV-013", "DV-014")}
+    cond = {
+        f["field_id"]: f
+        for f in schema["fields"]
+        if f["field_id"] in ("DV-012", "DV-013", "DV-014")
+    }
     assert set(cond) == {"DV-012", "DV-013", "DV-014"}
     for fid, f in cond.items():
         assert "required_when" in f and "variant" in f["required_when"], fid

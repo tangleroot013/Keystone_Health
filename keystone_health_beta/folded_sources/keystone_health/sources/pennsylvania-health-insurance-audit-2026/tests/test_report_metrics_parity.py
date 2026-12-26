@@ -18,14 +18,14 @@ ASSUMPTIONS (flag/adjust if wrong for actual repo layout):
   - roi_note and other free-text fields are excluded; only numeric
     leaves in the JSON tree are checked.
 """
+
 import re
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-
 from src.api.main import app
 
 client = TestClient(app)
@@ -34,8 +34,8 @@ client = TestClient(app)
 # --- mirror /metrics/summary.
 REPORT_PATH = Path("docs/reports/statewide_status_report.docx")
 PARAMETRIZE_ALL_REPORTS = False  # flip True + glob REPORT_DIR if metrics
-                                   # are duplicated across all nine
-                                   # rating-area reports instead
+# are duplicated across all nine
+# rating-area reports instead
 
 W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 

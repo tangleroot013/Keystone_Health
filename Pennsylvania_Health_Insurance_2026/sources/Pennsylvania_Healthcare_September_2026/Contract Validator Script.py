@@ -1,6 +1,7 @@
 """
 contract_validator.py – Verifies repository contracts and environment setup.
 """
+
 import sys
 from pathlib import Path
 

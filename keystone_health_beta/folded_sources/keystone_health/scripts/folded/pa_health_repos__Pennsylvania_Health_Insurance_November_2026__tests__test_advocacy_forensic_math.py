@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Unit tests for advocacy_forensic_math pipeline integration."""
-from decimal import Decimal
+
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -21,19 +22,25 @@ from advocacy_forensic_math import (
 
 class TestAdvocacyForensicMathPipeline(unittest.TestCase):
     def test_fpl_subsidy_cliff_and_enhanced(self) -> None:
-        income_200 = (FPL_2026_BASE * Decimal("2")).quantize(Decimal("0.01"))
-        std = calculate_fpl_subsidy(income_200, 1, "650.00", enhanced_credits_active=False)
+        income_200 = (FPL_2026_BASE * Decimal(2)).quantize(Decimal("0.01"))
+        std = calculate_fpl_subsidy(
+            income_200, 1, "650.00", enhanced_credits_active=False
+        )
         self.assertEqual(std.fpl_percent, Decimal("200.00"))
         self.assertFalse(std.is_above_400_cliff)
         self.assertGreater(std.monthly_subsidy, Decimal("0.00"))
 
         fpl_hh2 = FPL_2026_BASE + FPL_2026_STEP
         over_cliff = (fpl_hh2 * Decimal("4.05")).quantize(Decimal("0.01"))
-        cliff = calculate_fpl_subsidy(over_cliff, 2, "1200.00", enhanced_credits_active=False)
+        cliff = calculate_fpl_subsidy(
+            over_cliff, 2, "1200.00", enhanced_credits_active=False
+        )
         self.assertTrue(cliff.is_above_400_cliff)
         self.assertEqual(cliff.monthly_subsidy, Decimal("0.00"))
 
-        arpa = calculate_fpl_subsidy(over_cliff, 2, "1200.00", enhanced_credits_active=True)
+        arpa = calculate_fpl_subsidy(
+            over_cliff, 2, "1200.00", enhanced_credits_active=True
+        )
         self.assertEqual(arpa.applicable_percentage, Decimal("0.0850"))
         self.assertGreater(arpa.monthly_subsidy, Decimal("0.00"))
 

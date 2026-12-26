@@ -1,5 +1,4 @@
 import os
-import stat
 import subprocess
 import tempfile
 import unittest
@@ -10,7 +9,9 @@ class PublishAnnotatedTagTests(unittest.TestCase):
     def setUp(self) -> None:
         self.repo_root = Path(__file__).resolve().parent.parent
         self.script_path = self.repo_root / "scripts" / "publish_annotated_tag.sh"
-        self.assertTrue(self.script_path.is_file(), f"Missing script: {self.script_path}")
+        self.assertTrue(
+            self.script_path.is_file(), f"Missing script: {self.script_path}"
+        )
 
         self._tmp = tempfile.TemporaryDirectory(prefix="publish_tag_test_")
         self.addCleanup(self._tmp.cleanup)
@@ -89,7 +90,13 @@ class PublishAnnotatedTagTests(unittest.TestCase):
         self.assertIn("not a valid annotated tag object", res.stderr)
 
         remote_tags = self._git(
-            ["--git-dir", str(self.remote_dir), "for-each-ref", "--format=%(refname)", "refs/tags"],
+            [
+                "--git-dir",
+                str(self.remote_dir),
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/tags",
+            ],
             cwd=self.work_dir,
         )
         self.assertNotIn("refs/tags/v0.2.0-light", remote_tags.splitlines())
@@ -120,7 +127,9 @@ class PublishAnnotatedTagTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, msg=res.stderr)
 
     def test_uncontained_commit_is_rejected(self) -> None:
-        self._git(["checkout", "-q", "-b", "feature/unmerged", self.c2], cwd=self.work_dir)
+        self._git(
+            ["checkout", "-q", "-b", "feature/unmerged", self.c2], cwd=self.work_dir
+        )
         self._commit_file("feature.txt", "unmerged\n", "side commit")
         self._git(["tag", "-a", "v0.2.2", "-m", "unmerged tag"], cwd=self.work_dir)
 
@@ -129,7 +138,13 @@ class PublishAnnotatedTagTests(unittest.TestCase):
         self.assertIn("not an ancestor", res.stderr)
 
         remote_refs = self._git(
-            ["--git-dir", str(self.remote_dir), "for-each-ref", "--format=%(refname)", "refs/tags"],
+            [
+                "--git-dir",
+                str(self.remote_dir),
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/tags",
+            ],
             cwd=self.work_dir,
         )
         self.assertNotIn("refs/tags/v0.2.2", remote_refs.splitlines())
@@ -158,17 +173,22 @@ class PublishAnnotatedTagTests(unittest.TestCase):
         )
         self.assertEqual(remote_before, remote_after)
 
-
     def test_lightweight_remote_tag_is_rejected_and_preserved(self) -> None:
         self._git(["tag", "v0.2.3", self.c2], cwd=self.work_dir)
-        self._git(["push", "-q", "origin", "refs/tags/v0.2.3:refs/tags/v0.2.3"], cwd=self.work_dir)
+        self._git(
+            ["push", "-q", "origin", "refs/tags/v0.2.3:refs/tags/v0.2.3"],
+            cwd=self.work_dir,
+        )
         lightweight_sha = self._git(
             ["--git-dir", str(self.remote_dir), "rev-parse", "refs/tags/v0.2.3"],
             cwd=self.work_dir,
         )
 
         self._git(["tag", "-d", "v0.2.3"], cwd=self.work_dir)
-        self._git(["tag", "-a", "v0.2.3", "-m", "annotated replacement", self.c2], cwd=self.work_dir)
+        self._git(
+            ["tag", "-a", "v0.2.3", "-m", "annotated replacement", self.c2],
+            cwd=self.work_dir,
+        )
 
         res = self._run_script("v0.2.3", "main")
         self.assertNotEqual(res.returncode, 0)
@@ -180,14 +200,22 @@ class PublishAnnotatedTagTests(unittest.TestCase):
         self.assertEqual(lightweight_sha, remote_after)
 
     def test_missing_remote_target_branch_fails(self) -> None:
-        self._git(["tag", "-a", "v0.2.4", "-m", "tag for missing branch"], cwd=self.work_dir)
+        self._git(
+            ["tag", "-a", "v0.2.4", "-m", "tag for missing branch"], cwd=self.work_dir
+        )
 
         res = self._run_script("v0.2.4", "release/nonexistent")
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("not found", res.stderr)
 
         remote_tags = self._git(
-            ["--git-dir", str(self.remote_dir), "for-each-ref", "--format=%(refname)", "refs/tags"],
+            [
+                "--git-dir",
+                str(self.remote_dir),
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/tags",
+            ],
             cwd=self.work_dir,
         )
         self.assertNotIn("refs/tags/v0.2.4", remote_tags.splitlines())

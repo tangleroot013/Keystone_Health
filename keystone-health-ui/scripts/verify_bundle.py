@@ -20,7 +20,7 @@ import os
 import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -120,9 +120,7 @@ def _point_decode(s: bytes) -> _Point | None:
 
 
 def _points_equal(p: _Point, q: _Point) -> bool:
-    return ((p.x * q.z - q.x * p.z) % P == 0) and (
-        (p.y * q.z - q.y * p.z) % P == 0
-    )
+    return ((p.x * q.z - q.x * p.z) % P == 0) and ((p.y * q.z - q.y * p.z) % P == 0)
 
 
 def ed25519_verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
@@ -141,10 +139,13 @@ def ed25519_verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
     if r_point is None:
         return False
 
-    h = int.from_bytes(
-        hashlib.sha512(r_bytes + public_key + message).digest(),
-        "little",
-    ) % L
+    h = (
+        int.from_bytes(
+            hashlib.sha512(r_bytes + public_key + message).digest(),
+            "little",
+        )
+        % L
+    )
 
     lhs = _point_mul(_BASEPOINT, s)
     rhs = _point_add(r_point, _point_mul(a_point, h))
@@ -170,8 +171,8 @@ def parse_iso8601_utc(value: str) -> datetime:
         normalized = normalized[:-1] + "+00:00"
     dt = datetime.fromisoformat(normalized)
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def decode_hex_bytes(value: str, expected_len: int, label: str) -> bytes:
@@ -197,9 +198,7 @@ def load_state(state_path: Path) -> dict[str, int]:
 
 def save_state_atomic(state_path: Path, state: dict[str, int]) -> None:
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = (
-        json.dumps(state, sort_keys=True, indent=2) + "\n"
-    ).encode("utf-8")
+    payload = (json.dumps(state, sort_keys=True, indent=2) + "\n").encode("utf-8")
     fd, tmp_name = tempfile.mkstemp(
         prefix=".verifier_state_",
         suffix=".tmp",
@@ -288,7 +287,9 @@ def verify_bundle(
     not_before = parse_iso8601_utc(str(matched_key["not_before"]))
     not_after = parse_iso8601_utc(str(matched_key["not_after"]))
     if now < not_before:
-        raise ValueError(f"key {kid} not yet valid (not_before={not_before.isoformat()})")
+        raise ValueError(
+            f"key {kid} not yet valid (not_before={not_before.isoformat()})"
+        )
     if now >= not_after:
         raise ValueError(f"key {kid} expired (not_after={not_after.isoformat()})")
 
@@ -300,7 +301,7 @@ def verify_bundle(
 
     signing_input = (
         domain_prefix.encode("utf-8")
-        + f"{epoch}:{seq}:{kid}:".encode("utf-8")
+        + f"{epoch}:{seq}:{kid}:".encode()
         + canonical_json_bytes(payload)
     )
 
@@ -353,11 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         keyring = json.loads(args.keyring.read_text(encoding="utf-8"))
         bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
-        now = (
-            parse_iso8601_utc(args.now)
-            if args.now
-            else datetime.now(timezone.utc)
-        )
+        now = parse_iso8601_utc(args.now) if args.now else datetime.now(UTC)
         state = load_state(args.state)
         result = verify_bundle(
             keyring,
@@ -386,9 +383,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(result, sort_keys=True))
     else:
-        print(
-            f"VALID: kid={result['kid']} epoch={result['epoch']} seq={result['seq']}"
-        )
+        print(f"VALID: kid={result['kid']} epoch={result['epoch']} seq={result['seq']}")
     return 0
 
 

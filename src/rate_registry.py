@@ -34,9 +34,7 @@ SCHEMA_VERSION = "1.0"
 CENT = Decimal("0.01")
 FOUR_PLACES = Decimal("0.0001")
 UNABLE_TO_ASSESS = "UNABLE_TO_ASSESS"
-VALID_GPCI_STATUSES: frozenset[str] = frozenset(
-    {"verified", "unverified", "estimated"}
-)
+VALID_GPCI_STATUSES: frozenset[str] = frozenset({"verified", "unverified", "estimated"})
 PA_RATING_AREAS: tuple[str, ...] = tuple(f"RA{i}" for i in range(1, 10))
 
 
@@ -108,7 +106,7 @@ class RateTableMetadata:
             _require_text(getattr(self, name), name)
         object.__setattr__(self, "jurisdiction", self.jurisdiction.upper())
         conversion = _require_decimal(self.conversion_factor, "conversion_factor")
-        if conversion <= Decimal("0"):
+        if conversion <= Decimal(0):
             raise RateRegistryError("conversion_factor must be greater than zero")
         object.__setattr__(self, "conversion_factor", conversion)
         if not isinstance(self.source_notes, str):
@@ -144,19 +142,17 @@ class RateEntry:
             "rvu_pe_non_facility",
             "rvu_mp",
         ):
-            object.__setattr__(
-                self, name, _require_rate(getattr(self, name), name)
-            )
+            object.__setattr__(self, name, _require_rate(getattr(self, name), name))
         effective = _require_date(self.effective_date, "effective_date")
         object.__setattr__(self, "effective_date", effective)
         if self.expiration_date is not None:
             expiration = _require_date(self.expiration_date, "expiration_date")
             if expiration < effective:
-                raise RateRegistryError(
-                    "expiration_date cannot precede effective_date"
-                )
+                raise RateRegistryError("expiration_date cannot precede effective_date")
             object.__setattr__(self, "expiration_date", expiration)
-        object.__setattr__(self, "source_ref", _require_text(self.source_ref, "source_ref"))
+        object.__setattr__(
+            self, "source_ref", _require_text(self.source_ref, "source_ref")
+        )
 
     def is_effective_on(self, service_date: dt.date) -> bool:
         if service_date < self.effective_date:
@@ -208,7 +204,7 @@ class RateTable:
             raise RateRegistryError("rate table must contain at least one rate")
 
     @classmethod
-    def from_dict(cls, data: object) -> "RateTable":
+    def from_dict(cls, data: object) -> RateTable:
         if not isinstance(data, dict):
             raise RateRegistryError("rate table root must be a JSON object")
         unknown = sorted(set(data) - {"metadata", "rates"})
@@ -255,7 +251,7 @@ class RateTable:
         return cls(metadata=metadata, rates=entries)
 
     @classmethod
-    def load(cls, path: str | Path) -> "RateTable":
+    def load(cls, path: str | Path) -> RateTable:
         raw = Path(path).read_text(encoding="utf-8")
         try:
             data = json.loads(raw, object_pairs_hook=_no_duplicate_keys)
@@ -305,9 +301,9 @@ class RateTable:
                 for code, entry in sorted(self.rates.items())
             },
         }
-        encoded = json.dumps(
-            payload, sort_keys=True, separators=(",", ":")
-        ).encode("utf-8")
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
         return hashlib.sha256(encoded).hexdigest()
 
 
@@ -333,7 +329,7 @@ class GpciEntry:
         object.__setattr__(self, "rating_area", rating_area)
         for name in ("gpci_work", "gpci_pe", "gpci_mp"):
             value = _require_decimal(getattr(self, name), name)
-            if value <= Decimal("0"):
+            if value <= Decimal(0):
                 raise RateRegistryError(f"{name} must be greater than zero")
             object.__setattr__(self, name, value)
         object.__setattr__(
@@ -349,9 +345,8 @@ class GpciEntry:
             raw = getattr(self, name)
             if raw is not None:
                 object.__setattr__(self, name, _require_text(raw, name))
-        if (
-            self.work_gpci_floor_applied is not None
-            and not isinstance(self.work_gpci_floor_applied, bool)
+        if self.work_gpci_floor_applied is not None and not isinstance(
+            self.work_gpci_floor_applied, bool
         ):
             raise RateRegistryError("work_gpci_floor_applied must be a bool or None")
         if status == "verified":
@@ -384,7 +379,7 @@ class GpciRegistry:
     entries: dict[str, GpciEntry] = field(default_factory=dict)
 
     @classmethod
-    def from_list(cls, items: list[object]) -> "GpciRegistry":
+    def from_list(cls, items: list[object]) -> GpciRegistry:
         if not isinstance(items, list) or not items:
             raise RateRegistryError("GPCI registry must be a non-empty list")
         entries: dict[str, GpciEntry] = {}
@@ -396,9 +391,7 @@ class GpciRegistry:
             except TypeError as exc:
                 raise RateRegistryError(f"gpci[{idx}]: {exc}") from exc
             if entry.rating_area in entries:
-                raise RateRegistryError(
-                    f"duplicate GPCI entry for {entry.rating_area}"
-                )
+                raise RateRegistryError(f"duplicate GPCI entry for {entry.rating_area}")
             entries[entry.rating_area] = entry
         return cls(entries=entries)
 
@@ -423,14 +416,10 @@ class VarianceThresholds:
     def __post_init__(self) -> None:
         for name in ("pass_max_ratio", "audit_min_ratio", "critical_min_ratio"):
             parsed = _require_decimal(getattr(self, name), name)
-            if parsed < Decimal("0"):
+            if parsed < Decimal(0):
                 raise RateRegistryError(f"{name} cannot be negative")
             object.__setattr__(self, name, parsed)
-        if not (
-            self.pass_max_ratio
-            <= self.audit_min_ratio
-            <= self.critical_min_ratio
-        ):
+        if not (self.pass_max_ratio <= self.audit_min_ratio <= self.critical_min_ratio):
             raise RateRegistryError(
                 "thresholds must satisfy pass_max <= audit_min <= critical_min"
             )

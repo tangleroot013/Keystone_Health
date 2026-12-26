@@ -24,7 +24,6 @@ from decimal import Decimal
 from typing import Any
 
 from src.audit_types import (
-    AuditRule,
     AuditViolation,
     ClaimRecord,
     CollectorType,
@@ -41,8 +40,8 @@ class FirstPartyCollectionRecord:
     creditor_name: str = ""
     amount_stated: Decimal | None = None
     amount_supported: Decimal | None = None
-    interest_or_fees_charged: Decimal = Decimal("0")
-    interest_or_fees_authorized: Decimal = Decimal("0")
+    interest_or_fees_charged: Decimal = Decimal(0)
+    interest_or_fees_authorized: Decimal = Decimal(0)
     debt_status_represented: str = ""
     debt_status_actual: str = ""
     threatened_action: str | None = None
@@ -65,12 +64,10 @@ class FirstPartyCollectionRecord:
             "interest_or_fees_authorized",
             money(self.interest_or_fees_authorized),
         )
-        object.__setattr__(
-            self, "collector_type", CollectorType(self.collector_type)
-        )
+        object.__setattr__(self, "collector_type", CollectorType(self.collector_type))
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "FirstPartyCollectionRecord":
+    def from_dict(cls, data: Mapping[str, Any]) -> FirstPartyCollectionRecord:
         kwargs: dict[str, Any] = dict(data)
         for name in (
             "amount_stated",
@@ -116,65 +113,79 @@ def audit_first_party_collection(
     warnings: list[AuditViolation] = []
 
     if not record.creditor_name.strip():
-        warnings.append(_violation(
-            "FCEUA-CREDITOR-IDENTIFICATION",
-            "73 P.S. § 2270.4(b)",
-            "LOW",
-            "Creditor name is missing from the collection record.",
-        ))
+        warnings.append(
+            _violation(
+                "FCEUA-CREDITOR-IDENTIFICATION",
+                "73 P.S. § 2270.4(b)",
+                "LOW",
+                "Creditor name is missing from the collection record.",
+            )
+        )
 
     if record.amount_stated is None or record.amount_supported is None:
-        warnings.append(_violation(
-            "FCEUA-AMOUNT-UNDOCUMENTED",
-            "73 P.S. § 2270.4(b)",
-            "LOW",
-            "Stated or supported amount is missing; misrepresentation cannot be tested.",
-        ))
+        warnings.append(
+            _violation(
+                "FCEUA-AMOUNT-UNDOCUMENTED",
+                "73 P.S. § 2270.4(b)",
+                "LOW",
+                "Stated or supported amount is missing; misrepresentation cannot be tested.",
+            )
+        )
     elif record.amount_stated != record.amount_supported:
-        violations.append(_violation(
-            "FCEUA-AMOUNT-MISREPRESENTATION",
-            "73 P.S. § 2270.4(b)",
-            "HIGH",
-            "Stated balance does not match the supported itemized amount.",
-        ))
+        violations.append(
+            _violation(
+                "FCEUA-AMOUNT-MISREPRESENTATION",
+                "73 P.S. § 2270.4(b)",
+                "HIGH",
+                "Stated balance does not match the supported itemized amount.",
+            )
+        )
 
     if record.interest_or_fees_charged > record.interest_or_fees_authorized:
-        violations.append(_violation(
-            "FCEUA-UNAUTHORIZED-CHARGES",
-            "73 P.S. § 2270.4(b)",
-            "HIGH",
-            "Interest or fees charged exceed the amount authorized.",
-        ))
+        violations.append(
+            _violation(
+                "FCEUA-UNAUTHORIZED-CHARGES",
+                "73 P.S. § 2270.4(b)",
+                "HIGH",
+                "Interest or fees charged exceed the amount authorized.",
+            )
+        )
 
     represented = record.debt_status_represented.strip().lower()
     actual = record.debt_status_actual.strip().lower()
     if represented and actual and represented != actual:
-        violations.append(_violation(
-            "FCEUA-FALSE-STATUS",
-            "73 P.S. § 2270.4(b)",
-            "HIGH",
-            "Represented debt status differs from the recorded status.",
-        ))
+        violations.append(
+            _violation(
+                "FCEUA-FALSE-STATUS",
+                "73 P.S. § 2270.4(b)",
+                "HIGH",
+                "Represented debt status differs from the recorded status.",
+            )
+        )
 
     if record.threatened_action and not record.threatened_action_is_permitted:
-        violations.append(_violation(
-            "FCEUA-THREATENED-ACTION",
-            "73 P.S. § 2270.4(b)",
-            "HIGH",
-            "Threatened action is not legally permitted on this account.",
-        ))
+        violations.append(
+            _violation(
+                "FCEUA-THREATENED-ACTION",
+                "73 P.S. § 2270.4(b)",
+                "HIGH",
+                "Threatened action is not legally permitted on this account.",
+            )
+        )
 
     if (
         record.is_nonprofit_hospital
         and record.eca_initiated
         and not record.eca_notice_provided
     ):
-        violations.append(_violation(
-            "IRC-501R-ECA-NOTICE",
-            "26 U.S.C. § 501(r)(6) / 26 CFR § 1.501(r)-6(c)",
-            "CRITICAL",
-            "Extraordinary collection action without the required written notice.",
-        ))
+        violations.append(
+            _violation(
+                "IRC-501R-ECA-NOTICE",
+                "26 U.S.C. § 501(r)(6) / 26 CFR § 1.501(r)-6(c)",
+                "CRITICAL",
+                "Extraordinary collection action without the required written notice.",
+            )
+        )
 
     return FceuaAuditResult(
         violations=tuple(violations), warnings=tuple(warnings), applied=True

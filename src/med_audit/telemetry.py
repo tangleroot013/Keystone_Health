@@ -12,7 +12,6 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-
 DEFAULT_TELEMETRY_PATH = (
     Path(__file__).resolve().parents[2] / "output" / "anonymous_telemetry.json"
 )
@@ -53,9 +52,14 @@ class TelemetryStore:
     def record_opt_in(self, payload: dict[str, Any]) -> TelemetryEvent:
         """Persist an anonymized event only when `opt_in` is explicitly True."""
         if not bool(payload.get("opt_in")):
-            raise ValueError("Explicit opt_in=True is required before recording telemetry")
+            raise ValueError(
+                "Explicit opt_in=True is required before recording telemetry"
+            )
 
-        payer = " ".join(str(payload.get("payer_name", "")).strip().split()) or "UNKNOWN_PAYER"
+        payer = (
+            " ".join(str(payload.get("payer_name", "")).strip().split())
+            or "UNKNOWN_PAYER"
+        )
         state = (str(payload.get("state", "PA")).strip().upper() or "PA")[:2]
         carc = str(payload.get("carc_code", "")).strip().upper()[:16]
         rarc = str(payload.get("rarc_code", "")).strip().upper()[:16]
@@ -78,7 +82,9 @@ class TelemetryStore:
             vague_rationale=vague,
             internal_overturned=opt_bool(payload.get("internal_overturned")),
             external_overturned=opt_bool(payload.get("external_overturned")),
-            period_month=str(payload.get("period_month") or date.today().strftime("%Y-%m"))[:7],
+            period_month=str(
+                payload.get("period_month") or date.today().strftime("%Y-%m")
+            )[:7],
         )
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -119,7 +125,10 @@ class TelemetryStore:
 
         buckets: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
         for ev in events:
-            key = (str(ev.get("payer_name", "UNKNOWN_PAYER")), str(ev.get("state", "PA")))
+            key = (
+                str(ev.get("payer_name", "UNKNOWN_PAYER")),
+                str(ev.get("state", "PA")),
+            )
             buckets[key].append(ev)
 
         cohorts: list[dict[str, Any]] = []
@@ -136,12 +145,20 @@ class TelemetryStore:
             int_rows = [r for r in rows if r.get("internal_overturned") is not None]
             ext_rows = [r for r in rows if r.get("external_overturned") is not None]
             int_rate = (
-                round(sum(1 for r in int_rows if r["internal_overturned"]) / len(int_rows), 4)
+                round(
+                    sum(1 for r in int_rows if r["internal_overturned"])
+                    / len(int_rows),
+                    4,
+                )
                 if int_rows
                 else None
             )
             ext_rate = (
-                round(sum(1 for r in ext_rows if r["external_overturned"]) / len(ext_rows), 4)
+                round(
+                    sum(1 for r in ext_rows if r["external_overturned"])
+                    / len(ext_rows),
+                    4,
+                )
                 if ext_rows
                 else None
             )

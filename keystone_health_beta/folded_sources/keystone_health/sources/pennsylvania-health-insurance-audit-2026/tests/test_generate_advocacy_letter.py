@@ -5,14 +5,14 @@ Unit Tests for Advocacy Letter Generator CLI
 Validates argument parsing, letter generation, and output formatting.
 """
 
-import unittest
-import sys
 import subprocess
-from datetime import datetime, timezone
+import sys
+import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Add scripts directory to path
-sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
 
 class TestAdvocacyLetterGenerator(unittest.TestCase):
@@ -22,13 +22,10 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
     def setUpClass(cls):
         """Import the module once for all tests."""
         from generate_advocacy_letter import (
-            generate_act42_sep,
-            generate_act54_subsidy_appeal,
-            generate_miar_eligibility_appeal,
-            generate_minor_confidentiality_request,
-            LetterContext
+            LetterContext,
         )
-        cls.generator = sys.modules['generate_advocacy_letter']
+
+        cls.generator = sys.modules["generate_advocacy_letter"]
         cls.LetterContext = LetterContext
 
     def test_act42_letter_structure(self):
@@ -37,8 +34,8 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             patient_name="Jane Doe",
             insurer_name="Pennie",
             identifier="PENN-998231",
-            date=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-            details={"barrier_description": "portal outage"}
+            date=datetime.now(UTC).strftime("%Y-%m-%d"),
+            details={"barrier_description": "portal outage"},
         )
         letter = self.generator.generate_act42_sep(ctx)
 
@@ -54,7 +51,7 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Pennie",
             identifier="TEST-123",
             date="2026-10-11",
-            details={"barrier_description": "custom technical failure description"}
+            details={"barrier_description": "custom technical failure description"},
         )
         letter = self.generator.generate_act42_sep(ctx)
 
@@ -67,7 +64,7 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Pennie",
             identifier="PENN-445192",
             date="2026-10-11",
-            details={"hardship_reason": "job loss"}
+            details={"hardship_reason": "job loss"},
         )
         letter = self.generator.generate_act54_subsidy_appeal(ctx)
 
@@ -83,7 +80,7 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Pennie",
             identifier="TEST-123",
             date="2026-10-11",
-            details={}  # No hardship_reason key
+            details={},  # No hardship_reason key
         )
         letter = self.generator.generate_act54_subsidy_appeal(ctx)
 
@@ -99,8 +96,8 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             details={
                 "notice_date": "October 1, 2026",
                 "discrepancy_type": "income verification",
-                "evidence_provided": "tax transcripts"
-            }
+                "evidence_provided": "tax transcripts",
+            },
         )
         letter = self.generator.generate_miar_eligibility_appeal(ctx)
 
@@ -118,8 +115,8 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             details={
                 "notice_date": "Custom Notice Date",
                 "discrepancy_type": "citizenship verification",
-                "evidence_provided": "certified birth certificate"
-            }
+                "evidence_provided": "certified birth certificate",
+            },
         )
         letter = self.generator.generate_miar_eligibility_appeal(ctx)
 
@@ -134,10 +131,7 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Highmark Blue Shield",
             identifier="GRP-11223344",
             date="2026-10-11",
-            details={
-                "dob": "05/14/2010",
-                "confidential_address": "Safe Harbor Way"
-            }
+            details={"dob": "05/14/2010", "confidential_address": "Safe Harbor Way"},
         )
         letter = self.generator.generate_minor_confidentiality_request(ctx)
 
@@ -153,7 +147,7 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Test Insurer",
             identifier="TEST-123",
             date="2026-10-11",
-            details={"confidential_address": "Secure Location XXX"}
+            details={"confidential_address": "Secure Location XXX"},
         )
         letter = self.generator.generate_minor_confidentiality_request(ctx)
 
@@ -166,7 +160,7 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Test",
             identifier="TEST-123",
             date="2026-10-11",
-            details={"key": "value"}
+            details={"key": "value"},
         )
 
         self.assertEqual(ctx.patient_name, "Test")
@@ -180,14 +174,14 @@ class TestAdvocacyLetterGenerator(unittest.TestCase):
             insurer_name="Test",
             identifier="TEST-123",
             date="2026-10-11",
-            details={}
+            details={},
         )
 
         letters = [
             self.generator.generate_act42_sep(ctx),
             self.generator.generate_act54_subsidy_appeal(ctx),
             self.generator.generate_miar_eligibility_appeal(ctx),
-            self.generator.generate_minor_confidentiality_request(ctx)
+            self.generator.generate_minor_confidentiality_request(ctx),
         ]
 
         for letter in letters:
@@ -204,7 +198,7 @@ class TestCLIArgumentParsing(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "scripts/generate_advocacy_letter.py", "--help"],
             capture_output=True,
-            text=True
+            text=True,
         )
         self.assertIn("--law", result.stdout)
         self.assertIn("--patient", result.stdout)
@@ -215,23 +209,40 @@ class TestCLIArgumentParsing(unittest.TestCase):
         valid_choices = ["act42", "act54", "miar", "minor"]
         for law in valid_choices:
             result = subprocess.run(
-                [sys.executable, "scripts/generate_advocacy_letter.py",
-                 "--law", law, "--patient", "Test", "--id", "TEST"],
+                [
+                    sys.executable,
+                    "scripts/generate_advocacy_letter.py",
+                    "--law",
+                    law,
+                    "--patient",
+                    "Test",
+                    "--id",
+                    "TEST",
+                ],
                 capture_output=True,
                 text=True,
-                cwd=str(Path(__file__).parent.parent)
+                cwd=str(Path(__file__).parent.parent),
             )
             self.assertEqual(result.returncode, 0)
 
     def test_detail_key_value_parsing(self):
         """Verifies --detail key=value parsing works correctly."""
         result = subprocess.run(
-            [sys.executable, "scripts/generate_advocacy_letter.py",
-             "--law", "act54", "--patient", "Test", "--id", "TEST",
-             "--detail", "hardship_reason=test_hardship"],
+            [
+                sys.executable,
+                "scripts/generate_advocacy_letter.py",
+                "--law",
+                "act54",
+                "--patient",
+                "Test",
+                "--id",
+                "TEST",
+                "--detail",
+                "hardship_reason=test_hardship",
+            ],
             capture_output=True,
             text=True,
-            cwd=str(Path(__file__).parent.parent)
+            cwd=str(Path(__file__).parent.parent),
         )
 
         self.assertEqual(result.returncode, 0)
@@ -240,11 +251,19 @@ class TestCLIArgumentParsing(unittest.TestCase):
     def test_insurer_parameter_defaults_correctly(self):
         """Verifies --insurer defaults when not provided."""
         result = subprocess.run(
-            [sys.executable, "scripts/generate_advocacy_letter.py",
-             "--law", "minor", "--patient", "Test", "--id", "TEST"],
+            [
+                sys.executable,
+                "scripts/generate_advocacy_letter.py",
+                "--law",
+                "minor",
+                "--patient",
+                "Test",
+                "--id",
+                "TEST",
+            ],
             capture_output=True,
             text=True,
-            cwd=str(Path(__file__).parent.parent)
+            cwd=str(Path(__file__).parent.parent),
         )
 
         self.assertEqual(result.returncode, 0)
@@ -252,13 +271,21 @@ class TestCLIArgumentParsing(unittest.TestCase):
 
     def test_date_default_to_today_utc(self):
         """Verifies --date defaults to current UTC date."""
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today = datetime.now(UTC).strftime("%Y-%m-%d")
         result = subprocess.run(
-            [sys.executable, "scripts/generate_advocacy_letter.py",
-             "--law", "act42", "--patient", "Test", "--id", "TEST"],
+            [
+                sys.executable,
+                "scripts/generate_advocacy_letter.py",
+                "--law",
+                "act42",
+                "--patient",
+                "Test",
+                "--id",
+                "TEST",
+            ],
             capture_output=True,
             text=True,
-            cwd=str(Path(__file__).parent.parent)
+            cwd=str(Path(__file__).parent.parent),
         )
 
         self.assertEqual(result.returncode, 0)
@@ -271,7 +298,8 @@ class TestEdgeCases(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from generate_advocacy_letter import LetterContext
-        cls.generator = sys.modules['generate_advocacy_letter']
+
+        cls.generator = sys.modules["generate_advocacy_letter"]
         cls.LetterContext = LetterContext
 
     def test_empty_details_dict_handled(self):
@@ -281,7 +309,7 @@ class TestEdgeCases(unittest.TestCase):
             insurer_name="Test",
             identifier="TEST",
             date="2026-10-11",
-            details={}
+            details={},
         )
 
         # Should not raise KeyError
@@ -295,7 +323,7 @@ class TestEdgeCases(unittest.TestCase):
             insurer_name="Test",
             identifier="TEST",
             date="2026-10-11",
-            details={}
+            details={},
         )
 
         letter = self.generator.generate_act54_subsidy_appeal(ctx)
@@ -309,7 +337,7 @@ class TestEdgeCases(unittest.TestCase):
             insurer_name="Test",
             identifier="TEST",
             date="2026-10-11",
-            details={"barrier_description": long_text}
+            details={"barrier_description": long_text},
         )
 
         letter = self.generator.generate_act42_sep(ctx)
@@ -322,14 +350,14 @@ class TestEdgeCases(unittest.TestCase):
             insurer_name="Test Insurer",
             identifier="TEST-123",
             date="2026-10-11",
-            details={}
+            details={},
         )
 
         letters = [
             self.generator.generate_act42_sep(ctx),
             self.generator.generate_act54_subsidy_appeal(ctx),
             self.generator.generate_miar_eligibility_appeal(ctx),
-            self.generator.generate_minor_confidentiality_request(ctx)
+            self.generator.generate_minor_confidentiality_request(ctx),
         ]
 
         for letter in letters:
@@ -339,5 +367,5 @@ class TestEdgeCases(unittest.TestCase):
             self.assertNotIn("{}", letter)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

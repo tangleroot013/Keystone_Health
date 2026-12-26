@@ -10,13 +10,14 @@ existing audit status semantics.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from src.audit_types import AuditViolation, ClaimRecord, NetworkStatus, money
-from src.carc_rules import (  # noqa: F401
+from src.carc_rules import (
     CarcAdjustment,
     CarcAuditResult,
     CarcCategory,
@@ -304,13 +305,21 @@ STATUTORY_REGISTRY_ENTRIES: tuple[StatutoryCitation, ...] = (
     ),
 )
 
-_CITATIONS_BY_ID: dict[str, StatutoryCitation] = {c.citation_id: c for c in STATUTORY_REGISTRY_ENTRIES}
+_CITATIONS_BY_ID: dict[str, StatutoryCitation] = {
+    c.citation_id: c for c in STATUTORY_REGISTRY_ENTRIES
+}
 # Dict view expected by compatibility consumers.
 STATUTORY_REGISTRY: dict[str, StatutoryCitation] = dict(_CITATIONS_BY_ID)
 
 # CARC/rule trigger -> citation IDs (additive mapping).
 _TRIGGER_TO_CITATIONS: dict[str, tuple[str, ...]] = {
-    "nsa_balance_billing": ("FED-NSA-EMERGENCY-OON", "FED-NSA-IDR", "PA-ACT252-DISCLOSURE", "NSA_149_130", "NSA_149_410_420"),
+    "nsa_balance_billing": (
+        "FED-NSA-EMERGENCY-OON",
+        "FED-NSA-IDR",
+        "PA-ACT252-DISCLOSURE",
+        "NSA_149_130",
+        "NSA_149_410_420",
+    ),
     "nsa_network_unknown": ("FED-NSA-EMERGENCY-OON", "NSA_149_130"),
     "gfe_over_400": ("FED-NSA-GFE-PPDR",),
     "nsa_idr": ("FED-NSA-IDR",),
@@ -376,15 +385,21 @@ def lookup_statutory_citations(
         c = _CITATIONS_BY_ID.get(cid)
         if c is None or not _is_effective(c, service_date):
             continue
-        out.append({
-            "citation_id": c.citation_id,
-            "jurisdiction": c.jurisdiction,
-            "code_cite": c.code_cite,
-            "title": c.title,
-            "effective_date": c.effective_date.isoformat() if c.effective_date else None,
-            "expiration_date": c.expiration_date.isoformat() if c.expiration_date else None,
-            "patient_remedy": c.patient_remedy,
-        })
+        out.append(
+            {
+                "citation_id": c.citation_id,
+                "jurisdiction": c.jurisdiction,
+                "code_cite": c.code_cite,
+                "title": c.title,
+                "effective_date": c.effective_date.isoformat()
+                if c.effective_date
+                else None,
+                "expiration_date": c.expiration_date.isoformat()
+                if c.expiration_date
+                else None,
+                "patient_remedy": c.patient_remedy,
+            }
+        )
     return out
 
 
@@ -392,56 +407,94 @@ def _normalize_text(value: str) -> str:
     return " ".join(str(value or "").split()).strip()
 
 
-def _financial_guardrail_findings(record: ClaimRecord, *, service_date: date | None) -> list[dict[str, Any]]:
+def _financial_guardrail_findings(
+    record: ClaimRecord, *, service_date: date | None
+) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     billed = money(record.billed_amount)
     paid = money(record.paid_amount)
-    allowed = money(record.allowed_amount) if record.allowed_amount is not None else None
+    allowed = (
+        money(record.allowed_amount) if record.allowed_amount is not None else None
+    )
 
-    if billed < Decimal("0.00") or paid < Decimal("0.00") or (allowed is not None and allowed < Decimal("0.00")):
-        findings.append(_with_citations({
-            "rule_id": "CARC-FINANCIAL-NEGATIVE-AMOUNT",
-            "citation": "EOB adjustment reconciliation",
-            "severity": "HIGH",
-            "message": "Negative monetary amount detected in claim/EOB fields.",
-            "category": "FINANCIAL_INTEGRITY",
-        }, ["missing_denial_reason"], service_date))
+    if (
+        billed < Decimal("0.00")
+        or paid < Decimal("0.00")
+        or (allowed is not None and allowed < Decimal("0.00"))
+    ):
+        findings.append(
+            _with_citations(
+                {
+                    "rule_id": "CARC-FINANCIAL-NEGATIVE-AMOUNT",
+                    "citation": "EOB adjustment reconciliation",
+                    "severity": "HIGH",
+                    "message": "Negative monetary amount detected in claim/EOB fields.",
+                    "category": "FINANCIAL_INTEGRITY",
+                },
+                ["missing_denial_reason"],
+                service_date,
+            )
+        )
         return findings
 
     if allowed is not None:
         if paid > allowed:
-            findings.append(_with_citations({
-                "rule_id": "CARC-FINANCIAL-PAID-EXCEEDS-ALLOWED",
-                "citation": "EOB adjustment reconciliation",
-                "severity": "HIGH",
-                "message": f"Paid amount {paid} exceeds allowed amount {allowed}.",
-                "category": "FINANCIAL_INTEGRITY",
-            }, ["missing_denial_reason"], service_date))
+            findings.append(
+                _with_citations(
+                    {
+                        "rule_id": "CARC-FINANCIAL-PAID-EXCEEDS-ALLOWED",
+                        "citation": "EOB adjustment reconciliation",
+                        "severity": "HIGH",
+                        "message": f"Paid amount {paid} exceeds allowed amount {allowed}.",
+                        "category": "FINANCIAL_INTEGRITY",
+                    },
+                    ["missing_denial_reason"],
+                    service_date,
+                )
+            )
         if allowed > billed:
-            findings.append(_with_citations({
-                "rule_id": "CARC-FINANCIAL-ALLOWED-EXCEEDS-BILLED",
-                "citation": "EOB adjustment reconciliation",
-                "severity": "HIGH",
-                "message": f"Allowed amount {allowed} exceeds billed amount {billed}.",
-                "category": "FINANCIAL_INTEGRITY",
-            }, ["missing_denial_reason"], service_date))
+            findings.append(
+                _with_citations(
+                    {
+                        "rule_id": "CARC-FINANCIAL-ALLOWED-EXCEEDS-BILLED",
+                        "citation": "EOB adjustment reconciliation",
+                        "severity": "HIGH",
+                        "message": f"Allowed amount {allowed} exceeds billed amount {billed}.",
+                        "category": "FINANCIAL_INTEGRITY",
+                    },
+                    ["missing_denial_reason"],
+                    service_date,
+                )
+            )
         if allowed > Decimal("0.00") and paid == Decimal("0.00"):
-            has_denial_code = any(str(c).strip() not in {"", "0"} for c in (record.carc_codes or ()))
+            has_denial_code = any(
+                str(c).strip() not in {"", "0"} for c in (record.carc_codes or ())
+            )
             reason = _normalize_text(record.denial_reason_text)
             has_reason = bool(reason and not _PLACEHOLDER_RE.fullmatch(reason))
             if not has_denial_code and not has_reason:
-                findings.append(_with_citations({
-                    "rule_id": "CARC-ZERO-PAID-NO-DENIAL",
-                    "citation": "EOB adjustment reconciliation",
-                    "severity": "MEDIUM",
-                    "message": "Allowed amount is > 0 but paid is $0.00 with no formal denial code/reason.",
-                    "category": "FINANCIAL_INTEGRITY",
-                }, ["zero_paid_no_denial"], service_date))
+                findings.append(
+                    _with_citations(
+                        {
+                            "rule_id": "CARC-ZERO-PAID-NO-DENIAL",
+                            "citation": "EOB adjustment reconciliation",
+                            "severity": "MEDIUM",
+                            "message": "Allowed amount is > 0 but paid is $0.00 with no formal denial code/reason.",
+                            "category": "FINANCIAL_INTEGRITY",
+                        },
+                        ["zero_paid_no_denial"],
+                        service_date,
+                    )
+                )
     return findings
 
 
-def _with_citations(finding: dict[str, Any], triggers: list[str], service_date: date | None) -> dict[str, Any]:
-    finding["statutory_citations"] = lookup_statutory_citations(triggers, service_date=service_date)
+def _with_citations(
+    finding: dict[str, Any], triggers: list[str], service_date: date | None
+) -> dict[str, Any]:
+    finding["statutory_citations"] = lookup_statutory_citations(
+        triggers, service_date=service_date
+    )
     finding.setdefault("rules_version", RULES_VERSION)
     return finding
 
@@ -473,7 +526,13 @@ def _triggers_for_finding(rule_id: str, carc_code: str | None = None) -> list[st
     return out
 
 
-def _violation_to_finding(v: AuditViolation, *, category: str = "CARC", service_date: date | None = None, carc_code: str | None = None) -> dict[str, Any]:
+def _violation_to_finding(
+    v: AuditViolation,
+    *,
+    category: str = "CARC",
+    service_date: date | None = None,
+    carc_code: str | None = None,
+) -> dict[str, Any]:
     finding = {
         "rule_id": v.rule_id,
         "citation": v.citation,
@@ -481,23 +540,27 @@ def _violation_to_finding(v: AuditViolation, *, category: str = "CARC", service_
         "message": v.message,
         "category": category,
     }
-    return _with_citations(finding, _triggers_for_finding(v.rule_id, carc_code), service_date)
+    return _with_citations(
+        finding, _triggers_for_finding(v.rule_id, carc_code), service_date
+    )
 
 
 def _adjustments_from_record(record: ClaimRecord) -> list[CarcAdjustment]:
     out: list[CarcAdjustment] = []
-    for item in (record.carc_adjustments or ()):  # already-normalized objects
+    for item in record.carc_adjustments or ():  # already-normalized objects
         if isinstance(item, CarcAdjustment):
             out.append(item)
         elif isinstance(item, dict):
             try:
-                out.append(CarcAdjustment(
-                    code=str(item.get("code", "")),
-                    amount=money(item.get("amount", "0.00")),
-                    group_code=str(item.get("group_code", "CO")),
-                    reason=str(item.get("reason", "")),
-                    line_index=int(item.get("line_index", 1) or 1),
-                ))
+                out.append(
+                    CarcAdjustment(
+                        code=str(item.get("code", "")),
+                        amount=money(item.get("amount", "0.00")),
+                        group_code=str(item.get("group_code", "CO")),
+                        reason=str(item.get("reason", "")),
+                        line_index=int(item.get("line_index", 1) or 1),
+                    )
+                )
             except Exception:
                 continue
     if not out:
@@ -506,13 +569,17 @@ def _adjustments_from_record(record: ClaimRecord) -> list[CarcAdjustment]:
             if not code_s:
                 continue
             try:
-                out.append(CarcAdjustment(code=code_s, amount=Decimal("0.00"), group_code="CO", line_index=idx))
+                out.append(
+                    CarcAdjustment(
+                        code=code_s,
+                        amount=Decimal("0.00"),
+                        group_code="CO",
+                        line_index=idx,
+                    )
+                )
             except Exception:
                 continue
     return out
-
-
-
 
 
 def _normalize_carc_code(raw):
@@ -523,9 +590,17 @@ def _normalize_carc_code(raw):
     return stripped or "0"
 
 
-
-
-ALLOWED_SEVERITIES = frozenset({"PASS", "POTENTIAL_AUDIT", "CRITICAL_OVERCHARGE", "INFO", "MEDIUM", "HIGH", "CRITICAL"})
+ALLOWED_SEVERITIES = frozenset(
+    {
+        "PASS",
+        "POTENTIAL_AUDIT",
+        "CRITICAL_OVERCHARGE",
+        "INFO",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL",
+    }
+)
 CARC_CODE_RE = re.compile(r"^[0-9]{1,4}$")
 MAX_CITATION_LEN = 80
 CITATION_ALLOWED_RE = re.compile(r"^[A-Za-z0-9§.\-_/() ]+$")
@@ -544,29 +619,50 @@ def validate_hud_query_params(args):
     if raw_severity:
         candidate = raw_severity.upper()
         if candidate not in ALLOWED_SEVERITIES:
-            errors.append({"field": "severity", "reason": "must be one of PASS, POTENTIAL_AUDIT, CRITICAL_OVERCHARGE"})
+            errors.append(
+                {
+                    "field": "severity",
+                    "reason": "must be one of PASS, POTENTIAL_AUDIT, CRITICAL_OVERCHARGE",
+                }
+            )
         else:
             normalized_severity = candidate
     normalized_carc = ""
     if raw_carc:
         if not CARC_CODE_RE.match(raw_carc):
-            errors.append({"field": "carc", "reason": "must contain 1 to 4 ASCII digits"})
+            errors.append(
+                {"field": "carc", "reason": "must contain 1 to 4 ASCII digits"}
+            )
         else:
             normalized_carc = _normalize_carc_code(raw_carc)
     normalized_citation = ""
     if raw_citation:
         if len(raw_citation) > MAX_CITATION_LEN:
-            errors.append({"field": "citation", "reason": f"must be at most {MAX_CITATION_LEN} characters"})
+            errors.append(
+                {
+                    "field": "citation",
+                    "reason": f"must be at most {MAX_CITATION_LEN} characters",
+                }
+            )
         elif not CITATION_ALLOWED_RE.match(raw_citation):
-            errors.append({"field": "citation", "reason": "contains unsupported characters"})
+            errors.append(
+                {"field": "citation", "reason": "contains unsupported characters"}
+            )
         else:
             normalized_citation = raw_citation
     normalized_run_id = ""
     if raw_run_id:
         if len(raw_run_id) > MAX_RUN_ID_LEN:
-            errors.append({"field": "run_id", "reason": f"must be at most {MAX_RUN_ID_LEN} characters"})
+            errors.append(
+                {
+                    "field": "run_id",
+                    "reason": f"must be at most {MAX_RUN_ID_LEN} characters",
+                }
+            )
         elif not RUN_ID_ALLOWED_RE.match(raw_run_id):
-            errors.append({"field": "run_id", "reason": "must match ^[A-Za-z0-9._:-]{1,64}$"})
+            errors.append(
+                {"field": "run_id", "reason": "must match ^[A-Za-z0-9._:-]{1,64}$"}
+            )
         else:
             normalized_run_id = raw_run_id
     if errors:
@@ -587,38 +683,46 @@ def validate_carc_query_params(args):
         return None, errors
     return {k: normalized[k] for k in ("severity", "carc", "citation")}, []
 
+
 def sanitize_records_for_json_api(records):
     """Build strict non-PII JSON objects from filtered projected HUD records."""
     sanitized = []
     for rec in records:
         clean_findings = []
         for finding in rec.get("findings") or []:
-            clean_findings.append({
-                "rule_id": str(finding.get("rule_id", "")),
-                "carc_code": finding.get("carc_code"),
-                "severity": str(finding.get("severity", "")),
-                "summary": str(finding.get("summary", "")),
-                "flags": [str(flag) for flag in (finding.get("flags") or [])],
-            })
+            clean_findings.append(
+                {
+                    "rule_id": str(finding.get("rule_id", "")),
+                    "carc_code": finding.get("carc_code"),
+                    "severity": str(finding.get("severity", "")),
+                    "summary": str(finding.get("summary", "")),
+                    "flags": [str(flag) for flag in (finding.get("flags") or [])],
+                }
+            )
         clean_citations = []
         for cite in rec.get("citations") or []:
-            clean_citations.append({
-                "jurisdiction": str(cite.get("jurisdiction", "")),
-                "code_cite": str(cite.get("code_cite", "")),
-                "patient_remedy": str(cite.get("patient_remedy", "")),
-            })
-        sanitized.append({
-            "record_hash": str(rec.get("record_hash", "")),
-            "claim_id": str(rec.get("claim_id", "")),
-            "ra_code": str(rec.get("ra_code", "")),
-            "risk_flag": str(rec.get("risk_flag", "")),
-            "variance_pct": str(rec.get("variance_pct", "")),
-            "rules_version": str(rec.get("rules_version", "")),
-            "finding_count": len(clean_findings),
-            "findings": clean_findings,
-            "citations": clean_citations,
-        })
+            clean_citations.append(
+                {
+                    "jurisdiction": str(cite.get("jurisdiction", "")),
+                    "code_cite": str(cite.get("code_cite", "")),
+                    "patient_remedy": str(cite.get("patient_remedy", "")),
+                }
+            )
+        sanitized.append(
+            {
+                "record_hash": str(rec.get("record_hash", "")),
+                "claim_id": str(rec.get("claim_id", "")),
+                "ra_code": str(rec.get("ra_code", "")),
+                "risk_flag": str(rec.get("risk_flag", "")),
+                "variance_pct": str(rec.get("variance_pct", "")),
+                "rules_version": str(rec.get("rules_version", "")),
+                "finding_count": len(clean_findings),
+                "findings": clean_findings,
+                "citations": clean_citations,
+            }
+        )
     return sanitized
+
 
 def _record_run_ids(rec):
     runs = []
@@ -628,16 +732,21 @@ def _record_run_ids(rec):
         for item in raw_history:
             run_val = str(item or "").strip()
             if run_val and run_val not in seen:
-                seen.add(run_val); runs.append(run_val)
+                seen.add(run_val)
+                runs.append(run_val)
     single_run = str(rec.get("audit_run_id", "")).strip()
     if single_run and single_run not in seen:
-        seen.add(single_run); runs.append(single_run)
+        seen.add(single_run)
+        runs.append(single_run)
     return runs
 
 
-def filter_projected_hud_records(records, *, severity="", carc_code="", citation="", run_id=""):
+def filter_projected_hud_records(
+    records, *, severity="", carc_code="", citation="", run_id=""
+):
     """Filter projected non-PII records by severity, CARC code, citation, and/or run_id."""
     from collections import Counter
+
     sev_filter = str(severity or "").strip().upper()
     code_filter = _normalize_carc_code(carc_code)
     cite_filter = str(citation or "").strip().lower()
@@ -663,7 +772,11 @@ def filter_projected_hud_records(records, *, severity="", carc_code="", citation
             if code_filter and f_code != code_filter:
                 continue
             if cite_filter:
-                finding_cites = finding.get("citations") or finding.get("statutory_citations") or rec_citations
+                finding_cites = (
+                    finding.get("citations")
+                    or finding.get("statutory_citations")
+                    or rec_citations
+                )
                 cite_hit = any(
                     cite_filter in str(c.get("code_cite", "")).lower()
                     or cite_filter in str(c.get("citation_id", "")).lower()
@@ -676,7 +789,11 @@ def filter_projected_hud_records(records, *, severity="", carc_code="", citation
         if (sev_filter or code_filter or cite_filter) and not matching_findings:
             continue
 
-        active_findings = matching_findings if (sev_filter or code_filter or cite_filter) else list(rec_findings)
+        active_findings = (
+            matching_findings
+            if (sev_filter or code_filter or cite_filter)
+            else list(rec_findings)
+        )
         active_cites = []
         seen_cites = set()
         for finding in active_findings:
@@ -687,7 +804,11 @@ def filter_projected_hud_records(records, *, severity="", carc_code="", citation
         for cite in rec_citations:
             code_cite = str(cite.get("code_cite", "")).strip()
             cite_id = str(cite.get("citation_id", "")).strip()
-            if cite_filter and cite_filter not in code_cite.lower() and cite_filter not in cite_id.lower():
+            if (
+                cite_filter
+                and cite_filter not in code_cite.lower()
+                and cite_filter not in cite_id.lower()
+            ):
                 continue
             if code_cite and code_cite not in seen_cites:
                 seen_cites.add(code_cite)
@@ -696,7 +817,9 @@ def filter_projected_hud_records(records, *, severity="", carc_code="", citation
         updated = dict(rec)
         updated["audit_run_history"] = rec_runs
         updated["audit_run_count"] = len(rec_runs)
-        updated["audit_run_id"] = rec_runs[-1] if rec_runs else str(rec.get("audit_run_id", "")).strip()
+        updated["audit_run_id"] = (
+            rec_runs[-1] if rec_runs else str(rec.get("audit_run_id", "")).strip()
+        )
         updated["findings"] = active_findings
         updated["finding_count"] = len(active_findings)
         updated["citations"] = active_cites
@@ -709,9 +832,11 @@ def filter_projected_hud_records(records, *, severity="", carc_code="", citation
         "top_citations": citation_counts.most_common(10),
     }, filtered_records
 
+
 def project_safe_hud_records(ledger_rows):
     """Project non-PII fields and CARC/citation summaries from JSONL ledger rows."""
     from collections import Counter
+
     severity_counts = Counter()
     carc_counts = Counter()
     citation_counts = Counter()
@@ -726,32 +851,45 @@ def project_safe_hud_records(ledger_rows):
             code = finding.get("carc_code")
             if code:
                 carc_counts[str(code)] += 1
-            for cite in (finding.get("statutory_citations") or finding.get("citations") or []):
+            for cite in (
+                finding.get("statutory_citations") or finding.get("citations") or []
+            ):
                 code_cite = str(cite.get("code_cite", "")).strip()
                 jurisdiction = str(cite.get("jurisdiction", "")).strip()
                 remedy = str(cite.get("patient_remedy", "")).strip()
                 if code_cite and code_cite not in seen_cites:
                     seen_cites.add(code_cite)
                     citation_counts[code_cite] += 1
-                    row_citations.append({"jurisdiction": jurisdiction, "code_cite": code_cite, "patient_remedy": remedy})
-        projected_rows.append({
-            "record_hash": str(row.get("record_hash", "")),
-            "claim_id": str(row.get("claim_id", "")),
-            "scrubbed_patient_id": str(row.get("scrubbed_patient_id", "")),
-            "ra_code": str(row.get("ra_code", "")),
-            "risk_flag": str(row.get("risk_flag", "")),
-            "variance_pct": str(row.get("variance_pct", "")),
-            "rules_version": str(row.get("rules_version", "")),
-            "finding_count": len(findings),
-            "citations": row_citations,
-            "findings": [{
-                "rule_id": str(f.get("rule_id", "")),
-                "carc_code": f.get("carc_code"),
-                "severity": str(f.get("severity", "")),
-                "summary": str(f.get("summary", f.get("message", ""))),
-                "flags": [str(fl) for fl in (f.get("flags") or [])],
-            } for f in findings],
-        })
+                    row_citations.append(
+                        {
+                            "jurisdiction": jurisdiction,
+                            "code_cite": code_cite,
+                            "patient_remedy": remedy,
+                        }
+                    )
+        projected_rows.append(
+            {
+                "record_hash": str(row.get("record_hash", "")),
+                "claim_id": str(row.get("claim_id", "")),
+                "scrubbed_patient_id": str(row.get("scrubbed_patient_id", "")),
+                "ra_code": str(row.get("ra_code", "")),
+                "risk_flag": str(row.get("risk_flag", "")),
+                "variance_pct": str(row.get("variance_pct", "")),
+                "rules_version": str(row.get("rules_version", "")),
+                "finding_count": len(findings),
+                "citations": row_citations,
+                "findings": [
+                    {
+                        "rule_id": str(f.get("rule_id", "")),
+                        "carc_code": f.get("carc_code"),
+                        "severity": str(f.get("severity", "")),
+                        "summary": str(f.get("summary", f.get("message", ""))),
+                        "flags": [str(fl) for fl in (f.get("flags") or [])],
+                    }
+                    for f in findings
+                ],
+            }
+        )
     summary = {
         "total_records": len(projected_rows),
         "severity_counts": dict(severity_counts),
@@ -760,42 +898,51 @@ def project_safe_hud_records(ledger_rows):
     }
     return summary, projected_rows
 
+
 def evaluate_record_carc_findings(record: ClaimRecord) -> list[dict[str, Any]]:
     """Evaluate CARC/financial guardrails for a ClaimRecord (additive, non-mutating)."""
     service_date = getattr(record, "service_date", None)
-    findings: list[dict[str, Any]] = _financial_guardrail_findings(record, service_date=service_date)
+    findings: list[dict[str, Any]] = _financial_guardrail_findings(
+        record, service_date=service_date
+    )
 
     reason = _normalize_text(record.denial_reason_text)
     if reason and _PLACEHOLDER_RE.fullmatch(reason):
-        findings.append(_with_citations({
-            "rule_id": "CARC-PLACEHOLDER-DENIAL-REASON",
-            "citation": "EOB adjustment reconciliation",
-            "severity": "LOW",
-            "message": f"Denial reason text is a placeholder ('{reason}').",
-            "category": "DATA_QUALITY",
-        }, ["missing_denial_reason"], service_date))
+        findings.append(
+            _with_citations(
+                {
+                    "rule_id": "CARC-PLACEHOLDER-DENIAL-REASON",
+                    "citation": "EOB adjustment reconciliation",
+                    "severity": "LOW",
+                    "message": f"Denial reason text is a placeholder ('{reason}').",
+                    "category": "DATA_QUALITY",
+                },
+                ["missing_denial_reason"],
+                service_date,
+            )
+        )
 
     adjustments = _adjustments_from_record(record)
     if not adjustments:
         # still attach citations for standalone codes
-        for code in (record.carc_codes or ()):
+        for code in record.carc_codes or ():
             code_s = str(code).strip().lower()
             if not code_s:
                 continue
             # no synthetic finding, but codes may be relevant for downstream; keep no-op
         return findings
 
-    nsa_protected = (
-        record.network_status == NetworkStatus.OUT_OF_NETWORK
-        and (record.is_emergency_service or record.at_in_network_facility)
+    nsa_protected = record.network_status == NetworkStatus.OUT_OF_NETWORK and (
+        record.is_emergency_service or record.at_in_network_facility
     )
-    nsa_network_unknown = (
-        record.network_status == NetworkStatus.UNKNOWN
-        and (record.is_emergency_service or record.at_in_network_facility)
+    nsa_network_unknown = record.network_status == NetworkStatus.UNKNOWN and (
+        record.is_emergency_service or record.at_in_network_facility
     )
     result = audit_carc_adjustments(
         adjustments,
-        allowed_amount=money(record.allowed_amount) if record.allowed_amount is not None else None,
+        allowed_amount=money(record.allowed_amount)
+        if record.allowed_amount is not None
+        else None,
         nsa_protected=nsa_protected,
         nsa_network_unknown=nsa_network_unknown,
     )
@@ -805,21 +952,29 @@ def evaluate_record_carc_findings(record: ClaimRecord) -> list[dict[str, Any]]:
         m = re.search(r"\bCARC\s+([A-Z0-9]+)\b", f"{v.citation} {v.message}")
         if m:
             code = m.group(1)
-        findings.append(_violation_to_finding(v, category="CARC_VIOLATION", service_date=service_date, carc_code=code))
+        findings.append(
+            _violation_to_finding(
+                v, category="CARC_VIOLATION", service_date=service_date, carc_code=code
+            )
+        )
     for v in result.warnings:
         code = None
         m = re.search(r"\bCARC\s+([A-Z0-9]+)\b", f"{v.citation} {v.message}")
         if m:
             code = m.group(1)
-        findings.append(_violation_to_finding(v, category="CARC_WARNING", service_date=service_date, carc_code=code))
+        findings.append(
+            _violation_to_finding(
+                v, category="CARC_WARNING", service_date=service_date, carc_code=code
+            )
+        )
     return findings
 
 
 # --- Compatibility API (evaluate_carc_rules / CarcRuleSpec / CarcFinding) ---
 
-from dataclasses import dataclass as _dataclass, field as _field
-from typing import Final as _Final, Iterable as _Iterable, Sequence as _Sequence
-from decimal import InvalidOperation as _InvalidOperation
+from dataclasses import dataclass as _dataclass
+from dataclasses import field as _field
+
 
 @_dataclass(frozen=True)
 class CarcRuleSpec:
@@ -846,16 +1001,87 @@ class CarcFinding:
 
 
 CARC_RULE_MAP: dict[str, CarcRuleSpec] = {
-    "1": CarcRuleSpec("1", "PATIENT_COST_SHARE", "Deductible amount applied to claim", "PASS", ("FED-NSA-EMERGENCY-OON", "PA-SB1071-COINSURANCE")),
-    "2": CarcRuleSpec("2", "PATIENT_COST_SHARE", "Coinsurance amount applied to claim", "POTENTIAL_AUDIT", ("FED-NSA-EMERGENCY-OON", "FED-NSA-EMERGENCY-OON", "PA-SB1071-COINSURANCE", "PA-ACT252-DISCLOSURE")),
-    "3": CarcRuleSpec("3", "PATIENT_COST_SHARE", "Copayment amount applied to claim", "PASS", ("FED-NSA-EMERGENCY-OON", "PA-SB1071-COINSURANCE")),
-    "16": CarcRuleSpec("16", "ADMIN_DENIAL", "Claim/service lacks information or has submission/billing error", "POTENTIAL_AUDIT", ("FED-ERISA-EOB-NOTICE", "PA-FCEUA"), requires_provider_action=True),
-    "18": CarcRuleSpec("18", "DUPLICATE_CLAIM", "Exact duplicate claim/service", "POTENTIAL_AUDIT", ("FED-ERISA-EOB-NOTICE", "PA-FCEUA"), requires_provider_action=True),
-    "27": CarcRuleSpec("27", "COVERAGE_TERMINATION", "Expenses incurred after coverage terminated", "POTENTIAL_AUDIT", ("FED-ERISA-EOB-NOTICE",), requires_provider_action=True),
-    "45": CarcRuleSpec("45", "FEE_SCHEDULE_ADJUSTMENT", "Charge exceeds fee schedule, maximum allowable, or contracted/legislated rate", "POTENTIAL_AUDIT", ("FED-NSA-EMERGENCY-OON", "FED-NSA-IDR", "PA-ACT252-DISCLOSURE"), requires_fmv_check=True),
-    "96": CarcRuleSpec("96", "NON_COVERED_SERVICE", "Non-covered charge(s)", "POTENTIAL_AUDIT", ("FED-ERISA-EOB-NOTICE", "PA-ACT252-DISCLOSURE", "FED-IRC-501R"), requires_ncci_check=True),
-    "97": CarcRuleSpec("97", "BUNDLING_EDIT", "Payment adjusted because charge is included in allowance for another service", "POTENTIAL_AUDIT", ("FED-ERISA-EOB-NOTICE", "PA-ACT252-DISCLOSURE"), requires_ncci_check=True),
-    "204": CarcRuleSpec("204", "PLAN_EXCLUSION", "This service/equipment/drug is not covered under the patient's current benefit plan", "POTENTIAL_AUDIT", ("FED-ERISA-EOB-NOTICE", "FED-IRC-501R")),
+    "1": CarcRuleSpec(
+        "1",
+        "PATIENT_COST_SHARE",
+        "Deductible amount applied to claim",
+        "PASS",
+        ("FED-NSA-EMERGENCY-OON", "PA-SB1071-COINSURANCE"),
+    ),
+    "2": CarcRuleSpec(
+        "2",
+        "PATIENT_COST_SHARE",
+        "Coinsurance amount applied to claim",
+        "POTENTIAL_AUDIT",
+        (
+            "FED-NSA-EMERGENCY-OON",
+            "FED-NSA-EMERGENCY-OON",
+            "PA-SB1071-COINSURANCE",
+            "PA-ACT252-DISCLOSURE",
+        ),
+    ),
+    "3": CarcRuleSpec(
+        "3",
+        "PATIENT_COST_SHARE",
+        "Copayment amount applied to claim",
+        "PASS",
+        ("FED-NSA-EMERGENCY-OON", "PA-SB1071-COINSURANCE"),
+    ),
+    "16": CarcRuleSpec(
+        "16",
+        "ADMIN_DENIAL",
+        "Claim/service lacks information or has submission/billing error",
+        "POTENTIAL_AUDIT",
+        ("FED-ERISA-EOB-NOTICE", "PA-FCEUA"),
+        requires_provider_action=True,
+    ),
+    "18": CarcRuleSpec(
+        "18",
+        "DUPLICATE_CLAIM",
+        "Exact duplicate claim/service",
+        "POTENTIAL_AUDIT",
+        ("FED-ERISA-EOB-NOTICE", "PA-FCEUA"),
+        requires_provider_action=True,
+    ),
+    "27": CarcRuleSpec(
+        "27",
+        "COVERAGE_TERMINATION",
+        "Expenses incurred after coverage terminated",
+        "POTENTIAL_AUDIT",
+        ("FED-ERISA-EOB-NOTICE",),
+        requires_provider_action=True,
+    ),
+    "45": CarcRuleSpec(
+        "45",
+        "FEE_SCHEDULE_ADJUSTMENT",
+        "Charge exceeds fee schedule, maximum allowable, or contracted/legislated rate",
+        "POTENTIAL_AUDIT",
+        ("FED-NSA-EMERGENCY-OON", "FED-NSA-IDR", "PA-ACT252-DISCLOSURE"),
+        requires_fmv_check=True,
+    ),
+    "96": CarcRuleSpec(
+        "96",
+        "NON_COVERED_SERVICE",
+        "Non-covered charge(s)",
+        "POTENTIAL_AUDIT",
+        ("FED-ERISA-EOB-NOTICE", "PA-ACT252-DISCLOSURE", "FED-IRC-501R"),
+        requires_ncci_check=True,
+    ),
+    "97": CarcRuleSpec(
+        "97",
+        "BUNDLING_EDIT",
+        "Payment adjusted because charge is included in allowance for another service",
+        "POTENTIAL_AUDIT",
+        ("FED-ERISA-EOB-NOTICE", "PA-ACT252-DISCLOSURE"),
+        requires_ncci_check=True,
+    ),
+    "204": CarcRuleSpec(
+        "204",
+        "PLAN_EXCLUSION",
+        "This service/equipment/drug is not covered under the patient's current benefit plan",
+        "POTENTIAL_AUDIT",
+        ("FED-ERISA-EOB-NOTICE", "FED-IRC-501R"),
+    ),
 }
 
 
@@ -905,49 +1131,176 @@ def evaluate_carc_rules(
 
     normalized_codes = []
     for raw in carc_codes:
-        code = str(raw or "").strip().lstrip("0") or ("0" if str(raw or "").strip() else "")
+        code = str(raw or "").strip().lstrip("0") or (
+            "0" if str(raw or "").strip() else ""
+        )
         if code and code not in normalized_codes:
             normalized_codes.append(code)
 
-    if any(amt is not None and amt < Decimal("0") for amt in (billed, allowed, paid, gfe, coin_rate)):
-        findings.append(CarcFinding("FIN_NEGATIVE_AMOUNT", None, "CRITICAL_OVERCHARGE", "Negative monetary or rate value detected on claim line", "Claim contains negative dollar or rate fields requiring input verification.", RULES_VERSION, _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date), ("INVALID_FINANCIAL_BOUNDS",)))
+    if any(
+        amt is not None and amt < Decimal(0)
+        for amt in (billed, allowed, paid, gfe, coin_rate)
+    ):
+        findings.append(
+            CarcFinding(
+                "FIN_NEGATIVE_AMOUNT",
+                None,
+                "CRITICAL_OVERCHARGE",
+                "Negative monetary or rate value detected on claim line",
+                "Claim contains negative dollar or rate fields requiring input verification.",
+                RULES_VERSION,
+                _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date),
+                ("INVALID_FINANCIAL_BOUNDS",),
+            )
+        )
     if allowed is not None and paid is not None and paid > allowed:
-        findings.append(CarcFinding("FIN_PAID_EXCEEDS_ALLOWED", None, "CRITICAL_OVERCHARGE", "Paid amount exceeds allowed amount", "Observed paid amount is greater than allowed amount.", RULES_VERSION, _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date), ("FINANCIAL_ORDER_VIOLATION",)))
+        findings.append(
+            CarcFinding(
+                "FIN_PAID_EXCEEDS_ALLOWED",
+                None,
+                "CRITICAL_OVERCHARGE",
+                "Paid amount exceeds allowed amount",
+                "Observed paid amount is greater than allowed amount.",
+                RULES_VERSION,
+                _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date),
+                ("FINANCIAL_ORDER_VIOLATION",),
+            )
+        )
     if billed is not None and allowed is not None and allowed > billed:
-        findings.append(CarcFinding("FIN_ALLOWED_EXCEEDS_BILLED", None, "POTENTIAL_AUDIT", "Allowed amount exceeds billed charge", "Observed allowed amount is greater than billed amount.", RULES_VERSION, _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date), ("FINANCIAL_ORDER_VIOLATION",)))
+        findings.append(
+            CarcFinding(
+                "FIN_ALLOWED_EXCEEDS_BILLED",
+                None,
+                "POTENTIAL_AUDIT",
+                "Allowed amount exceeds billed charge",
+                "Observed allowed amount is greater than billed amount.",
+                RULES_VERSION,
+                _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date),
+                ("FINANCIAL_ORDER_VIOLATION",),
+            )
+        )
     if text and _PLACEHOLDER_RE.fullmatch(text):
-        findings.append(CarcFinding("PLACEHOLDER_DENIAL_TEXT", None, "POTENTIAL_AUDIT", "Vague or placeholder adjustment rationale text", "Adjustment rationale uses generic placeholder phrasing instead of a specific reason.", RULES_VERSION, _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date), ("PLACEHOLDER_RATIONALE",)))
-    if allowed is not None and allowed > Decimal("0") and paid == Decimal("0") and not normalized_codes:
-        findings.append(CarcFinding("ZERO_PAID_MISSING_CARC", None, "POTENTIAL_AUDIT", "Positive allowed amount with zero paid and no CARC code", "Allowed amount is greater than zero with zero payment and no CARC code supplied.", RULES_VERSION, _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date), ("MISSING_CARC_ZERO_PAY",)))
-    if billed is not None and gfe is not None and (billed - gfe) >= GFE_PPDR_THRESHOLD_USD:
-        findings.append(CarcFinding("NSA_GFE_PPDR_EXCEEDED", None, "CRITICAL_OVERCHARGE", "Billed amount exceeds Good Faith Estimate by $400.00 or more", "Difference between billed charge and GFE meets or exceeds the $400.00 PPDR threshold.", RULES_VERSION, _resolve_citations_compat(("FED-NSA-GFE-PPDR",), service_date), ("PPDR_ELIGIBLE",)))
+        findings.append(
+            CarcFinding(
+                "PLACEHOLDER_DENIAL_TEXT",
+                None,
+                "POTENTIAL_AUDIT",
+                "Vague or placeholder adjustment rationale text",
+                "Adjustment rationale uses generic placeholder phrasing instead of a specific reason.",
+                RULES_VERSION,
+                _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date),
+                ("PLACEHOLDER_RATIONALE",),
+            )
+        )
+    if (
+        allowed is not None
+        and allowed > Decimal(0)
+        and paid == Decimal(0)
+        and not normalized_codes
+    ):
+        findings.append(
+            CarcFinding(
+                "ZERO_PAID_MISSING_CARC",
+                None,
+                "POTENTIAL_AUDIT",
+                "Positive allowed amount with zero paid and no CARC code",
+                "Allowed amount is greater than zero with zero payment and no CARC code supplied.",
+                RULES_VERSION,
+                _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date),
+                ("MISSING_CARC_ZERO_PAY",),
+            )
+        )
+    if (
+        billed is not None
+        and gfe is not None
+        and (billed - gfe) >= GFE_PPDR_THRESHOLD_USD
+    ):
+        findings.append(
+            CarcFinding(
+                "NSA_GFE_PPDR_EXCEEDED",
+                None,
+                "CRITICAL_OVERCHARGE",
+                "Billed amount exceeds Good Faith Estimate by $400.00 or more",
+                "Difference between billed charge and GFE meets or exceeds the $400.00 PPDR threshold.",
+                RULES_VERSION,
+                _resolve_citations_compat(("FED-NSA-GFE-PPDR",), service_date),
+                ("PPDR_ELIGIBLE",),
+            )
+        )
     if coin_rate is not None and coin_rate > PA_SB1071_MAX_COINSURANCE:
-        findings.append(CarcFinding("PA_SB1071_COIN_CAP", "2" if "2" in normalized_codes else None, "CRITICAL_OVERCHARGE", "Coinsurance rate exceeds 20% PA SB 1071 reference threshold", "Coinsurance rate exceeds 0.20 (20%) threshold under PA SB 1071 review.", RULES_VERSION, _resolve_citations_compat(("PA-SB1071-COINSURANCE",), service_date), ("PA_COIN_CAP_EXCEEDED",)))
+        findings.append(
+            CarcFinding(
+                "PA_SB1071_COIN_CAP",
+                "2" if "2" in normalized_codes else None,
+                "CRITICAL_OVERCHARGE",
+                "Coinsurance rate exceeds 20% PA SB 1071 reference threshold",
+                "Coinsurance rate exceeds 0.20 (20%) threshold under PA SB 1071 review.",
+                RULES_VERSION,
+                _resolve_citations_compat(("PA-SB1071-COINSURANCE",), service_date),
+                ("PA_COIN_CAP_EXCEEDED",),
+            )
+        )
 
     for code in normalized_codes:
         spec = CARC_RULE_MAP.get(code)
         if spec is None:
-            findings.append(CarcFinding(f"CARC_UNMAPPED_{code}", code, "POTENTIAL_AUDIT", f"Unmapped CARC code {code}", f"CARC code {code} is not in the active static mapping table.", RULES_VERSION, _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date), ("UNMAPPED_CARC",)))
+            findings.append(
+                CarcFinding(
+                    f"CARC_UNMAPPED_{code}",
+                    code,
+                    "POTENTIAL_AUDIT",
+                    f"Unmapped CARC code {code}",
+                    f"CARC code {code} is not in the active static mapping table.",
+                    RULES_VERSION,
+                    _resolve_citations_compat(("FED-ERISA-EOB-NOTICE",), service_date),
+                    ("UNMAPPED_CARC",),
+                )
+            )
             continue
         extra_cites = list(spec.citation_ids)
         extra_flags = [f"CARC_{code}", spec.category]
         if NSA_BALANCE_BILL_RE.search(text):
-            extra_cites.extend(("FED-NSA-EMERGENCY-OON", "FED-NSA-IDR", "NSA_149_130", "NSA_149_410_420"))
+            extra_cites.extend(
+                (
+                    "FED-NSA-EMERGENCY-OON",
+                    "FED-NSA-IDR",
+                    "NSA_149_130",
+                    "NSA_149_410_420",
+                )
+            )
             extra_flags.append("NSA_BALANCE_BILL_SIGNAL")
-        if re.search(r"\b(?:sb\s*1071|outpatient coinsurance|coinsurance cap)\b", text, re.IGNORECASE):
+        if re.search(
+            r"\b(?:sb\s*1071|outpatient coinsurance|coinsurance cap)\b",
+            text,
+            re.IGNORECASE,
+        ):
             extra_cites.append("PA-SB1071-COINSURANCE")
             extra_flags.append("PA_SB1071_SIGNAL")
         if re.search(r"\b(?:act\s*252|disclosure|balance bill)\b", text, re.IGNORECASE):
             extra_cites.append("PA-ACT252-DISCLOSURE")
             extra_flags.append("PA_ACT_252_SIGNAL")
         if COLLECTIONS_RE.search(text):
-            extra_cites.extend(("FDCPA_REG_F_1006", "PA-FCEUA", "PA-SOL-5525", "PA_FCEUA_73_PS_2270", "PA_SOL_42_PACS_5525"))
+            extra_cites.extend(
+                (
+                    "FDCPA_REG_F_1006",
+                    "PA-FCEUA",
+                    "PA-SOL-5525",
+                    "PA_FCEUA_73_PS_2270",
+                    "PA_SOL_42_PACS_5525",
+                )
+            )
             extra_flags.append("COLLECTIONS_SIGNAL")
         if FDCPA_REG_F_RE.search(text):
             extra_cites.extend(("FDCPA_REG_F_1006", "PA_FCEUA_73_PS_2270"))
             extra_flags.append("FDCPA_REG_F_SIGNAL")
-        if re.search(r"\b(?:statute of limitations|time[- ]barred|four[- ]year|4[- ]year|5525)\b", text, re.IGNORECASE):
-            extra_cites.extend(("PA-SOL-5525", "PA_SOL_42_PACS_5525", "FDCPA_REG_F_1006"))
+        if re.search(
+            r"\b(?:statute of limitations|time[- ]barred|four[- ]year|4[- ]year|5525)\b",
+            text,
+            re.IGNORECASE,
+        ):
+            extra_cites.extend(
+                ("PA-SOL-5525", "PA_SOL_42_PACS_5525", "FDCPA_REG_F_1006")
+            )
             extra_flags.append("TIME_BARRED_DEBT_SIGNAL")
         if PRICE_TRANSPARENCY_RE.search(text):
             extra_cites.extend(("ACA_TRANSPARENCY_147_210", "HOSPITAL_PRICE_180"))
@@ -972,9 +1325,22 @@ def evaluate_carc_rules(
         seen = set()
         for cid in extra_cites:
             if cid not in seen:
-                seen.add(cid); dedup.append(cid)
-        findings.append(CarcFinding(f"CARC_{code}_{spec.category}", code, spec.default_severity, spec.summary, text or spec.summary, RULES_VERSION, _resolve_citations_compat(dedup, service_date), tuple(dict.fromkeys(extra_flags))))
+                seen.add(cid)
+                dedup.append(cid)
+        findings.append(
+            CarcFinding(
+                f"CARC_{code}_{spec.category}",
+                code,
+                spec.default_severity,
+                spec.summary,
+                text or spec.summary,
+                RULES_VERSION,
+                _resolve_citations_compat(dedup, service_date),
+                tuple(dict.fromkeys(extra_flags)),
+            )
+        )
     return findings
+
 
 # ---------------------------------------------------------------------------
 # v2 rationale / service-date helpers.
@@ -1006,95 +1372,161 @@ class _CarcAuthority:
 
 _CARC_AUTHORITIES: tuple[_CarcAuthority, ...] = (
     _CarcAuthority(
-        citation_id='NSA_149_120',
-        jurisdiction='FEDERAL',
-        code_cite='45 CFR § 149.120',
+        citation_id="NSA_149_120",
+        jurisdiction="FEDERAL",
+        code_cite="45 CFR § 149.120",
         effective_date=date(2022, 1, 1),
         deletion_date=None,
-        patient_remedy='Verify in-network cost-sharing calculation and separate written notice-and-consent.',
-        trigger_flags=('nsa_balance_billing', 'BALANCE_BILL_SIGNAL', 'CARC_45')
+        patient_remedy="Verify in-network cost-sharing calculation and separate written notice-and-consent.",
+        trigger_flags=("nsa_balance_billing", "BALANCE_BILL_SIGNAL", "CARC_45"),
     ),
     _CarcAuthority(
-        citation_id='NSA_149_130',
-        jurisdiction='FEDERAL',
-        code_cite='45 CFR § 149.130',
+        citation_id="NSA_149_130",
+        jurisdiction="FEDERAL",
+        code_cite="45 CFR § 149.130",
         effective_date=date(2022, 1, 1),
         deletion_date=None,
-        patient_remedy='Challenge air ambulance balance billing and verify qualifying payment amount rules.',
-        trigger_flags=('nsa_air_ambulance', 'BALANCE_BILL_SIGNAL')
+        patient_remedy="Challenge air ambulance balance billing and verify qualifying payment amount rules.",
+        trigger_flags=("nsa_air_ambulance", "BALANCE_BILL_SIGNAL"),
     ),
     _CarcAuthority(
-        citation_id='FDCPA_REG_F_1006_34',
-        jurisdiction='FEDERAL',
-        code_cite='12 CFR § 1006.34',
+        citation_id="FDCPA_REG_F_1006_34",
+        jurisdiction="FEDERAL",
+        code_cite="12 CFR § 1006.34",
         effective_date=date(2021, 11, 30),
         deletion_date=None,
-        patient_remedy='Request debt validation notice and consistent itemization date details from collector.',
-        trigger_flags=('fdcpa_collection', 'COLLECTIONS_SIGNAL', 'CARC_16', 'CARC_23')
+        patient_remedy="Request debt validation notice and consistent itemization date details from collector.",
+        trigger_flags=("fdcpa_collection", "COLLECTIONS_SIGNAL", "CARC_16", "CARC_23"),
     ),
     _CarcAuthority(
-        citation_id='PA_ACT_252_DISCLOSURE',
-        jurisdiction='PA',
-        code_cite='PA Act 252 (2023)',
+        citation_id="PA_ACT_252_DISCLOSURE",
+        jurisdiction="PA",
+        code_cite="PA Act 252 (2023)",
         effective_date=date(2024, 1, 1),
         deletion_date=None,
-        patient_remedy='Check required provider billing disclosures and file a PA Insurance Department review if violated.',
-        trigger_flags=('pa_disclosure_deficiency', 'BALANCE_BILL_SIGNAL')
+        patient_remedy="Check required provider billing disclosures and file a PA Insurance Department review if violated.",
+        trigger_flags=("pa_disclosure_deficiency", "BALANCE_BILL_SIGNAL"),
     ),
     _CarcAuthority(
-        citation_id='PA_SB_1071_OUTPATIENT_CAP',
-        jurisdiction='PA',
-        code_cite='PA SB 1071',
+        citation_id="PA_SB_1071_OUTPATIENT_CAP",
+        jurisdiction="PA",
+        code_cite="PA SB 1071",
         effective_date=date(2025, 1, 1),
         deletion_date=None,
-        patient_remedy='Audit outpatient coinsurance against statutory cap and appeal excess patient responsibility.',
-        trigger_flags=('pa_outpatient_coinsurance_cap', 'PA_SB1071_SIGNAL', 'CARC_2', 'OUTPATIENT_COST_SHARE')
+        patient_remedy="Audit outpatient coinsurance against statutory cap and appeal excess patient responsibility.",
+        trigger_flags=(
+            "pa_outpatient_coinsurance_cap",
+            "PA_SB1071_SIGNAL",
+            "CARC_2",
+            "OUTPATIENT_COST_SHARE",
+        ),
     ),
     _CarcAuthority(
-        citation_id='PA_FCEUA_73_PS_2270_4',
-        jurisdiction='PA',
-        code_cite='73 P.S. § 2270.4',
+        citation_id="PA_FCEUA_73_PS_2270_4",
+        jurisdiction="PA",
+        code_cite="73 P.S. § 2270.4",
         effective_date=date(2000, 1, 1),
         deletion_date=None,
-        patient_remedy='Document deceptive or unverified collection practices under PA FCEUA and UTPCPL.',
-        trigger_flags=('improper_collection', 'active_dispute', 'COLLECTIONS_SIGNAL', 'SOL_CHECK_REQUIRED')
+        patient_remedy="Document deceptive or unverified collection practices under PA FCEUA and UTPCPL.",
+        trigger_flags=(
+            "improper_collection",
+            "active_dispute",
+            "COLLECTIONS_SIGNAL",
+            "SOL_CHECK_REQUIRED",
+        ),
     ),
     _CarcAuthority(
-        citation_id='PA_SOL_42_PACS_5525_A',
-        jurisdiction='PA',
-        code_cite='42 Pa.C.S. § 5525(a)',
+        citation_id="PA_SOL_42_PACS_5525_A",
+        jurisdiction="PA",
+        code_cite="42 Pa.C.S. § 5525(a)",
         effective_date=date(1978, 1, 1),
         deletion_date=None,
-        patient_remedy='Check whether claim or collection action falls outside the 4-year Pennsylvania limitation period.',
-        trigger_flags=('time_barred_debt', 'SOL_CHECK_REQUIRED', 'COLLECTIONS_SIGNAL')
+        patient_remedy="Check whether claim or collection action falls outside the 4-year Pennsylvania limitation period.",
+        trigger_flags=("time_barred_debt", "SOL_CHECK_REQUIRED", "COLLECTIONS_SIGNAL"),
     ),
     _CarcAuthority(
-        citation_id='IRC_501R_FAP',
-        jurisdiction='FEDERAL',
-        code_cite='26 U.S.C. § 501(r)',
+        citation_id="IRC_501R_FAP",
+        jurisdiction="FEDERAL",
+        code_cite="26 U.S.C. § 501(r)",
         effective_date=date(2015, 12, 29),
         deletion_date=None,
-        patient_remedy='Request nonprofit hospital financial assistance policy (FAP) screening before extraordinary collection.',
-        trigger_flags=('HOSPITAL_FAP_SIGNAL', 'COLLECTIONS_SIGNAL')
+        patient_remedy="Request nonprofit hospital financial assistance policy (FAP) screening before extraordinary collection.",
+        trigger_flags=("HOSPITAL_FAP_SIGNAL", "COLLECTIONS_SIGNAL"),
     ),
 )
 
 _CARC_RULE_SPECS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
-    '2': ('CARC_2_PATIENT_COST_SHARE', 'CRITICAL_OVERCHARGE', 'Patient coinsurance cost-share requires statutory cap audit', ('CARC_2', 'OUTPATIENT_COST_SHARE')),
-    '16': ('CARC_16_ADMIN_DENIAL', 'POTENTIAL_AUDIT', 'Claim/service lacks information or carries collection validation trigger', ('CARC_16',)),
-    '23': ('CARC_23_PRIOR_PAYER_IMPACT', 'POTENTIAL_AUDIT', 'Prior payer adjudication impact requires balance and validation review', ('CARC_23',)),
-    '45': ('CARC_45_FEE_SCHEDULE_ADJUSTMENT', 'POTENTIAL_AUDIT', 'Charge exceeds fee schedule or maximum allowable; verify FMV and NSA protections', ('CARC_45', 'FMV_CHECK_REQUIRED')),
-    '97': ('CARC_97_BUNDLING_EDIT', 'CRITICAL_OVERCHARGE', 'Benefit included in payment for another service; verify NCCI PTP edit', ('CARC_97', 'NCCI_CHECK_REQUIRED')),
+    "2": (
+        "CARC_2_PATIENT_COST_SHARE",
+        "CRITICAL_OVERCHARGE",
+        "Patient coinsurance cost-share requires statutory cap audit",
+        ("CARC_2", "OUTPATIENT_COST_SHARE"),
+    ),
+    "16": (
+        "CARC_16_ADMIN_DENIAL",
+        "POTENTIAL_AUDIT",
+        "Claim/service lacks information or carries collection validation trigger",
+        ("CARC_16",),
+    ),
+    "23": (
+        "CARC_23_PRIOR_PAYER_IMPACT",
+        "POTENTIAL_AUDIT",
+        "Prior payer adjudication impact requires balance and validation review",
+        ("CARC_23",),
+    ),
+    "45": (
+        "CARC_45_FEE_SCHEDULE_ADJUSTMENT",
+        "POTENTIAL_AUDIT",
+        "Charge exceeds fee schedule or maximum allowable; verify FMV and NSA protections",
+        ("CARC_45", "FMV_CHECK_REQUIRED"),
+    ),
+    "97": (
+        "CARC_97_BUNDLING_EDIT",
+        "CRITICAL_OVERCHARGE",
+        "Benefit included in payment for another service; verify NCCI PTP edit",
+        ("CARC_97", "NCCI_CHECK_REQUIRED"),
+    ),
 }
 
 _RATIONALE_SIGNAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ('BALANCE_BILL_SIGNAL', re.compile('\\b(?:out[- ]of[- ]network|balance bill(?:ing)?|non[- ]participating)\\b', re.IGNORECASE)),
-    ('NSA_AIR_AMBULANCE', re.compile('\\bair ambulance\\b', re.IGNORECASE)),
-    ('COLLECTIONS_SIGNAL', re.compile('\\b(?:collection(?:s| agency)?|third[- ]party collector|validation notice)\\b', re.IGNORECASE)),
-    ('PA_DISCLOSURE_SIGNAL', re.compile('\\b(?:act 252|provider disclosure|surprise billing notice)\\b', re.IGNORECASE)),
-    ('PA_SB1071_SIGNAL', re.compile('\\b(?:sb 1071|outpatient coinsurance|coinsurance cap)\\b', re.IGNORECASE)),
-    ('HOSPITAL_FAP_SIGNAL', re.compile('\\b(?:financial assistance|charity care|501\\(r\\))\\b', re.IGNORECASE)),
-    ('SOL_CHECK_REQUIRED', re.compile('\\b(?:time[- ]barred|statute of limitations)\\b', re.IGNORECASE)),
+    (
+        "BALANCE_BILL_SIGNAL",
+        re.compile(
+            "\\b(?:out[- ]of[- ]network|balance bill(?:ing)?|non[- ]participating)\\b",
+            re.IGNORECASE,
+        ),
+    ),
+    ("NSA_AIR_AMBULANCE", re.compile("\\bair ambulance\\b", re.IGNORECASE)),
+    (
+        "COLLECTIONS_SIGNAL",
+        re.compile(
+            "\\b(?:collection(?:s| agency)?|third[- ]party collector|validation notice)\\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "PA_DISCLOSURE_SIGNAL",
+        re.compile(
+            "\\b(?:act 252|provider disclosure|surprise billing notice)\\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "PA_SB1071_SIGNAL",
+        re.compile(
+            "\\b(?:sb 1071|outpatient coinsurance|coinsurance cap)\\b", re.IGNORECASE
+        ),
+    ),
+    (
+        "HOSPITAL_FAP_SIGNAL",
+        re.compile(
+            "\\b(?:financial assistance|charity care|501\\(r\\))\\b", re.IGNORECASE
+        ),
+    ),
+    (
+        "SOL_CHECK_REQUIRED",
+        re.compile("\\b(?:time[- ]barred|statute of limitations)\\b", re.IGNORECASE),
+    ),
 )
 
 

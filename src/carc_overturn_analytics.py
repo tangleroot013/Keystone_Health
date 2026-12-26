@@ -99,7 +99,7 @@ class IssuerRemittanceSummary:
     @property
     def vague_share(self) -> Decimal:
         if self.total_remittances == 0:
-            return Decimal("0")
+            return Decimal(0)
         return Decimal(self.strategic_carc_count) / Decimal(self.total_remittances)
 
     def strategic_carc_share(
@@ -116,7 +116,7 @@ class IssuerRemittanceSummary:
             else self.appealed_count
         )
         if denominator == 0:
-            return Decimal("0")
+            return Decimal(0)
         return Decimal(self.overturned_count) / Decimal(denominator)
 
 
@@ -184,20 +184,20 @@ def compute_pearson_correlation(
     y_vals = [_to_decimal(value) for value in ys]
     n = Decimal(len(x_vals))
 
-    mean_x = sum(x_vals, Decimal("0")) / n
-    mean_y = sum(y_vals, Decimal("0")) / n
+    mean_x = sum(x_vals, Decimal(0)) / n
+    mean_y = sum(y_vals, Decimal(0)) / n
 
     cov = sum(
         ((x - mean_x) * (y - mean_y) for x, y in zip(x_vals, y_vals)),
-        Decimal("0"),
+        Decimal(0),
     )
-    var_x = sum(((x - mean_x) ** 2 for x in x_vals), Decimal("0"))
-    var_y = sum(((y - mean_y) ** 2 for y in y_vals), Decimal("0"))
+    var_x = sum(((x - mean_x) ** 2 for x in x_vals), Decimal(0))
+    var_y = sum(((y - mean_y) ** 2 for y in y_vals), Decimal(0))
 
-    if var_x <= Decimal("0") or var_y <= Decimal("0"):
+    if var_x <= Decimal(0) or var_y <= Decimal(0):
         return None
     denominator = _to_decimal(math.sqrt(float(var_x * var_y)))
-    if denominator == Decimal("0"):
+    if denominator == Decimal(0):
         return None
     return cov / denominator
 
@@ -224,14 +224,13 @@ def compare_high_vs_low_vague_share(
     low_group = [s for s in summaries if s.vague_share < threshold]
 
     high_mean = (
-        sum((s.overturn_rate for s in high_group), Decimal("0"))
+        sum((s.overturn_rate for s in high_group), Decimal(0))
         / Decimal(len(high_group))
         if high_group
         else None
     )
     low_mean = (
-        sum((s.overturn_rate for s in low_group), Decimal("0"))
-        / Decimal(len(low_group))
+        sum((s.overturn_rate for s in low_group), Decimal(0)) / Decimal(len(low_group))
         if low_group
         else None
     )
@@ -273,7 +272,7 @@ class OverturnSlice:
     @property
     def overturn_rate(self) -> Decimal:
         if self.appealed_count == 0:
-            return Decimal("0")
+            return Decimal(0)
         return Decimal(self.overturned_count) / Decimal(self.appealed_count)
 
     @property
@@ -349,8 +348,7 @@ def stratify_overturn_rates(
         pooled_overturned += overturned
 
     slices = {
-        key: OverturnSlice(key, counts[0], counts[1])
-        for key, counts in grouped.items()
+        key: OverturnSlice(key, counts[0], counts[1]) for key, counts in grouped.items()
     }
     return StratifiedOverturnResult(
         pooled=OverturnSlice(("__pooled__",), pooled_appealed, pooled_overturned),

@@ -14,13 +14,13 @@ extracts and update those two lists to match your actual headers before
 relying on this in production — it has only been exercised against synthetic
 fixtures, not real PID/carrier filings.
 """
+
 import csv
 import json
 import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, Optional
 
 
 class CarrierIngestionError(Exception):
@@ -39,7 +39,9 @@ COUNTY_TERMINATIONS_FILE = DATA_DIR / "county-termination-rates.csv"
 
 CARRIER_ANOMALY_FILE = DATA_DIR / "private" / "carrier_anomalies_2026.csv"
 CARRIER_AGGREGATE_FILE = DATA_DIR / "private" / "carrier_aggregates_2026.csv"
-TERMINATION_AGGREGATE_FILE = DATA_DIR / "private" / "county_termination_aggregates_2026.csv"
+TERMINATION_AGGREGATE_FILE = (
+    DATA_DIR / "private" / "county_termination_aggregates_2026.csv"
+)
 
 # Best-guess schema — verify against real files (see module docstring).
 REQUIRED_CARRIER_COLS = ["carrier_name", "approved_rate_change", "rating_area"]
@@ -47,7 +49,7 @@ OPTIONAL_WEIGHT_COLS = ["covered_lives", "member_count", "enrolled_count", "weig
 REQUIRED_TERMINATION_COLS = ["county", "termination_count"]
 
 
-def load_crosswalk() -> Dict[str, Dict[str, str]]:
+def load_crosswalk() -> dict[str, dict[str, str]]:
     """Loads crosswalk JSON into a case-insensitive lookup keyed by lowercase county name."""
     if not CROSSWALK_FILE.exists():
         raise CarrierSchemaError(f"Crosswalk file not found: {CROSSWALK_FILE}")
@@ -70,7 +72,7 @@ def load_crosswalk() -> Dict[str, Dict[str, str]]:
     return county_map
 
 
-def sanitize_numeric(value: str) -> Optional[float]:
+def sanitize_numeric(value: str) -> float | None:
     """Strips currency, percent, and comma formatting; returns float or None.
     Negative values are preserved (a carrier rate *decrease* is legitimate)."""
     if not value:
@@ -82,7 +84,7 @@ def sanitize_numeric(value: str) -> Optional[float]:
         return None
 
 
-def ingest_carrier_rates(county_map: Dict[str, Dict]) -> Dict:
+def ingest_carrier_rates(county_map: dict[str, dict]) -> dict:
     """Ingests carrier rate filings, weights rate changes, and outputs aggregates.
     Rating areas are validated against the crosswalk's actual area set — a
     carrier row declaring an area that doesn't exist in the crosswalk (typo,
@@ -95,7 +97,9 @@ def ingest_carrier_rates(county_map: Dict[str, Dict]) -> Dict:
     anomalies = []
     # rating_area -> carrier_name -> accumulators
     area_carrier_stats = defaultdict(
-        lambda: defaultdict(lambda: {"weighted_rate_sum": 0.0, "total_weight": 0.0, "records": 0})
+        lambda: defaultdict(
+            lambda: {"weighted_rate_sum": 0.0, "total_weight": 0.0, "records": 0}
+        )
     )
 
     with open(CARRIER_RATES_FILE, "r", encoding="utf-8-sig") as f:
@@ -106,13 +110,17 @@ def ingest_carrier_rates(county_map: Dict[str, Dict]) -> Dict:
         headers = [h.strip().lower() for h in reader.fieldnames]
         missing = set(REQUIRED_CARRIER_COLS) - set(headers)
         if missing:
-            raise CarrierSchemaError(f"Carrier rates missing required columns: {missing}")
+            raise CarrierSchemaError(
+                f"Carrier rates missing required columns: {missing}"
+            )
 
         weight_col = next((col for col in OPTIONAL_WEIGHT_COLS if col in headers), None)
 
         for row in reader:
             normalized = {
-                k.strip().lower(): (v or "").strip() for k, v in row.items() if k is not None
+                k.strip().lower(): (v or "").strip()
+                for k, v in row.items()
+                if k is not None
             }
             carrier = normalized.get("carrier_name", "")
             area_key = normalized.get("rating_area", "").strip()
@@ -153,10 +161,12 @@ def ingest_carrier_rates(county_map: Dict[str, Dict]) -> Dict:
     return {"stats": area_carrier_stats, "anomalies": anomalies}
 
 
-def ingest_county_terminations(county_map: Dict[str, Dict]) -> Dict:
+def ingest_county_terminations(county_map: dict[str, dict]) -> dict:
     """Ingests county termination counts and aggregates total terminations by rating area."""
     if not COUNTY_TERMINATIONS_FILE.exists():
-        raise CarrierSchemaError(f"County terminations file missing: {COUNTY_TERMINATIONS_FILE}")
+        raise CarrierSchemaError(
+            f"County terminations file missing: {COUNTY_TERMINATIONS_FILE}"
+        )
 
     anomalies = []
     area_term_stats = defaultdict(
@@ -166,16 +176,22 @@ def ingest_county_terminations(county_map: Dict[str, Dict]) -> Dict:
     with open(COUNTY_TERMINATIONS_FILE, "r", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
-            raise CarrierSchemaError("County terminations CSV is empty or missing headers.")
+            raise CarrierSchemaError(
+                "County terminations CSV is empty or missing headers."
+            )
 
         headers = [h.strip().lower() for h in reader.fieldnames]
         missing = set(REQUIRED_TERMINATION_COLS) - set(headers)
         if missing:
-            raise CarrierSchemaError(f"County terminations missing required columns: {missing}")
+            raise CarrierSchemaError(
+                f"County terminations missing required columns: {missing}"
+            )
 
         for row in reader:
             normalized = {
-                k.strip().lower(): (v or "").strip() for k, v in row.items() if k is not None
+                k.strip().lower(): (v or "").strip()
+                for k, v in row.items()
+                if k is not None
             }
             raw_county = normalized.get("county", "")
             lookup_key = raw_county.lower()
@@ -215,7 +231,7 @@ def ingest_county_terminations(county_map: Dict[str, Dict]) -> Dict:
     return {"stats": area_term_stats, "anomalies": anomalies}
 
 
-def run_carrier_ingestion() -> Dict:
+def run_carrier_ingestion() -> dict:
     """Runs the full ingestion pipeline. Raises CarrierSchemaError on missing
     files or bad headers; never calls sys.exit — safe to import and call."""
     county_map = load_crosswalk()
@@ -235,7 +251,13 @@ def run_carrier_ingestion() -> Dict:
 
     CARRIER_AGGREGATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(CARRIER_AGGREGATE_FILE, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["rating_area", "carrier_name", "records", "total_weight", "weighted_avg_rate_change"]
+        fieldnames = [
+            "rating_area",
+            "carrier_name",
+            "records",
+            "total_weight",
+            "weighted_avg_rate_change",
+        ]
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
 
@@ -243,7 +265,11 @@ def run_carrier_ingestion() -> Dict:
         for area_id in sorted(carrier_stats.keys()):
             for carrier in sorted(carrier_stats[area_id].keys()):
                 st = carrier_stats[area_id][carrier]
-                w_avg = st["weighted_rate_sum"] / st["total_weight"] if st["total_weight"] > 0 else 0.0
+                w_avg = (
+                    st["weighted_rate_sum"] / st["total_weight"]
+                    if st["total_weight"] > 0
+                    else 0.0
+                )
                 writer.writerow(
                     {
                         "rating_area": area_id,
@@ -256,7 +282,13 @@ def run_carrier_ingestion() -> Dict:
 
     TERMINATION_AGGREGATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(TERMINATION_AGGREGATE_FILE, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["rating_area", "counties_reporting", "total_terminations", "total_enrollees", "termination_rate_pct"]
+        fieldnames = [
+            "rating_area",
+            "counties_reporting",
+            "total_terminations",
+            "total_enrollees",
+            "termination_rate_pct",
+        ]
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
 
@@ -298,7 +330,9 @@ def main():
     print(f"Total Anomalies Logged            : {summary['anomalies_count']}")
 
     if summary["anomalies_count"] > 0:
-        print(f"\n[WARNING] Ingestion completed with anomalies logged to {CARRIER_ANOMALY_FILE}")
+        print(
+            f"\n[WARNING] Ingestion completed with anomalies logged to {CARRIER_ANOMALY_FILE}"
+        )
         sys.exit(1)
     print("\n[PASSED] All carrier filings and termination telemetry ingested cleanly.")
     sys.exit(0)

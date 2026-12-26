@@ -102,7 +102,9 @@ class AuditRecordEnvelopeTests(unittest.TestCase):
         parsed = json.loads(lines[0])
         self.assertEqual(self.record, parsed)
         self.assertEqual(
-            json.dumps(parsed, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+            json.dumps(
+                parsed, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ),
             lines[0],
         )
 

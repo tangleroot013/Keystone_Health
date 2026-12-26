@@ -10,7 +10,6 @@ from typing import Any
 
 from .models import ZERO, to_decimal
 
-
 REF_DIR = Path(__file__).resolve().parents[2] / "data" / "reference"
 
 

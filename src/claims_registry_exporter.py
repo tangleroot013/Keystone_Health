@@ -22,7 +22,7 @@ import os
 import shutil
 import tempfile
 import zipfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -89,9 +89,7 @@ def save_atomic_export(scratch_path: str | Path, final_path: str | Path) -> None
         os.umask(old_mask)
 
 
-def write_atomic_bytes(
-    data: bytes, final_path: Path, scratch_dir: Path
-) -> None:
+def write_atomic_bytes(data: bytes, final_path: Path, scratch_dir: Path) -> None:
     """Write bytes to scratch_dir then atomically replace final_path."""
     old_mask = os.umask(0o077)
     scratch_file: Path | None = None
@@ -128,10 +126,15 @@ def _jcs_normalize(value: Any) -> Any:
             return int(value)
         return value
     if isinstance(value, Mapping):
-        return {str(k): _jcs_normalize(v) for k, v in sorted(value.items(), key=lambda item: str(item[0]))}
+        return {
+            str(k): _jcs_normalize(v)
+            for k, v in sorted(value.items(), key=lambda item: str(item[0]))
+        }
     if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
         return [_jcs_normalize(item) for item in value]
-    raise TypeError(f"Unsupported type for RFC 8785 JSON serialization: {type(value).__name__}")
+    raise TypeError(
+        f"Unsupported type for RFC 8785 JSON serialization: {type(value).__name__}"
+    )
 
 
 def canonicalize_json_bytes(obj: Any) -> bytes:
@@ -160,9 +163,7 @@ def _col_letter(index_zero_based: int) -> str:
     return result
 
 
-def _write_xlsx_stdlib(
-    rows: list[list[Any]], scratch_xlsx: Path
-) -> None:
+def _write_xlsx_stdlib(rows: list[list[Any]], scratch_xlsx: Path) -> None:
     """Write a minimal valid OOXML .xlsx workbook using Python stdlib only."""
     content_types = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -214,7 +215,7 @@ def _write_xlsx_stdlib(
     sheet_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData>{"".join(row_xml_parts)}</sheetData>'
+        f"<sheetData>{''.join(row_xml_parts)}</sheetData>"
         "</worksheet>"
     )
 
@@ -377,8 +378,7 @@ def export_bundle(
     )
 
     manifest_lines = [
-        f"{entry.filename}  {entry.sha256}  {entry.size_bytes}"
-        for entry in entries
+        f"{entry.filename}  {entry.sha256}  {entry.size_bytes}" for entry in entries
     ]
     manifest_bytes = ("\n".join(manifest_lines) + "\n").encode("utf-8")
     manifest_path = export_dir / "MANIFEST.sha256"

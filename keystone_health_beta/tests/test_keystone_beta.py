@@ -8,10 +8,10 @@ from pathlib import Path
 
 from keystone_beta.auditor import KeystoneForensicAuditor
 from keystone_beta.cli import main as cli_main
+from keystone_beta.deadlines import evaluate_claim_deadlines
+from keystone_beta.ingest import load_claims_batch
 from keystone_beta.ncci import NCCIPTPChecker, NCCIPTPPair
 from keystone_beta.scrubber import PIIScrubber
-from keystone_beta.deadlines import evaluate_claim_deadlines, export_deadlines_summary
-from keystone_beta.ingest import load_claims_batch
 from keystone_beta.tui import (
     filter_records_by_risk,
     format_finding_detail_lines,
@@ -128,30 +128,36 @@ def test_cli_init_audit_ncci_and_html_report(tmp_path: Path) -> None:
     html_file = tmp_path / "out" / "executive_summary.html"
 
     assert cli_main(["init", "--data-dir", str(data_dir)]) == 0
-    assert cli_main(
-        [
-            "audit",
-            "--claims",
-            str(data_dir / "sample_claims.json"),
-            "--rates",
-            str(data_dir / "mpfs_rates.json"),
-            "--ncci",
-            str(data_dir / "ncci_ptp.json"),
-            "--ledger",
-            str(ledger_file),
-            "--as-of",
-            "2026-12-01",
-        ]
-    ) == 0
-    assert cli_main(
-        [
-            "report",
-            "--ledger",
-            str(ledger_file),
-            "--output",
-            str(html_file),
-        ]
-    ) == 0
+    assert (
+        cli_main(
+            [
+                "audit",
+                "--claims",
+                str(data_dir / "sample_claims.json"),
+                "--rates",
+                str(data_dir / "mpfs_rates.json"),
+                "--ncci",
+                str(data_dir / "ncci_ptp.json"),
+                "--ledger",
+                str(ledger_file),
+                "--as-of",
+                "2026-12-01",
+            ]
+        )
+        == 0
+    )
+    assert (
+        cli_main(
+            [
+                "report",
+                "--ledger",
+                str(ledger_file),
+                "--output",
+                str(html_file),
+            ]
+        )
+        == 0
+    )
 
     lines = ledger_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 2
@@ -200,7 +206,9 @@ def test_tui_ledger_filtering_and_formatting(tmp_path: Path) -> None:
     assert len(loaded) == 2
     assert len(filter_records_by_risk(loaded, "ALL")) == 2
     assert [r["claim_id"] for r in filter_records_by_risk(loaded, "RED")] == ["CLM-R1"]
-    assert [r["claim_id"] for r in filter_records_by_risk(loaded, "GREEN")] == ["CLM-G1"]
+    assert [r["claim_id"] for r in filter_records_by_risk(loaded, "GREEN")] == [
+        "CLM-G1"
+    ]
 
     summary = format_finding_summary(loaded[0])
     assert "CLM-R1" in summary and "RED" in summary
@@ -236,8 +244,38 @@ def test_batch_csv_ingestion_and_deadlines_export(tmp_path: Path) -> None:
 
     json_out = tmp_path / "deadlines.json"
     csv_out = tmp_path / "deadlines.csv"
-    assert cli_main(["deadlines", "--claims", str(csv_path), "--output", str(json_out), "--as-of", "2026-12-01", "--format", "json"]) == 0
-    assert cli_main(["deadlines", "--claims", str(csv_path), "--output", str(csv_out), "--as-of", "2026-12-01", "--format", "csv"]) == 0
+    assert (
+        cli_main(
+            [
+                "deadlines",
+                "--claims",
+                str(csv_path),
+                "--output",
+                str(json_out),
+                "--as-of",
+                "2026-12-01",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    assert (
+        cli_main(
+            [
+                "deadlines",
+                "--claims",
+                str(csv_path),
+                "--output",
+                str(csv_out),
+                "--as-of",
+                "2026-12-01",
+                "--format",
+                "csv",
+            ]
+        )
+        == 0
+    )
 
     exported_json = json.loads(json_out.read_text(encoding="utf-8"))
     assert exported_json["count"] == 2

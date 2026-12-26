@@ -41,7 +41,15 @@ RAW_PII = [
 def _run_cli() -> str:
     env = dict(os.environ, KEYSTONE_PII_HMAC_KEY=KEY, KEYSTONE_PII_HMAC_SALT=SALT)
     proc = subprocess.run(
-        [sys.executable, "-m", "src.audit_report_cli", "-i", str(FIXTURES), "--format", "markdown"],
+        [
+            sys.executable,
+            "-m",
+            "src.audit_report_cli",
+            "-i",
+            str(FIXTURES),
+            "--format",
+            "markdown",
+        ],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -64,7 +72,7 @@ class ClaimFixtureEndToEndTests(unittest.TestCase):
             if line.startswith("## Claim "):
                 if current is not None:
                     cls.sections[current] = "\n".join(buffer)
-                current = line[len("## Claim "):].strip()
+                current = line[len("## Claim ") :].strip()
                 buffer = []
             elif current is not None:
                 buffer.append(line)
@@ -76,7 +84,9 @@ class ClaimFixtureEndToEndTests(unittest.TestCase):
 
     def test_each_fixture_fires_its_expected_rule(self) -> None:
         for claim_id, rules in EXPECTED_RULES.items():
-            self.assertIn(claim_id, self.sections, f"claim {claim_id} missing from report")
+            self.assertIn(
+                claim_id, self.sections, f"claim {claim_id} missing from report"
+            )
             body = self.sections[claim_id]
             for rule in rules:
                 self.assertIn(rule, body, f"{rule} not reported for {claim_id}")

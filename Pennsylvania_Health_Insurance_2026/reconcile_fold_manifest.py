@@ -12,7 +12,9 @@ import os
 import subprocess
 
 
-def _git_ignored_rel_paths(repo_root: Path, rel_paths: list[str], is_dir: bool) -> set[str]:
+def _git_ignored_rel_paths(
+    repo_root: Path, rel_paths: list[str], is_dir: bool
+) -> set[str]:
     if not rel_paths:
         return set()
     try:
@@ -23,7 +25,9 @@ def _git_ignored_rel_paths(repo_root: Path, rel_paths: list[str], is_dir: bool) 
         )
         if probe.returncode != 0 or probe.stdout.strip() != "true":
             return set()
-        payload = "".join(f"{p.rstrip('/')}{'/' if is_dir else ''}\0" for p in rel_paths)
+        payload = "".join(
+            f"{p.rstrip('/')}{'/' if is_dir else ''}\0" for p in rel_paths
+        )
         proc = subprocess.run(
             ["git", "-C", str(repo_root), "check-ignore", "--stdin", "-z"],
             input=payload,
@@ -47,12 +51,19 @@ import tempfile
 
 SELF_EXCLUDED = {"FOLD_MANIFEST.json", "FOLD_MANIFEST.sha256"}
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 DEFAULT_REPO = Path.home() / "pa_health_repos" / "PA_Health_Folded_2026"
-EXCLUDED_DIRS = {".git", "__pycache__", "node_modules", ".pytest_cache", ".venv", "venv"}
+EXCLUDED_DIRS = {
+    ".git",
+    "__pycache__",
+    "node_modules",
+    ".pytest_cache",
+    ".venv",
+    "venv",
+}
 EXCLUDED_PREFIXES = (
     "sources/keystone_health/sources/",
     "sources/keystone_health/scripts/folded/",
@@ -93,7 +104,9 @@ def walk_repo_files(repo_root: Path) -> dict[str, tuple[str, int]]:
         candidate_dirs: list[tuple[str, str]] = []
         for d in sorted(dirs):
             candidate = f"{rel_root}/{d}" if rel_root else d
-            if d in EXCLUDED_DIRS or any(f"{candidate}/".startswith(p) for p in EXCLUDED_PREFIXES):
+            if d in EXCLUDED_DIRS or any(
+                f"{candidate}/".startswith(p) for p in EXCLUDED_PREFIXES
+            ):
                 continue
             candidate_dirs.append((d, candidate))
 
@@ -130,13 +143,18 @@ def load_manifest(manifest_path: Path) -> tuple[Any, list[dict[str, Any]], str]:
 
     raw = json.loads(manifest_path.read_text(encoding="utf-8"))
     if isinstance(raw, list):
-        entries = [{"path": item} if isinstance(item, str) else dict(item) for item in raw]
+        entries = [
+            {"path": item} if isinstance(item, str) else dict(item) for item in raw
+        ]
         return raw, entries, "__list__"
 
     if isinstance(raw, dict):
         for key in ("files", "entries", "manifest", "items"):
             if isinstance(raw.get(key), list):
-                entries = [{"path": item} if isinstance(item, str) else dict(item) for item in raw[key]]
+                entries = [
+                    {"path": item} if isinstance(item, str) else dict(item)
+                    for item in raw[key]
+                ]
                 return raw, entries, key
         return raw, [], "files"
 
@@ -161,11 +179,25 @@ def atomic_write_json(target: Path, payload: Any) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Deduplicate paths and reconcile FOLD_MANIFEST.json.")
+    parser = argparse.ArgumentParser(
+        description="Deduplicate paths and reconcile FOLD_MANIFEST.json."
+    )
     parser.add_argument("--repo", type=Path, default=DEFAULT_REPO)
-    parser.add_argument("--write", action="store_true", help="Write reconciled FOLD_MANIFEST.json atomically.")
-    parser.add_argument("--prune-duplicates", action="store_true", help="Delete redundant duplicate files on disk.")
-    parser.add_argument("--refresh-sidecar", action="store_true", help="After --write, regenerate FOLD_MANIFEST.sha256 from the new manifest.")
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="Write reconciled FOLD_MANIFEST.json atomically.",
+    )
+    parser.add_argument(
+        "--prune-duplicates",
+        action="store_true",
+        help="Delete redundant duplicate files on disk.",
+    )
+    parser.add_argument(
+        "--refresh-sidecar",
+        action="store_true",
+        help="After --write, regenerate FOLD_MANIFEST.sha256 from the new manifest.",
+    )
     args = parser.parse_args()
 
     repo_root = args.repo.expanduser().resolve()
@@ -208,7 +240,9 @@ def main() -> int:
         if recorded_hash and recorded_hash != actual_hash:
             hash_mismatches.append((rel_path, recorded_hash, actual_hash))
 
-    untracked_in_manifest = sorted(set(disk_inventory.keys()) - set(existing_by_path.keys()))
+    untracked_in_manifest = sorted(
+        set(disk_inventory.keys()) - set(existing_by_path.keys())
+    )
 
     by_hash: dict[str, list[str]] = defaultdict(list)
     for rel_path, (digest, _) in disk_inventory.items():
@@ -254,7 +288,9 @@ def main() -> int:
         print(f"\n[PRUNED] Removed {removed_dups} duplicate files from disk.")
 
     if not args.write:
-        print("\nDry-run complete. Re-run with --write to update FOLD_MANIFEST.json atomically.")
+        print(
+            "\nDry-run complete. Re-run with --write to update FOLD_MANIFEST.json atomically."
+        )
         return 0
 
     reconciled_entries: list[dict[str, Any]] = []
@@ -272,7 +308,7 @@ def main() -> int:
         new_manifest = dict(raw_manifest) if isinstance(raw_manifest, dict) else {}
         new_manifest[container_key] = reconciled_entries
         new_manifest["file_count"] = len(reconciled_entries)
-        new_manifest["reconciled_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        new_manifest["reconciled_at"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     if manifest_path.exists():
         atomic_write_json(repo_root / "FOLD_MANIFEST.json.bak", raw_manifest)
@@ -281,7 +317,9 @@ def main() -> int:
 
     if args.refresh_sidecar:
         sidecar = repo_root / "FOLD_MANIFEST.sha256"
-        sidecar.write_text(sha256_file(manifest_path) + "  FOLD_MANIFEST.json\n", encoding="utf-8")
+        sidecar.write_text(
+            sha256_file(manifest_path) + "  FOLD_MANIFEST.json\n", encoding="utf-8"
+        )
         os.chmod(sidecar, 0o600)
         print(f"[OK] Refreshed {sidecar.name}")
     print(f"\n[OK] Wrote {len(reconciled_entries)} verified entries to {manifest_path}")
@@ -291,15 +329,16 @@ def main() -> int:
 def _write_manifest_stable(path, new):
     """Skip the write when only timestamp-like fields differ."""
     import json
+
     volatile = {"reconciled_at"}
 
     def norm(o):
         if isinstance(o, dict):
-            return {k: norm(v) for k, v in o.items()
-                    if k not in volatile}
+            return {k: norm(v) for k, v in o.items() if k not in volatile}
         if isinstance(o, list):
             return [norm(v) for v in o]
         return o
+
     try:
         with open(path, encoding="utf-8") as fh:
             old = json.load(fh)

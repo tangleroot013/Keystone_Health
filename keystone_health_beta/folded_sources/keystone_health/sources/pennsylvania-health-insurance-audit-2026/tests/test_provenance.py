@@ -2,20 +2,28 @@ import json
 from datetime import date, timedelta
 
 import pytest
-
 from src.provenance import (
-    Claim, ProvenanceLedger, ArtifactValidator,
-    ProvenanceError, UnknownClaimError, StaleClaimError, InvalidLedgerError,
-    extract_claim_ids, scan_text_for_placeholders, seed_from_golden_fixture,
+    ArtifactValidator,
+    Claim,
+    InvalidLedgerError,
+    ProvenanceError,
+    ProvenanceLedger,
+    StaleClaimError,
+    UnknownClaimError,
+    extract_claim_ids,
+    scan_text_for_placeholders,
+    seed_from_golden_fixture,
 )
 
 
 def make_claim(**over):
     base = dict(
-        claim_id="test_claim", value=42,
+        claim_id="test_claim",
+        value=42,
         source_citation="PID Annual Report 2026, p.14",
         source_url="https://test.local/report",
-        last_verified=date(2026, 9, 7), verified_by="test",
+        last_verified=date(2026, 9, 7),
+        verified_by="test",
     )
     base.update(over)
     return Claim(**base)
@@ -29,8 +37,10 @@ class TestDigest:
     def test_field_order_does_not_affect_digest(self):
         c1 = make_claim()
         c2 = Claim(
-            verified_by="test", claim_id="test_claim",
-            source_url="https://test.local/report", value=42,
+            verified_by="test",
+            claim_id="test_claim",
+            source_url="https://test.local/report",
+            value=42,
             last_verified=date(2026, 9, 7),
             source_citation="PID Annual Report 2026, p.14",
         )
@@ -102,18 +112,25 @@ class TestLedger:
 
 class TestStaleness:
     def test_boundary_day_not_stale(self):
-        c = make_claim(staleness_days=90,
-                       last_verified=date.today() - timedelta(days=90))
+        c = make_claim(
+            staleness_days=90, last_verified=date.today() - timedelta(days=90)
+        )
         assert not c.is_stale()
 
     def test_one_day_over_is_stale(self):
-        c = make_claim(staleness_days=90,
-                       last_verified=date.today() - timedelta(days=91))
+        c = make_claim(
+            staleness_days=90, last_verified=date.today() - timedelta(days=91)
+        )
         assert c.is_stale()
 
     def test_require_claims_raises_on_stale(self):
-        ledger = ProvenanceLedger({"s": make_claim(
-            claim_id="s", last_verified=date.today() - timedelta(days=200))})
+        ledger = ProvenanceLedger(
+            {
+                "s": make_claim(
+                    claim_id="s", last_verified=date.today() - timedelta(days=200)
+                )
+            }
+        )
         v = ArtifactValidator(ledger)
         with pytest.raises(StaleClaimError):
             v.require_claims(["s"])
@@ -177,10 +194,13 @@ class TestGoldenSeed:
 
     def test_seed_success(self, tmp_path):
         fp = tmp_path / "golden.json"
-        fp.write_text(json.dumps({
-            "golden": {"x": {"value": 1, "citation": "Some Report (2026)"}}
-        }))
-        ledger = seed_from_golden_fixture(fp, "https://test.local", "test",
-                                          as_of=date(2026, 9, 7))
+        fp.write_text(
+            json.dumps(
+                {"golden": {"x": {"value": 1, "citation": "Some Report (2026)"}}}
+            )
+        )
+        ledger = seed_from_golden_fixture(
+            fp, "https://test.local", "test", as_of=date(2026, 9, 7)
+        )
         assert ledger.get("x").value == 1
         assert ledger.get("x").digest

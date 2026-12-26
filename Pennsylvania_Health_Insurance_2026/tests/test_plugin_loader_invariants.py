@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
-import pytest
+from typing import Any
 
+import pytest
 from src.engine import ConfigValidationError
 from src.plugin_loader import YAMLPluginLoader
 from src.sol_rule import AuditFinding, BaseAuditRule
@@ -14,7 +14,7 @@ class _NoValidatorRule(BaseAuditRule):
     rule_id: str = "NO_VALIDATOR_RULE"
     threshold: int = 5
 
-    def evaluate(self, record: Any) -> Optional[AuditFinding]:
+    def evaluate(self, record: Any) -> AuditFinding | None:
         return None
 
 
@@ -102,4 +102,4 @@ def test_loader_handles_rule_without_validate_invariants_and_valid_overrides() -
 
     assert len(rules) == 1
     assert rules[0].rule_id == "NO_VALIDATOR_RULE"
-    assert getattr(rules[0], "threshold") == 10
+    assert rules[0].threshold == 10

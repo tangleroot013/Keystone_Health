@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from mini_app.keyring import (
     KeyRing,
@@ -16,7 +15,7 @@ from mini_app.keyring import (
     verify_signed_bundle,
 )
 
-NOW = datetime(2026, 3, 1, tzinfo=timezone.utc)
+NOW = datetime(2026, 3, 1, tzinfo=UTC)
 PUB_A = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
 PUB_B = "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"
 
@@ -64,12 +63,17 @@ def _sign(public_key: bytes, message: bytes) -> bytes:
     return hmac.new(public_key, message, hashlib.sha256).digest()
 
 
-def _bundle(kid: str = "ed25519-2026-q1", epoch: int = 4, seq: int = 10, payload=None) -> SignedBundle:
+def _bundle(
+    kid: str = "ed25519-2026-q1", epoch: int = 4, seq: int = 10, payload=None
+) -> SignedBundle:
     payload = payload if payload is not None else {"claims": 3, "status": "audited"}
     message = canonical_payload_bytes(payload)
     key = bytes.fromhex(PUB_A if kid == "ed25519-2026-q1" else PUB_B)
     return SignedBundle(
-        epoch=epoch, seq=seq, kid=kid, payload=payload,
+        epoch=epoch,
+        seq=seq,
+        kid=kid,
+        payload=payload,
         signature_hex=_sign(key, message).hex(),
     )
 
@@ -83,16 +87,26 @@ class KeyRingSchemaTests(unittest.TestCase):
 
     def test_rejects_bad_public_key(self) -> None:
         with self.assertRaises(KeyRingError):
-            _keyring(keys=[{
-                "kid": "bad", "alg": "Ed25519", "public_key_hex": "xyz",
-                "not_before": "2026-01-01T00:00:00Z", "not_after": "2026-02-01T00:00:00Z",
-                "role": "bundle-signer",
-            }])
+            _keyring(
+                keys=[
+                    {
+                        "kid": "bad",
+                        "alg": "Ed25519",
+                        "public_key_hex": "xyz",
+                        "not_before": "2026-01-01T00:00:00Z",
+                        "not_after": "2026-02-01T00:00:00Z",
+                        "role": "bundle-signer",
+                    }
+                ]
+            )
 
     def test_rejects_duplicate_kid(self) -> None:
         entry = {
-            "kid": "dup", "alg": "Ed25519", "public_key_hex": PUB_A,
-            "not_before": "2026-01-01T00:00:00Z", "not_after": "2026-02-01T00:00:00Z",
+            "kid": "dup",
+            "alg": "Ed25519",
+            "public_key_hex": PUB_A,
+            "not_before": "2026-01-01T00:00:00Z",
+            "not_after": "2026-02-01T00:00:00Z",
             "role": "bundle-signer",
         }
         with self.assertRaises(KeyRingError):
@@ -100,11 +114,18 @@ class KeyRingSchemaTests(unittest.TestCase):
 
     def test_rejects_inverted_validity_window(self) -> None:
         with self.assertRaises(KeyRingError):
-            _keyring(keys=[{
-                "kid": "k", "alg": "Ed25519", "public_key_hex": PUB_A,
-                "not_before": "2026-02-01T00:00:00Z", "not_after": "2026-01-01T00:00:00Z",
-                "role": "bundle-signer",
-            }])
+            _keyring(
+                keys=[
+                    {
+                        "kid": "k",
+                        "alg": "Ed25519",
+                        "public_key_hex": PUB_A,
+                        "not_before": "2026-02-01T00:00:00Z",
+                        "not_after": "2026-01-01T00:00:00Z",
+                        "role": "bundle-signer",
+                    }
+                ]
+            )
 
     def test_rejects_naive_timestamp(self) -> None:
         with self.assertRaises(KeyRingError):
@@ -112,11 +133,13 @@ class KeyRingSchemaTests(unittest.TestCase):
 
     def test_active_keys_respect_window_revocation_and_role(self) -> None:
         ring = _keyring()
-        active = ring.active_keys(datetime(2026, 3, 1, tzinfo=timezone.utc))
+        active = ring.active_keys(datetime(2026, 3, 1, tzinfo=UTC))
         self.assertEqual([k.kid for k in active], ["ed25519-2026-q1"])
         # overlap window: both keys valid
-        overlap = ring.active_keys(datetime(2026, 6, 20, tzinfo=timezone.utc))
-        self.assertEqual([k.kid for k in overlap], ["ed25519-2026-q1", "ed25519-2026-q3"])
+        overlap = ring.active_keys(datetime(2026, 6, 20, tzinfo=UTC))
+        self.assertEqual(
+            [k.kid for k in overlap], ["ed25519-2026-q1", "ed25519-2026-q3"]
+        )
         # revoked key never active
         revoked_ring = _keyring(revoked_kids=["ed25519-2026-q1"])
         self.assertEqual(revoked_ring.active_keys(NOW), ())
@@ -132,17 +155,23 @@ class SignedBundlePolicyTests(unittest.TestCase):
         self.assertNotEqual(a, canonical_payload_bytes({"a": 2, "b": 1}))
 
     def test_valid_bundle_verifies(self) -> None:
-        result = verify_signed_bundle(_bundle(), _keyring(), now=NOW, verifier=_test_verifier)
+        result = verify_signed_bundle(
+            _bundle(), _keyring(), now=NOW, verifier=_test_verifier
+        )
         self.assertTrue(result.ok, result.reason)
 
     def test_tampered_payload_fails(self) -> None:
         bundle = _bundle()
         tampered = SignedBundle(
-            epoch=bundle.epoch, seq=bundle.seq, kid=bundle.kid,
+            epoch=bundle.epoch,
+            seq=bundle.seq,
+            kid=bundle.kid,
             payload={"claims": 999, "status": "audited"},
             signature_hex=bundle.signature_hex,
         )
-        result = verify_signed_bundle(tampered, _keyring(), now=NOW, verifier=_test_verifier)
+        result = verify_signed_bundle(
+            tampered, _keyring(), now=NOW, verifier=_test_verifier
+        )
         self.assertFalse(result.ok)
         self.assertIn("signature", result.reason)
 
@@ -153,9 +182,12 @@ class SignedBundlePolicyTests(unittest.TestCase):
         self.assertIn("revoked", result.reason)
 
     def test_expired_key_fails_closed(self) -> None:
-        later = datetime(2026, 8, 1, tzinfo=timezone.utc)
+        later = datetime(2026, 8, 1, tzinfo=UTC)
         result = verify_signed_bundle(
-            _bundle(kid="ed25519-2026-q1"), _keyring(), now=later, verifier=_test_verifier
+            _bundle(kid="ed25519-2026-q1"),
+            _keyring(),
+            now=later,
+            verifier=_test_verifier,
         )
         self.assertFalse(result.ok)
         self.assertIn("not valid", result.reason)
@@ -167,22 +199,36 @@ class SignedBundlePolicyTests(unittest.TestCase):
         self.assertFalse(result.ok)
 
     def test_overlap_window_accepts_next_key(self) -> None:
-        overlap = datetime(2026, 6, 20, tzinfo=timezone.utc)
+        overlap = datetime(2026, 6, 20, tzinfo=UTC)
         result = verify_signed_bundle(
-            _bundle(kid="ed25519-2026-q3"), _keyring(), now=overlap, verifier=_test_verifier
+            _bundle(kid="ed25519-2026-q3"),
+            _keyring(),
+            now=overlap,
+            verifier=_test_verifier,
         )
         self.assertTrue(result.ok, result.reason)
 
     def test_unknown_kid_fails(self) -> None:
         bundle = _bundle()
-        unknown = SignedBundle(bundle.epoch, bundle.seq, "ed25519-unknown", bundle.payload, bundle.signature_hex)
-        result = verify_signed_bundle(unknown, _keyring(), now=NOW, verifier=_test_verifier)
+        unknown = SignedBundle(
+            bundle.epoch,
+            bundle.seq,
+            "ed25519-unknown",
+            bundle.payload,
+            bundle.signature_hex,
+        )
+        result = verify_signed_bundle(
+            unknown, _keyring(), now=NOW, verifier=_test_verifier
+        )
         self.assertFalse(result.ok)
         self.assertIn("unknown", result.reason)
 
     def test_epoch_regression_fails(self) -> None:
         result = verify_signed_bundle(
-            _bundle(epoch=3, seq=99), _keyring(), now=NOW, verifier=_test_verifier,
+            _bundle(epoch=3, seq=99),
+            _keyring(),
+            now=NOW,
+            verifier=_test_verifier,
             last_seen=LastSeen(epoch=4, seq=10),
         )
         self.assertFalse(result.ok)
@@ -190,7 +236,10 @@ class SignedBundlePolicyTests(unittest.TestCase):
 
     def test_replayed_seq_fails(self) -> None:
         result = verify_signed_bundle(
-            _bundle(epoch=4, seq=10), _keyring(), now=NOW, verifier=_test_verifier,
+            _bundle(epoch=4, seq=10),
+            _keyring(),
+            now=NOW,
+            verifier=_test_verifier,
             last_seen=LastSeen(epoch=4, seq=10),
         )
         self.assertFalse(result.ok)
@@ -198,14 +247,25 @@ class SignedBundlePolicyTests(unittest.TestCase):
 
     def test_newer_seq_with_same_epoch_passes(self) -> None:
         result = verify_signed_bundle(
-            _bundle(epoch=4, seq=11), _keyring(), now=NOW, verifier=_test_verifier,
+            _bundle(epoch=4, seq=11),
+            _keyring(),
+            now=NOW,
+            verifier=_test_verifier,
             last_seen=LastSeen(epoch=4, seq=10),
         )
         self.assertTrue(result.ok, result.reason)
 
     def test_malformed_bundle_signature_length_rejected(self) -> None:
         with self.assertRaises(KeyRingError):
-            SignedBundle.from_dict({"epoch": 1, "seq": 1, "kid": "k", "payload": {}, "signature_hex": "abcd"})
+            SignedBundle.from_dict(
+                {
+                    "epoch": 1,
+                    "seq": 1,
+                    "kid": "k",
+                    "payload": {},
+                    "signature_hex": "abcd",
+                }
+            )
 
 
 if __name__ == "__main__":

@@ -16,9 +16,9 @@ Standard library only.  This module is technical tooling, not legal advice.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from collections.abc import Iterable, Sequence
 
 PPDR_THRESHOLD = Decimal("400.00")
 CENT = Decimal("0.01")

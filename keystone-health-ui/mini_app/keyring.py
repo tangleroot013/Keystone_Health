@@ -10,9 +10,9 @@ Kotlin Ed25519BundleVerifier owns that, verified against RFC 8032 vectors).
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Callable, Mapping
+from datetime import UTC, datetime
 
 DOMAIN_PREFIX = b"keystone-bundle-v1:"
 SIGNER_ROLE = "bundle-signer"
@@ -32,7 +32,7 @@ def parse_instant(value: str) -> datetime:
         raise KeyRingError(f"invalid timestamp: {value!r}") from exc
     if parsed.tzinfo is None:
         raise KeyRingError(f"timestamp must carry a timezone: {value!r}")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def _require(mapping: Mapping, key: str, kind: type, where: str):
@@ -54,7 +54,7 @@ class KeyEntry:
     role: str
 
     @classmethod
-    def from_dict(cls, data: Mapping) -> "KeyEntry":
+    def from_dict(cls, data: Mapping) -> KeyEntry:
         if not isinstance(data, Mapping):
             raise KeyRingError("keys[] entries must be objects")
         kid = _require(data, "kid", str, "key")
@@ -71,8 +71,14 @@ class KeyEntry:
             raise KeyRingError(f"key {kid}: public_key_hex must be 64 hex characters")
         if not not_before < not_after:
             raise KeyRingError(f"key {kid}: not_before must be before not_after")
-        return cls(kid=kid, alg=alg, public_key_hex=pub.lower(),
-                   not_before=not_before, not_after=not_after, role=role)
+        return cls(
+            kid=kid,
+            alg=alg,
+            public_key_hex=pub.lower(),
+            not_before=not_before,
+            not_after=not_after,
+            role=role,
+        )
 
     def valid_at(self, at: datetime) -> bool:
         return self.not_before <= at < self.not_after
@@ -89,7 +95,7 @@ class KeyRing:
     keys: tuple[KeyEntry, ...]
 
     @classmethod
-    def from_dict(cls, data: Mapping) -> "KeyRing":
+    def from_dict(cls, data: Mapping) -> KeyRing:
         if not isinstance(data, Mapping):
             raise KeyRingError("key ring must be a JSON object")
         version = _require(data, "version", int, "keyring")
@@ -99,7 +105,9 @@ class KeyRing:
         if epoch < 0:
             raise KeyRingError("epoch must be non-negative")
         revoked_raw = data.get("revoked_kids", [])
-        if not isinstance(revoked_raw, list) or not all(isinstance(x, str) for x in revoked_raw):
+        if not isinstance(revoked_raw, list) or not all(
+            isinstance(x, str) for x in revoked_raw
+        ):
             raise KeyRingError("revoked_kids must be a list of strings")
         keys_raw = _require(data, "keys", list, "keyring")
         if not keys_raw:
@@ -108,15 +116,19 @@ class KeyRing:
         kids = [k.kid for k in keys]
         if len(set(kids)) != len(kids):
             raise KeyRingError("duplicate kid in key ring")
-        return cls(version=version, epoch=epoch,
-                   revoked_kids=frozenset(revoked_raw), keys=keys)
+        return cls(
+            version=version, epoch=epoch, revoked_kids=frozenset(revoked_raw), keys=keys
+        )
 
     def find(self, kid: str) -> KeyEntry | None:
         return next((k for k in self.keys if k.kid == kid), None)
 
-    def active_keys(self, at: datetime, role: str = SIGNER_ROLE) -> tuple[KeyEntry, ...]:
+    def active_keys(
+        self, at: datetime, role: str = SIGNER_ROLE
+    ) -> tuple[KeyEntry, ...]:
         return tuple(
-            k for k in self.keys
+            k
+            for k in self.keys
             if k.role == role and k.kid not in self.revoked_kids and k.valid_at(at)
         )
 
@@ -133,7 +145,7 @@ class SignedBundle:
     signature_hex: str
 
     @classmethod
-    def from_dict(cls, data: Mapping) -> "SignedBundle":
+    def from_dict(cls, data: Mapping) -> SignedBundle:
         if not isinstance(data, Mapping):
             raise KeyRingError("bundle must be a JSON object")
         epoch = _require(data, "epoch", int, "bundle")
@@ -149,7 +161,9 @@ class SignedBundle:
             bytes.fromhex(sig)
         except ValueError as exc:
             raise KeyRingError("bundle signature_hex is not valid hex") from exc
-        return cls(epoch=epoch, seq=seq, kid=kid, payload=payload, signature_hex=sig.lower())
+        return cls(
+            epoch=epoch, seq=seq, kid=kid, payload=payload, signature_hex=sig.lower()
+        )
 
     def signature_bytes(self) -> bytes:
         return bytes.fromhex(self.signature_hex)
@@ -157,7 +171,9 @@ class SignedBundle:
 
 def canonical_payload_bytes(payload: Mapping) -> bytes:
     """Domain-separated, sorted-key JSON: byte-identical for equal payloads."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
     return DOMAIN_PREFIX + encoded.encode("utf-8")
 
 
@@ -185,13 +201,17 @@ def verify_signed_bundle(
     last_seen: LastSeen | None = None,
 ) -> VerificationResult:
     """Fail-closed verification of a signed bundle against the key ring."""
-    now = now.astimezone(timezone.utc)
+    now = now.astimezone(UTC)
 
     if last_seen is not None:
         if bundle.epoch < last_seen.epoch:
-            return VerificationResult(False, f"epoch regressed: {bundle.epoch} < {last_seen.epoch}")
+            return VerificationResult(
+                False, f"epoch regressed: {bundle.epoch} < {last_seen.epoch}"
+            )
         if bundle.epoch == last_seen.epoch and bundle.seq <= last_seen.seq:
-            return VerificationResult(False, f"replay: seq {bundle.seq} <= {last_seen.seq}")
+            return VerificationResult(
+                False, f"replay: seq {bundle.seq} <= {last_seen.seq}"
+            )
 
     key = keyring.find(bundle.kid)
     if key is None:

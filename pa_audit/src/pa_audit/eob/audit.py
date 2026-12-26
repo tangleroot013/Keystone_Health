@@ -1,10 +1,11 @@
 """Forensic claim auditor with PII pseudonymization and NSA checks."""
+
 import hashlib
 import hmac
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from pa_audit.ncci.parse import NCCIEdit
 from pa_audit.pfs.load import FeeScheduleItem, FeeScheduleLoader
@@ -34,7 +35,9 @@ class PIIScrubber:
     def scrub_id(self, raw_value: str) -> str:
         if not raw_value:
             return ""
-        digest = hmac.new(self._key, raw_value.encode("utf-8"), hashlib.sha256).hexdigest()
+        digest = hmac.new(
+            self._key, raw_value.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
         return f"ANON-{digest[:12].upper()}"
 
 
@@ -47,16 +50,18 @@ class AuditResult:
     variance_pct: float
     risk_category: str
     nsa_violation: bool
-    violations: List[str] = field(default_factory=list)
+    violations: list[str] = field(default_factory=list)
 
 
 class ForensicClaimAuditor:
-    def __init__(self, pfs_data: Dict[str, FeeScheduleItem], ncci_edits: List[NCCIEdit]):
+    def __init__(
+        self, pfs_data: dict[str, FeeScheduleItem], ncci_edits: list[NCCIEdit]
+    ):
         self.pfs = pfs_data
         self.ncci = {(e.column1_code, e.column2_code): e for e in ncci_edits}
         self.scrubber = PIIScrubber()
 
-    def audit_claim(self, claim: Dict[str, Any]) -> AuditResult:
+    def audit_claim(self, claim: dict[str, Any]) -> AuditResult:
         claim_id = claim.get("claim_id", "CLM-000")
         patient_anon = self.scrubber.scrub_id(claim.get("patient_id", "UNKNOWN"))
 
@@ -67,10 +72,14 @@ class ForensicClaimAuditor:
         is_emergency = claim.get("is_emergency", False)
         is_oon = claim.get("is_out_of_network", False)
 
-        violations: List[str] = []
+        violations: list[str] = []
 
         item = self.pfs.get(cpt)
-        fmv = FeeScheduleLoader.calculate_fmv(item, gpci, is_facility) if item else billed * 0.5
+        fmv = (
+            FeeScheduleLoader.calculate_fmv(item, gpci, is_facility)
+            if item
+            else billed * 0.5
+        )
 
         variance = ((billed - fmv) / fmv) * 100 if fmv > 0 else 0.0
 
@@ -92,7 +101,9 @@ class ForensicClaimAuditor:
         for (c1, c2), edit in self.ncci.items():
             if cpt in (c1, c2) and edit.modifier_indicator == "0":
                 other = c2 if cpt == c1 else c1
-                violations.append(f"NCCI: {cpt} bundled with {other} (modifier not allowed).")
+                violations.append(
+                    f"NCCI: {cpt} bundled with {other} (modifier not allowed)."
+                )
 
         return AuditResult(
             claim_id=claim_id,

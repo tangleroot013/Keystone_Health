@@ -15,9 +15,9 @@ import json
 import re
 import sqlite3
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from collections.abc import Iterable
 
 CENT = Decimal("0.01")
 
@@ -53,7 +53,7 @@ def _money(value: object, field_name: str) -> Decimal:
         raise ValueError(f"{field_name} must be a decimal number") from exc
     if not dec.is_finite():
         raise ValueError(f"{field_name} must be finite")
-    if dec < Decimal("0"):
+    if dec < Decimal(0):
         raise ValueError(f"{field_name} cannot be negative")
     return dec.quantize(CENT, rounding=ROUND_HALF_UP)
 
@@ -192,10 +192,7 @@ class IdempotentClaimLedger:
             try:
                 row = self._conn.execute("PRAGMA journal_mode = WAL").fetchone()
             except sqlite3.OperationalError as exc:
-                if (
-                    "locked" not in str(exc).lower()
-                    and "busy" not in str(exc).lower()
-                ):
+                if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
                     raise
                 if attempt == 4:
                     raise
@@ -230,7 +227,7 @@ class IdempotentClaimLedger:
             self._conn.rollback()
             raise
 
-    def __enter__(self) -> "IdempotentClaimLedger":
+    def __enter__(self) -> IdempotentClaimLedger:
         return self
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> bool:

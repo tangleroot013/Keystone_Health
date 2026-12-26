@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Validates structural integrity and schemas of mandatory source files."""
+
 import csv
 import sys
 from pathlib import Path
-from typing import List, Optional
 
 DATA_DIR = Path("data")
 APPROVED_RATES = DATA_DIR / "approved_rates_2026.csv"
@@ -12,7 +12,7 @@ CROSSWALK_JSON = DATA_DIR / "public" / "pa_county_fips_crosswalk.json"
 REQUIRED_RATE_COLUMNS = ["county", "rate", "age", "plan_type"]
 
 
-def check_csv_schema(path: Path, expected_cols: Optional[List[str]] = None) -> bool:
+def check_csv_schema(path: Path, expected_cols: list[str] | None = None) -> bool:
     if not path.exists():
         print(f"[FAIL] Missing target file: {path}")
         return False
@@ -33,7 +33,9 @@ def check_csv_schema(path: Path, expected_cols: Optional[List[str]] = None) -> b
                     print(f"[FAIL] {path} missing required columns: {sorted(missing)}")
                     return False
 
-                print(f"[OK] {path} schema validated. Found columns: {reader.fieldnames}")
+                print(
+                    f"[OK] {path} schema validated. Found columns: {reader.fieldnames}"
+                )
         except Exception as exc:
             print(f"[FAIL] Error parsing {path}: {exc}")
             return False
@@ -51,7 +53,9 @@ def main() -> None:
         errors += 1
 
     if not CROSSWALK_JSON.exists():
-        print(f"[FAIL] Crosswalk missing at {CROSSWALK_JSON}. Run 02_crosswalk.py first.")
+        print(
+            f"[FAIL] Crosswalk missing at {CROSSWALK_JSON}. Run 02_crosswalk.py first."
+        )
         errors += 1
     else:
         print(f"[OK] Found crosswalk JSON: {CROSSWALK_JSON}")

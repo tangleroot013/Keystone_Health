@@ -1,13 +1,13 @@
 import argparse
-from collections import defaultdict
-from datetime import datetime, timedelta
 import fcntl
 import json
 import os
-from pathlib import Path
 import re
 import sys
 import tempfile
+from collections import defaultdict
+from datetime import datetime, timedelta
+from pathlib import Path
 
 LEDGER_MD = "CITATIONS.md"
 LEDGER_JSON = "citations.json"
@@ -83,7 +83,9 @@ def get_ledger_ids(target_dir) -> set[str] | None:
             if isinstance(data, dict):
                 return set(data.keys())
         except json.JSONDecodeError:
-            print(f"Warning: {LEDGER_JSON} is invalid JSON. Falling back to {LEDGER_MD}.")
+            print(
+                f"Warning: {LEDGER_JSON} is invalid JSON. Falling back to {LEDGER_MD}."
+            )
 
     md_path = target_path / LEDGER_MD
     if md_path.exists():
@@ -160,7 +162,9 @@ def seed_ledger(target: Path, all_found: set[str], ledger_ids: set[str]) -> int:
             existing_md = md_path.read_text(encoding="utf-8", errors="replace")
             if not existing_md.endswith("\n"):
                 existing_md += "\n"
-        new_lines = "".join(f"- [{cit}] TODO: add source reference\n" for cit in new_ids)
+        new_lines = "".join(
+            f"- [{cit}] TODO: add source reference\n" for cit in new_ids
+        )
         _atomic_write_text(md_path, existing_md + new_lines, mode=0o600)
 
         ledger_ids.update(new_ids)
@@ -179,7 +183,9 @@ def run_audit(args) -> None:
         current_ids = set() if ledger_ids is None else set(ledger_ids)
         seeded_count = seed_ledger(target, all_found, current_ids)
         if seeded_count > 0:
-            print(f"Seeded {seeded_count} citations into {LEDGER_JSON} and {LEDGER_MD}.")
+            print(
+                f"Seeded {seeded_count} citations into {LEDGER_JSON} and {LEDGER_MD}."
+            )
         ledger_ids = current_ids
 
     if ledger_ids is None:
@@ -290,7 +296,9 @@ def main() -> None:
     )
     audit_p.set_defaults(func=run_audit)
 
-    verify_p = subparsers.add_parser("verify", help="Check for stale citations in registry")
+    verify_p = subparsers.add_parser(
+        "verify", help="Check for stale citations in registry"
+    )
     verify_p.add_argument("path", help="Target repository directory")
     verify_p.add_argument(
         "--stale-days",

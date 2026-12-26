@@ -38,7 +38,9 @@ class TestStateProcessors(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.scratch, ignore_errors=True)
 
-    def _create_signed_bundle(self, tamper_payload: bool = False) -> tuple[Path, Path, Path]:
+    def _create_signed_bundle(
+        self, tamper_payload: bool = False
+    ) -> tuple[Path, Path, Path]:
         bundle_dir = self.scratch / "bundle"
         bundle_dir.mkdir(parents=True, exist_ok=True)
         bundle_path = bundle_dir / "bundle.json"
@@ -51,7 +53,9 @@ class TestStateProcessors(unittest.TestCase):
             "content_hash": "",
             "statutes": [{"id": "pa-act-252-2023-s5"}],
         }
-        digest = "sha256:" + hashlib.sha256(canonicalize_bundle(payload_obj)).hexdigest()
+        digest = (
+            "sha256:" + hashlib.sha256(canonicalize_bundle(payload_obj)).hexdigest()
+        )
         payload_obj["content_hash"] = digest
         if tamper_payload:
             payload_obj["bundle_id"] = "keystone-pa-tampered"
@@ -108,7 +112,9 @@ class TestStateProcessors(unittest.TestCase):
 
     @unittest.skipUnless(_HAS_CRYPTOGRAPHY, "cryptography package not installed")
     def test_bundle_integrity_checker_valid_and_tampered(self) -> None:
-        bundle_path, sig_path, pub_path = self._create_signed_bundle(tamper_payload=False)
+        bundle_path, sig_path, pub_path = self._create_signed_bundle(
+            tamper_payload=False
+        )
         checker = BundleIntegrityChecker(bundle_path, sig_path, pub_path)
 
         ok_state = checker.process({"cycle": 1})
@@ -120,7 +126,9 @@ class TestStateProcessors(unittest.TestCase):
         bad_checker = BundleIntegrityChecker(bad_bundle, bad_sig, bad_pub)
         bad_state = bad_checker.process({"cycle": 2})
         self.assertFalse(bad_state["bundle_integrity"]["ok"])
-        self.assertEqual(bad_state["bundle_integrity"]["status"], "content_hash_mismatch")
+        self.assertEqual(
+            bad_state["bundle_integrity"]["status"], "content_hash_mismatch"
+        )
         self.assertEqual(len(bad_state["errors"]), 1)
 
     def test_benchmark_freshness_checker_thresholds(self) -> None:

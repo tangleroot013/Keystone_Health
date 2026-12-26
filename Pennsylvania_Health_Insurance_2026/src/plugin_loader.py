@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
-from typing import Any, Callable, Dict, Generic, Optional, Type, TypeVar
+from typing import Any, Generic, TypeVar
 
 from src.engine import ConfigValidationError, reject_yaml_secret_key
 from src.rules_ns501r import CharityCare501rRule, NoSurprisesActRule
@@ -46,7 +47,7 @@ class Registry(Generic[K, V]):
         return list(self._store.keys())
 
 
-DEFAULT_RULE_CLASS_MAP: Dict[str, Type[BaseAuditRule]] = {
+DEFAULT_RULE_CLASS_MAP: dict[str, type[BaseAuditRule]] = {
     "pa_sol_check": ExtendedSolRule,
     "no_surprises_act_check": NoSurprisesActRule,
     "charity_care_501r_check": CharityCare501rRule,
@@ -79,20 +80,24 @@ def _parse_config_text(raw_text: str, source_label: str) -> dict[str, Any]:
                 f"[{source_label}] PyYAML unavailable and payload is not valid JSON: {exc}"
             ) from exc
     except Exception as exc:
-        raise ConfigValidationError(f"[{source_label}] failed to parse config: {exc}") from exc
+        raise ConfigValidationError(
+            f"[{source_label}] failed to parse config: {exc}"
+        ) from exc
 
     if loaded is None:
         return {}
     if not isinstance(loaded, dict):
-        raise ConfigValidationError(f"[{source_label}] top-level config must be a mapping")
+        raise ConfigValidationError(
+            f"[{source_label}] top-level config must be a mapping"
+        )
     return loaded
 
 
 def _build_registry_from_dict(
-    config_data: Dict[str, Any],
-    rule_class_map: Dict[str, Type[BaseAuditRule]],
+    config_data: dict[str, Any],
+    rule_class_map: dict[str, type[BaseAuditRule]],
     source_label: str = "<dict>",
-    on_register: Optional[Callable[[str, BaseAuditRule], None]] = None,
+    on_register: Callable[[str, BaseAuditRule], None] | None = None,
 ) -> Registry[str, BaseAuditRule]:
     if not isinstance(config_data, dict):
         raise ConfigValidationError(f"[{source_label}] config_data must be a dict")
@@ -101,11 +106,15 @@ def _build_registry_from_dict(
 
     unknown_top = sorted(set(config_data.keys()) - ALLOWED_TOP_LEVEL_KEYS)
     if unknown_top:
-        raise ConfigValidationError(f"[{source_label}] unknown top-level config keys {unknown_top}")
+        raise ConfigValidationError(
+            f"[{source_label}] unknown top-level config keys {unknown_top}"
+        )
 
     rules_section = config_data.get("rules")
     if not isinstance(rules_section, dict):
-        raise ConfigValidationError(f"[{source_label}] 'rules' section must be a mapping")
+        raise ConfigValidationError(
+            f"[{source_label}] 'rules' section must be a mapping"
+        )
 
     registry: Registry[str, BaseAuditRule] = Registry()
 
@@ -165,7 +174,7 @@ class _ClassOrInstanceMethod:
     def __init__(self, func: Callable[..., Any]) -> None:
         self.func = func
 
-    def __get__(self, instance: Any, owner: Type[Any]) -> Callable[..., Any]:
+    def __get__(self, instance: Any, owner: type[Any]) -> Callable[..., Any]:
         if instance is None:
             return lambda *args, **kwargs: self.func(owner, None, *args, **kwargs)
         return lambda *args, **kwargs: self.func(owner, instance, *args, **kwargs)
@@ -174,24 +183,32 @@ class _ClassOrInstanceMethod:
 class YAMLPluginLoader:
     """Loads rule configuration into a validated Registry with explicit error context."""
 
-    def __init__(self, rule_class_map: Dict[str, Type[BaseAuditRule]] | None = None) -> None:
-        self.rule_class_map: Dict[str, Type[BaseAuditRule]] = (
-            dict(rule_class_map) if rule_class_map is not None else dict(DEFAULT_RULE_CLASS_MAP)
+    def __init__(
+        self, rule_class_map: dict[str, type[BaseAuditRule]] | None = None
+    ) -> None:
+        self.rule_class_map: dict[str, type[BaseAuditRule]] = (
+            dict(rule_class_map)
+            if rule_class_map is not None
+            else dict(DEFAULT_RULE_CLASS_MAP)
         )
 
     @_ClassOrInstanceMethod
     def load_from_dict(
         cls,
-        instance: Optional["YAMLPluginLoader"],
-        config_data: Dict[str, Any],
-        rule_class_map: Optional[Dict[str, Type[BaseAuditRule]]] = None,
+        instance: YAMLPluginLoader | None,
+        config_data: dict[str, Any],
+        rule_class_map: dict[str, type[BaseAuditRule]] | None = None,
         source_label: str = "<dict>",
-        on_register: Optional[Callable[[str, BaseAuditRule], None]] = None,
+        on_register: Callable[[str, BaseAuditRule], None] | None = None,
     ) -> Registry[str, BaseAuditRule] | list[BaseAuditRule]:
         active_map = (
             rule_class_map
             if rule_class_map is not None
-            else (instance.rule_class_map if instance is not None else DEFAULT_RULE_CLASS_MAP)
+            else (
+                instance.rule_class_map
+                if instance is not None
+                else DEFAULT_RULE_CLASS_MAP
+            )
         )
         registry = _build_registry_from_dict(
             config_data=config_data,
@@ -206,10 +223,10 @@ class YAMLPluginLoader:
     @_ClassOrInstanceMethod
     def load_from_file(
         cls,
-        instance: Optional["YAMLPluginLoader"],
+        instance: YAMLPluginLoader | None,
         config_path: str | Path,
-        rule_class_map: Optional[Dict[str, Type[BaseAuditRule]]] = None,
-        on_register: Optional[Callable[[str, BaseAuditRule], None]] = None,
+        rule_class_map: dict[str, type[BaseAuditRule]] | None = None,
+        on_register: Callable[[str, BaseAuditRule], None] | None = None,
     ) -> Registry[str, BaseAuditRule]:
         path = Path(config_path).expanduser()
         if not path.exists():
@@ -219,7 +236,11 @@ class YAMLPluginLoader:
         active_map = (
             rule_class_map
             if rule_class_map is not None
-            else (instance.rule_class_map if instance is not None else DEFAULT_RULE_CLASS_MAP)
+            else (
+                instance.rule_class_map
+                if instance is not None
+                else DEFAULT_RULE_CLASS_MAP
+            )
         )
         return _build_registry_from_dict(
             config_data=data,
@@ -241,8 +262,8 @@ class YAMLPluginLoader:
 
 
 __all__ = [
-    "ConfigValidationError",
     "DEFAULT_RULE_CLASS_MAP",
+    "ConfigValidationError",
     "ExtendedSolRule",
     "Registry",
     "YAMLPluginLoader",

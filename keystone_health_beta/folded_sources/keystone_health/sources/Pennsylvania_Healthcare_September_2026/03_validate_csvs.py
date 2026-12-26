@@ -11,6 +11,7 @@ failure mode this whole pipeline has been fixing. This stage only answers
 "did bootstrap actually produce the files the rest of the pipeline needs,"
 which is a cheap, useful thing to check before spending time on 04/05.
 """
+
 import sys
 from pathlib import Path
 

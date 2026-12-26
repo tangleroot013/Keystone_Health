@@ -4,6 +4,7 @@ Scans every non-test Python file for response keys ending in
 '_applicable' and requires them to be exactly 'nsa_applicable'.
 New compliance endpoints inherit this guard automatically.
 """
+
 import re
 from pathlib import Path
 
@@ -24,4 +25,6 @@ def test_no_misspelled_applicable_keys():
         for i, line in enumerate(text.splitlines(), start=1):
             if FORBIDDEN.search(line):
                 offenders.append(f"{rel}:{i}: {line.strip()}")
-    assert not offenders, "Misspelled '_applicable' keys found:\n" + "\n".join(offenders)
+    assert not offenders, "Misspelled '_applicable' keys found:\n" + "\n".join(
+        offenders
+    )

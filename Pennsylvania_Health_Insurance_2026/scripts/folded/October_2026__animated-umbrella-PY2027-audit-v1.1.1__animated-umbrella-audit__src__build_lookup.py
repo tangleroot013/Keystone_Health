@@ -7,14 +7,15 @@ published termination rate (if the county is on its top-20 list), and where to g
 No external scripts, fonts or network calls. Data is embedded from the validated dataset, so the
 page cannot drift from the audits. Usage: python3 src/build_lookup.py
 """
+
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_one_pagers as b  # noqa: E402
+import build_one_pagers as b
 
-TEMPLATE = r'''<!DOCTYPE html>
+TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -129,7 +130,7 @@ a{color:#0b4f9c}
 </script>
 </body>
 </html>
-'''
+"""
 
 
 def main():
@@ -144,25 +145,59 @@ def main():
         for e in ds["individual"]:
             if c in e["cset"]:
                 new = "app26" not in e
-                ind.append({"id": e["id"], "short": e["short"], "pennie": e["on_pennie"], "isNew": new,
-                            "app26": None if new else e["app26"], "req27": None if new else e["req27"], "app27": None if new else e["app27"]})
-        sg = [{"short": e["short"], "req27": e["req27"], "app27": e["app27"]} for e in ds["small_group"] if c in e["cset"]]
-        counties[c] = {"area": int(a), "individual": ind, "sg": sg, "termination": term.get(c)}
+                ind.append(
+                    {
+                        "id": e["id"],
+                        "short": e["short"],
+                        "pennie": e["on_pennie"],
+                        "isNew": new,
+                        "app26": None if new else e["app26"],
+                        "req27": None if new else e["req27"],
+                        "app27": None if new else e["app27"],
+                    }
+                )
+        sg = [
+            {"short": e["short"], "req27": e["req27"], "app27": e["app27"]}
+            for e in ds["small_group"]
+            if c in e["cset"]
+        ]
+        counties[c] = {
+            "area": int(a),
+            "individual": ind,
+            "sg": sg,
+            "termination": term.get(c),
+        }
     st = ds["statewide"]
     data = {
-        "meta": {"version": "1.1", "asOf": "2026-10-10", "stateInd": st["pid_individual_2027_avg_approved"], "stateSg": st["pid_small_group_2027_avg_approved"]},
-        "oe": {"text": "November 1, 2026 to January 15, 2027. Enroll by December 15, 2026 for coverage starting January 1, 2027. Confirm dates at pennie.com."},
+        "meta": {
+            "version": "1.1",
+            "asOf": "2026-10-10",
+            "stateInd": st["pid_individual_2027_avg_approved"],
+            "stateSg": st["pid_small_group_2027_avg_approved"],
+        },
+        "oe": {
+            "text": "November 1, 2026 to January 15, 2027. Enroll by December 15, 2026 for coverage starting January 1, 2027. Confirm dates at pennie.com."
+        },
         "help": {"pennie": "1-844-844-8040", "pid": "1-866-722-6675"},
         "areas": {a: {"mix": round(m["mix_approved"], 4)} for a, m in derived.items()},
         "counties": counties,
     }
-    blob = json.dumps(data, separators=(",", ":"), ensure_ascii=True).replace("</", "<\\/")
-    html = (TEMPLATE.replace("__DATA__", blob).replace("__VERSION__", "1.1").replace("__ASOF__", "2026-10-10")
-            .replace("__STATEIND__", f"{st['pid_individual_2027_avg_approved']:.2f}").replace("__STATESG__", f"{st['pid_small_group_2027_avg_approved']:.2f}"))
+    blob = json.dumps(data, separators=(",", ":"), ensure_ascii=True).replace(
+        "</", "<\\/"
+    )
+    html = (
+        TEMPLATE.replace("__DATA__", blob)
+        .replace("__VERSION__", "1.1")
+        .replace("__ASOF__", "2026-10-10")
+        .replace("__STATEIND__", f"{st['pid_individual_2027_avg_approved']:.2f}")
+        .replace("__STATESG__", f"{st['pid_small_group_2027_avg_approved']:.2f}")
+    )
     out = b.ROOT / "site" / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding="utf-8")
-    print(f"[BUILT] site/index.html ({out.stat().st_size} bytes, {len(counties)} counties)")
+    print(
+        f"[BUILT] site/index.html ({out.stat().st_size} bytes, {len(counties)} counties)"
+    )
 
 
 if __name__ == "__main__":

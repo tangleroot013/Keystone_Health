@@ -32,10 +32,14 @@ def _parse_manifest(manifest_path: str) -> dict[str, str]:
                 continue
             parts = line.split("  ", 1)
             if len(parts) != 2:
-                raise ValueError(f"Malformed manifest line {lineno}: missing '  ' separator")
+                raise ValueError(
+                    f"Malformed manifest line {lineno}: missing '  ' separator"
+                )
             digest, rel = parts
             if not HEX_SHA256_RE.match(digest):
-                raise ValueError(f"Malformed manifest line {lineno}: invalid SHA-256 digest")
+                raise ValueError(
+                    f"Malformed manifest line {lineno}: invalid SHA-256 digest"
+                )
             if not rel or rel == "MANIFEST.sha256":
                 raise ValueError(f"Invalid manifest path on line {lineno}: {rel!r}")
             if rel in entries:

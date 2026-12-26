@@ -30,8 +30,8 @@ import sys
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -142,7 +142,7 @@ class _StrEnum(str, Enum):
         return [item.value for item in cls]
 
     @classmethod
-    def parse(cls, value: Any, path: str) -> "_StrEnum":
+    def parse(cls, value: Any, path: str) -> _StrEnum:
         if isinstance(value, cls):
             return value
         if not isinstance(value, str):
@@ -198,7 +198,9 @@ def _expect_mapping(value: Any, path: str) -> Mapping[str, Any]:
     return value
 
 
-def _reject_unknown(value: Mapping[str, Any], allowed: frozenset[str], path: str) -> None:
+def _reject_unknown(
+    value: Mapping[str, Any], allowed: frozenset[str], path: str
+) -> None:
     if set(value) - allowed:
         # Do not echo field names: a malformed record could use a value as a key.
         raise ClaimSchemaError(path, "contains unsupported field(s)")
@@ -257,10 +259,12 @@ def _parse_datetime(value: Any, path: str) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(text)
     except ValueError:
-        raise ClaimSchemaError(path, "expected an ISO 8601 timestamp with timezone") from None
+        raise ClaimSchemaError(
+            path, "expected an ISO 8601 timestamp with timezone"
+        ) from None
     if parsed.tzinfo is None:
         raise ClaimSchemaError(path, "timezone offset is required")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def _parse_decimal(
@@ -357,7 +361,9 @@ def _norm_name(value: str) -> str:
 
 
 def _norm_identifier(value: str) -> str:
-    normalized = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKC", value).casefold())
+    normalized = re.sub(
+        r"[^a-z0-9]", "", unicodedata.normalize("NFKC", value).casefold()
+    )
     if not normalized:
         raise ValueError("identifier has no usable characters")
     return normalized
@@ -484,7 +490,7 @@ class PiiSanitizer:
     MIN_KEY_BYTES = 32
     MIN_SALT_BYTES = 16
 
-    __slots__ = ("_key", "_salt", "_fingerprint")
+    __slots__ = ("_fingerprint", "_key", "_salt")
 
     def __init__(self, key: str | bytes, salt: str | bytes) -> None:
         key_bytes = key.encode("utf-8") if isinstance(key, str) else key
@@ -513,7 +519,7 @@ class PiiSanitizer:
         *,
         key_var: str = "KEYSTONE_PII_HMAC_KEY",
         salt_var: str = "KEYSTONE_PII_HMAC_SALT",
-    ) -> "PiiSanitizer":
+    ) -> PiiSanitizer:
         environ = os.environ if env is None else env
         key = environ.get(key_var)
         salt = environ.get(salt_var)
@@ -534,7 +540,9 @@ class PiiSanitizer:
         """Return a domain-separated token for an already canonical value."""
 
         if not isinstance(domain, str) or not _DOMAIN_RE.match(domain):
-            raise ValueError("token domain must contain only lowercase letters, digits, and underscores")
+            raise ValueError(
+                "token domain must contain only lowercase letters, digits, and underscores"
+            )
         if not isinstance(canonical_value, str) or not canonical_value:
             raise ValueError("token value must be non-empty text")
         message = (
@@ -548,7 +556,7 @@ class PiiSanitizer:
         digest = hmac.new(self._key, message, hashlib.sha256).hexdigest()
         return f"v1:{domain}:{digest}"
 
-    def sanitize_patient(self, patient: Mapping[str, Any]) -> "SubjectTokens":
+    def sanitize_patient(self, patient: Mapping[str, Any]) -> SubjectTokens:
         canonical = _normalize_patient(patient)
         return SubjectTokens(
             key_fingerprint=self.key_fingerprint,
@@ -625,14 +633,18 @@ class SubjectTokens:
     email_token: str | None = None
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> "SubjectTokens":
+    def from_dict(cls, value: Mapping[str, Any]) -> SubjectTokens:
         value = _expect_mapping(value, "subject")
         _reject_unknown(value, _SUBJECT_FIELDS, "subject")
         fingerprint = _require(value, "key_fingerprint", "subject")
-        if not isinstance(fingerprint, str) or not _KEY_FINGERPRINT_RE.match(fingerprint):
+        if not isinstance(fingerprint, str) or not _KEY_FINGERPRINT_RE.match(
+            fingerprint
+        ):
             raise ClaimSchemaError("subject.key_fingerprint", "invalid key fingerprint")
         join_key = _parse_token(
-            _require(value, "join_key", "subject"), "subject.join_key", domain="join_key"
+            _require(value, "join_key", "subject"),
+            "subject.join_key",
+            domain="join_key",
         )
         if join_key is None:
             raise ClaimSchemaError("subject.join_key", "required")
@@ -653,7 +665,10 @@ class SubjectTokens:
             key: _parse_token(value.get(key), f"subject.{key}", domain=domain)
             for key, domain in domains.items()
         }
-        if not any(parsed[key] for key in ("name_token", "ssn_token", "mrn_token", "member_id_token")):
+        if not any(
+            parsed[key]
+            for key in ("name_token", "ssn_token", "mrn_token", "member_id_token")
+        ):
             raise ClaimSchemaError(
                 "subject", "at least one identifier token is required"
             )
@@ -704,8 +719,12 @@ class ClaimLine:
             "charge": _decimal_text(self.charge),
             "allowed": _optional_decimal_text(self.allowed),
             "qpa": _optional_decimal_text(self.qpa),
-            "patient_responsibility": _optional_decimal_text(self.patient_responsibility),
-            "in_network_cost_sharing": _optional_decimal_text(self.in_network_cost_sharing),
+            "patient_responsibility": _optional_decimal_text(
+                self.patient_responsibility
+            ),
+            "in_network_cost_sharing": _optional_decimal_text(
+                self.in_network_cost_sharing
+            ),
             "rvu_work": _optional_decimal_text(self.rvu_work),
             "rvu_pe": _optional_decimal_text(self.rvu_pe),
             "rvu_mp": _optional_decimal_text(self.rvu_mp),
@@ -730,8 +749,12 @@ class BillingSummary:
             "total_charge": _decimal_text(self.total_charge),
             "allowed_amount": _optional_decimal_text(self.allowed_amount),
             "insurance_paid": _optional_decimal_text(self.insurance_paid),
-            "patient_responsibility": _optional_decimal_text(self.patient_responsibility),
-            "in_network_cost_sharing": _optional_decimal_text(self.in_network_cost_sharing),
+            "patient_responsibility": _optional_decimal_text(
+                self.patient_responsibility
+            ),
+            "in_network_cost_sharing": _optional_decimal_text(
+                self.in_network_cost_sharing
+            ),
             "balance_billed": _optional_decimal_text(self.balance_billed),
             "qpa": _optional_decimal_text(self.qpa),
         }
@@ -753,7 +776,9 @@ class CollectionProfile:
             "collector_type": self.collector_type.value,
             "first_contact_at": _optional_datetime_text(self.first_contact_at),
             "last_activity_date": _optional_date_text(self.last_activity_date),
-            "validation_notice_sent_at": _optional_datetime_text(self.validation_notice_sent_at),
+            "validation_notice_sent_at": _optional_datetime_text(
+                self.validation_notice_sent_at
+            ),
             "validation_notice_compliant": self.validation_notice_compliant,
             "cease_request_date": _optional_date_text(self.cease_request_date),
             "contacts_last_7_days": self.contacts_last_7_days,
@@ -880,7 +905,7 @@ class ClaimRecord:
         cls,
         data: Mapping[str, Any],
         sanitizer: PiiSanitizer | None = None,
-    ) -> "ClaimRecord":
+    ) -> ClaimRecord:
         data = _expect_mapping(data, "$")
         kwargs = _parse_non_pii(data)
 
@@ -953,12 +978,11 @@ def _parse_non_pii(data: Mapping[str, Any]) -> dict[str, Any]:
     if schema_version != SCHEMA_VERSION:
         raise ClaimSchemaError("schema_version", f"must be {SCHEMA_VERSION!r}")
 
-    claim_id = _clean_text(
-        _require(data, "claim_id", "$"), "claim_id", max_length=64
-    )
+    claim_id = _clean_text(_require(data, "claim_id", "$"), "claim_id", max_length=64)
     if not _CLAIM_ID_RE.match(claim_id):
         raise ClaimSchemaError(
-            "claim_id", "must be an internal non-PII identifier (letters, digits, . _ : -)"
+            "claim_id",
+            "must be an internal non-PII identifier (letters, digits, . _ : -)",
         )
     if re.fullmatch(r"\d{3}-?\d{2}-?\d{4}", claim_id):
         raise ClaimSchemaError("claim_id", "must not contain an SSN-like identifier")
@@ -981,7 +1005,9 @@ def _parse_non_pii(data: Mapping[str, Any]) -> dict[str, Any]:
         "claim_type": claim_type,
         "service_date": service_date,
         "statement_date": _parse_date(data.get("statement_date"), "statement_date"),
-        "first_billing_date": _parse_date(data.get("first_billing_date"), "first_billing_date"),
+        "first_billing_date": _parse_date(
+            data.get("first_billing_date"), "first_billing_date"
+        ),
         "first_post_discharge_bill_date": _parse_date(
             data.get("first_post_discharge_bill_date"), "first_post_discharge_bill_date"
         ),
@@ -1024,7 +1050,8 @@ def _source_claim_number(
     token = data.get("source_claim_number_token")
     if raw is not None and token is not None:
         raise ClaimSchemaError(
-            "$", "provide either source_claim_number or source_claim_number_token, not both"
+            "$",
+            "provide either source_claim_number or source_claim_number_token, not both",
         )
     if token is not None:
         return _parse_token(token, "source_claim_number_token", domain="claim_number")
@@ -1108,12 +1135,18 @@ def _parse_line(value: Any, path: str) -> ClaimLine:
     )
     _reject_unknown(value, allowed, path)
 
-    cpt_code = _clean_text(_require(value, "cpt_code", path), f"{path}.cpt_code", max_length=5)
+    cpt_code = _clean_text(
+        _require(value, "cpt_code", path), f"{path}.cpt_code", max_length=5
+    )
     if not _CPT_RE.match(cpt_code):
-        raise ClaimSchemaError(f"{path}.cpt_code", "must be a 5-character CPT/HCPCS code")
+        raise ClaimSchemaError(
+            f"{path}.cpt_code", "must be a 5-character CPT/HCPCS code"
+        )
 
     modifiers: list[str] = []
-    for index, item in enumerate(_parse_sequence(value.get("modifiers"), f"{path}.modifiers")):
+    for index, item in enumerate(
+        _parse_sequence(value.get("modifiers"), f"{path}.modifiers")
+    ):
         modifier = _clean_text(item, f"{path}.modifiers[{index}]", max_length=2)
         if not _MODIFIER_RE.match(modifier):
             raise ClaimSchemaError(
@@ -1172,7 +1205,9 @@ def _parse_collection(value: Any) -> CollectionProfile:
     timestamps = tuple(
         _parse_datetime(item, f"collection.contact_timestamps[{index}]")
         for index, item in enumerate(
-            _parse_sequence(value.get("contact_timestamps"), "collection.contact_timestamps")
+            _parse_sequence(
+                value.get("contact_timestamps"), "collection.contact_timestamps"
+            )
         )
     )
     if any(item is None for item in timestamps):
@@ -1214,12 +1249,20 @@ def _parse_sol(value: Any) -> SolProfile:
         return SolProfile()
     value = _expect_mapping(value, "sol")
     allowed = frozenset(
-        {"contract_date", "breach_date", "accrual_date", "tolling_events", "revival_events"}
+        {
+            "contract_date",
+            "breach_date",
+            "accrual_date",
+            "tolling_events",
+            "revival_events",
+        }
     )
     _reject_unknown(value, allowed, "sol")
 
     tolling: list[TollingEvent] = []
-    for index, item in enumerate(_parse_sequence(value.get("tolling_events"), "sol.tolling_events")):
+    for index, item in enumerate(
+        _parse_sequence(value.get("tolling_events"), "sol.tolling_events")
+    ):
         path = f"sol.tolling_events[{index}]"
         item = _expect_mapping(item, path)
         _reject_unknown(item, frozenset({"date", "days", "reason"}), path)
@@ -1277,13 +1320,16 @@ def _parse_financial_assistance(value: Any) -> FinancialAssistanceProfile:
 
     fap_available = value.get("fap_available")
     if fap_available is not None and not isinstance(fap_available, bool):
-        raise ClaimSchemaError("financial_assistance.fap_available", "expected a boolean")
+        raise ClaimSchemaError(
+            "financial_assistance.fap_available", "expected a boolean"
+        )
 
     fap_application = _parse_date(
         value.get("fap_application_date"), "financial_assistance.fap_application_date"
     )
     fap_determination = _parse_date(
-        value.get("fap_determination_date"), "financial_assistance.fap_determination_date"
+        value.get("fap_determination_date"),
+        "financial_assistance.fap_determination_date",
     )
     if (
         fap_application is not None
@@ -1323,7 +1369,9 @@ def _parse_pricing(value: Any) -> PricingContext:
         return PricingContext()
     value = _expect_mapping(value, "pricing")
     _reject_unknown(
-        value, frozenset({"benchmark_vintage", "conversion_factor", "locality_id"}), "pricing"
+        value,
+        frozenset({"benchmark_vintage", "conversion_factor", "locality_id"}),
+        "pricing",
     )
     return PricingContext(
         benchmark_vintage=_optional_text(
@@ -1383,7 +1431,7 @@ def _optional_date_text(value: date | None) -> str | None:
 
 
 def _datetime_text(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _optional_datetime_text(value: datetime | None) -> str | None:
@@ -1429,7 +1477,9 @@ def _build_parser() -> argparse.ArgumentParser:
         ("sanitize", "emit a tokenized claim as JSON"),
     ):
         command = subparsers.add_parser(name, help=help_text)
-        command.add_argument("--input", required=True, type=Path, help="claim JSON file")
+        command.add_argument(
+            "--input", required=True, type=Path, help="claim JSON file"
+        )
         command.add_argument(
             "--key-env",
             default="KEYSTONE_PII_HMAC_KEY",
@@ -1441,7 +1491,9 @@ def _build_parser() -> argparse.ArgumentParser:
             help="environment variable holding the HMAC salt",
         )
         if name == "sanitize":
-            command.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+            command.add_argument(
+                "--output", type=Path, help="write JSON here instead of stdout"
+            )
     return parser
 
 

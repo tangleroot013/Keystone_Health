@@ -23,7 +23,12 @@ from src.claims_registry_exporter import (
     export_bundle,
     write_atomic_bytes,
 )
-from src.or_engine import AuditReport, ClaimsRegistrySchema, OrEngine, schema_to_json_dict
+from src.or_engine import (
+    AuditReport,
+    ClaimsRegistrySchema,
+    OrEngine,
+    schema_to_json_dict,
+)
 from src.schema import ClaimRecord, PiiSanitizer
 
 
@@ -52,7 +57,13 @@ class DataPondZones:
         return self.root / "scratch"
 
     def ensure_dirs(self) -> None:
-        for path in (self.intake, self.sanitized, self.audit, self.export, self.scratch):
+        for path in (
+            self.intake,
+            self.sanitized,
+            self.audit,
+            self.export,
+            self.scratch,
+        ):
             path.mkdir(parents=True, exist_ok=True)
 
 

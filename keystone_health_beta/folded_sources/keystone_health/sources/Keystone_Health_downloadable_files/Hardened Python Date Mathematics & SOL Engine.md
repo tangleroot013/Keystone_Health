@@ -282,6 +282,7 @@ Create this as an empty file so `scripts` is an importable package.
 ```python
 #!/usr/bin/env python3
 """Validate data/debts.json and, if present, the work-order queue CSV."""
+
 import csv
 import json
 import sys
@@ -295,7 +296,13 @@ QUEUE = ROOT / "data" / "action_queue.csv"
 REQUIRED = {"account_id", "document_id", "violation_type", "action_deadline", "status"}
 # Assumed set; confirm against the project's violation taxonomy.
 VIOLATION_TYPES = {"501(r)", "SOL", "NSA", "UNVERIFIED"}
-QUEUE_COLUMNS = ["Account ID", "Document ID", "Violation Type", "Action Deadline", "Status"]
+QUEUE_COLUMNS = [
+    "Account ID",
+    "Document ID",
+    "Violation Type",
+    "Action Deadline",
+    "Status",
+]
 
 
 def check_date(value, label, errors):
@@ -374,6 +381,7 @@ This script builds the queue CSV with exactly the five required columns. Console
 ```python
 #!/usr/bin/env python3
 """Build data/action_queue.csv and print RED/YELLOW alerts (no identifiers in logs)."""
+
 import csv
 import json
 import os
@@ -407,13 +415,24 @@ def main() -> None:
 
     with QUEUE.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["Account ID", "Document ID", "Violation Type", "Action Deadline", "Status"])
+        writer.writerow(
+            ["Account ID", "Document ID", "Violation Type", "Action Deadline", "Status"]
+        )
         for i, rec in enumerate(records):
-            writer.writerow([rec["account_id"], rec["document_id"],
-                             rec["violation_type"], rec["action_deadline"], rec["status"]])
+            writer.writerow(
+                [
+                    rec["account_id"],
+                    rec["document_id"],
+                    rec["violation_type"],
+                    rec["action_deadline"],
+                    rec["status"],
+                ]
+            )
             level = priority(rec, today)
             if level:
-                print(f"[{level}] row {i}: {rec['violation_type']}, deadline {rec['action_deadline']}")
+                print(
+                    f"[{level}] row {i}: {rec['violation_type']}, deadline {rec['action_deadline']}"
+                )
 
 
 if __name__ == "__main__":
@@ -426,6 +445,7 @@ Add `import os` if it's missing, add `os.umask(0o077)` after the imports, and ad
 
 ```python
 from datetime import date
+
 
 def is_time_barred(breach_date: date, as_of: date) -> bool:
     """Four-year contract SOL under 42 Pa.C.S. § 5525(a), measured from breach.
@@ -468,21 +488,39 @@ def test_501r_windows_leap_year():
     }
 
 
-@pytest.mark.parametrize("breach, as_of, expected", [
-    (date(2020, 1, 1), date(2024, 1, 1), False),  # anniversary: boundary case
-    (date(2020, 1, 1), date(2024, 1, 2), True),
-    (date(2024, 2, 29), date(2028, 3, 1), True),  # leap-day breach
-    (date(2022, 1, 1), date(2025, 6, 1), False),
-])
+@pytest.mark.parametrize(
+    "breach, as_of, expected",
+    [
+        (date(2020, 1, 1), date(2024, 1, 1), False),  # anniversary: boundary case
+        (date(2020, 1, 1), date(2024, 1, 2), True),
+        (date(2024, 2, 29), date(2028, 3, 1), True),  # leap-day breach
+        (date(2022, 1, 1), date(2025, 6, 1), False),
+    ],
+)
 def test_sol_boundaries(breach, as_of, expected):
     assert is_time_barred(breach, as_of) is expected
 
 
-@pytest.mark.parametrize("rec, today, expected", [
-    ({"violation_type": "501(r)", "action_deadline": "2027-01-01"}, date(2026, 11, 5), "RED"),
-    ({"violation_type": "NSA", "action_deadline": "2026-11-20"}, date(2026, 11, 5), "YELLOW"),
-    ({"violation_type": "NSA", "action_deadline": "2027-06-01"}, date(2026, 11, 5), None),
-])
+@pytest.mark.parametrize(
+    "rec, today, expected",
+    [
+        (
+            {"violation_type": "501(r)", "action_deadline": "2027-01-01"},
+            date(2026, 11, 5),
+            "RED",
+        ),
+        (
+            {"violation_type": "NSA", "action_deadline": "2026-11-20"},
+            date(2026, 11, 5),
+            "YELLOW",
+        ),
+        (
+            {"violation_type": "NSA", "action_deadline": "2027-06-01"},
+            date(2026, 11, 5),
+            None,
+        ),
+    ],
+)
 def test_priority(rec, today, expected):
     assert priority(rec, today) == expected
 ```
@@ -694,8 +732,10 @@ import json
 import requests
 from typing import Dict, Any
 
+
 def redact_id(identifier: str, secret: str) -> str:
     return hmac.new(secret.encode(), identifier.encode(), hashlib.sha256).hexdigest()
+
 
 def dispatch_orders():
     url = os.environ.get("DISPATCH_WEBHOOK_URL", "")
@@ -720,7 +760,7 @@ def dispatch_orders():
             "document_id_hash": redact_id(debt["document_id"], secret),
             "violation_type": debt["violation_type"],
             "deadline": debt["action_deadline"],
-            "status": debt["status"]
+            "status": debt["status"],
         }
 
         try:
@@ -729,15 +769,19 @@ def dispatch_orders():
                 json=payload,
                 headers={"X-Idempotency-Key": idempotency_key},
                 allow_redirects=False,
-                timeout=10
+                timeout=10,
             )
             response.raise_for_status()
         except requests.exceptions.RequestException:
             # Redact identifier in error logs
-            print(f"Failed to dispatch order for doc_hash: {payload['document_id_hash']}")
+            print(
+                f"Failed to dispatch order for doc_hash: {payload['document_id_hash']}"
+            )
+
 
 class SecurityError(Exception):
     pass
+
 
 if __name__ == "__main__":
     dispatch_orders()
@@ -754,12 +798,18 @@ import hashlib
 from datetime import datetime, timedelta
 from typing import Dict, List
 
+
 def calculate_501r_deadlines(billing_date_str: str) -> Dict[str, str]:
     billing_date = datetime.strptime(billing_date_str, "%Y-%m-%d")
     return {
-        "eca_prohibition_end": (billing_date + timedelta(days=120)).strftime("%Y-%m-%d"),
-        "fap_application_end": (billing_date + timedelta(days=240)).strftime("%Y-%m-%d")
+        "eca_prohibition_end": (billing_date + timedelta(days=120)).strftime(
+            "%Y-%m-%d"
+        ),
+        "fap_application_end": (billing_date + timedelta(days=240)).strftime(
+            "%Y-%m-%d"
+        ),
     }
+
 
 def generate_notices():
     secret = os.environ.get("HMAC_SECRET")
@@ -771,7 +821,9 @@ def generate_notices():
 
     notices: List[Dict[str, str]] = []
     for debt in debts:
-        masked_id = hmac.new(secret.encode(), debt["account_id"].encode(), hashlib.sha256).hexdigest()
+        masked_id = hmac.new(
+            secret.encode(), debt["account_id"].encode(), hashlib.sha256
+        ).hexdigest()
         notice_content = f"Notice for Account {masked_id}: "
 
         if debt["violation_type"] == "501(r)":
@@ -787,6 +839,7 @@ def generate_notices():
     with open("data/generated_notices.json", "w") as f:
         json.dump(notices, f, indent=2)
 
+
 if __name__ == "__main__":
     generate_notices()
 ```
@@ -799,22 +852,27 @@ import pytest
 from datetime import datetime
 from scripts.generate_notices import calculate_501r_deadlines
 
+
 def is_time_barred(breach_date_str: str) -> bool:
     breach_date = datetime.strptime(breach_date_str, "%Y-%m-%d")
     # Simplified PA 4-year SOL logic
     return (datetime.now() - breach_date).days > (4 * 365)
 
+
 @pytest.fixture
 def sample_billing_date():
     return "2026-01-01"
+
 
 def test_501r_eca_window(sample_billing_date):
     deadlines = calculate_501r_deadlines(sample_billing_date)
     assert deadlines["eca_prohibition_end"] == "2026-05-01"
 
+
 def test_501r_fap_window(sample_billing_date):
     deadlines = calculate_501r_deadlines(sample_billing_date)
     assert deadlines["fap_application_end"] == "2026-08-29"
+
 
 def test_sol_logic():
     assert is_time_barred("2020-01-01") is True
@@ -1060,8 +1118,10 @@ import json
 import requests
 from typing import Dict, Any
 
+
 def redact_id(identifier: str, secret: str) -> str:
     return hmac.new(secret.encode(), identifier.encode(), hashlib.sha256).hexdigest()
+
 
 def dispatch_orders():
     url = os.environ.get("DISPATCH_WEBHOOK_URL", "")
@@ -1086,7 +1146,7 @@ def dispatch_orders():
             "document_id_hash": redact_id(debt["document_id"], secret),
             "violation_type": debt["violation_type"],
             "deadline": debt["action_deadline"],
-            "status": debt["status"]
+            "status": debt["status"],
         }
 
         try:
@@ -1095,15 +1155,19 @@ def dispatch_orders():
                 json=payload,
                 headers={"X-Idempotency-Key": idempotency_key},
                 allow_redirects=False,
-                timeout=10
+                timeout=10,
             )
             response.raise_for_status()
         except requests.exceptions.RequestException:
             # Redact identifier in error logs
-            print(f"Failed to dispatch order for doc_hash: {payload['document_id_hash']}")
+            print(
+                f"Failed to dispatch order for doc_hash: {payload['document_id_hash']}"
+            )
+
 
 class SecurityError(Exception):
     pass
+
 
 if __name__ == "__main__":
     dispatch_orders()
@@ -1120,12 +1184,18 @@ import hashlib
 from datetime import datetime, timedelta
 from typing import Dict, List
 
+
 def calculate_501r_deadlines(billing_date_str: str) -> Dict[str, str]:
     billing_date = datetime.strptime(billing_date_str, "%Y-%m-%d")
     return {
-        "eca_prohibition_end": (billing_date + timedelta(days=120)).strftime("%Y-%m-%d"),
-        "fap_application_end": (billing_date + timedelta(days=240)).strftime("%Y-%m-%d")
+        "eca_prohibition_end": (billing_date + timedelta(days=120)).strftime(
+            "%Y-%m-%d"
+        ),
+        "fap_application_end": (billing_date + timedelta(days=240)).strftime(
+            "%Y-%m-%d"
+        ),
     }
+
 
 def generate_notices():
     secret = os.environ.get("HMAC_SECRET")
@@ -1137,7 +1207,9 @@ def generate_notices():
 
     notices: List[Dict[str, str]] = []
     for debt in debts:
-        masked_id = hmac.new(secret.encode(), debt["account_id"].encode(), hashlib.sha256).hexdigest()
+        masked_id = hmac.new(
+            secret.encode(), debt["account_id"].encode(), hashlib.sha256
+        ).hexdigest()
         notice_content = f"Notice for Account {masked_id}: "
 
         if debt["violation_type"] == "501(r)":
@@ -1153,6 +1225,7 @@ def generate_notices():
     with open("data/generated_notices.json", "w") as f:
         json.dump(notices, f, indent=2)
 
+
 if __name__ == "__main__":
     generate_notices()
 ```
@@ -1165,22 +1238,27 @@ import pytest
 from datetime import datetime
 from scripts.generate_notices import calculate_501r_deadlines
 
+
 def is_time_barred(breach_date_str: str) -> bool:
     breach_date = datetime.strptime(breach_date_str, "%Y-%m-%d")
     # Simplified PA 4-year SOL logic
     return (datetime.now() - breach_date).days > (4 * 365)
 
+
 @pytest.fixture
 def sample_billing_date():
     return "2026-01-01"
+
 
 def test_501r_eca_window(sample_billing_date):
     deadlines = calculate_501r_deadlines(sample_billing_date)
     assert deadlines["eca_prohibition_end"] == "2026-05-01"
 
+
 def test_501r_fap_window(sample_billing_date):
     deadlines = calculate_501r_deadlines(sample_billing_date)
     assert deadlines["fap_application_end"] == "2026-08-29"
+
 
 def test_sol_logic():
     assert is_time_barred("2020-01-01") is True

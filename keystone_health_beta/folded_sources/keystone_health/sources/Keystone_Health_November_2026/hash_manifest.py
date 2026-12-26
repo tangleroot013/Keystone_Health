@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """hash_manifest.py - writes MANIFEST.sha256 (sha256 of every tracked-style file) for backwards auditability."""
+
 import hashlib
 from pathlib import Path
 

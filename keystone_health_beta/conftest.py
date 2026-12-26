@@ -1,11 +1,13 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 EXTRA_PATHS = [
     ROOT / "folded_sources/keystone_health/sources/keystone-sync",
-    ROOT / "folded_sources/keystone_health/sources/pennsylvania-health-insurance-audit-2026",
-    ROOT / "folded_sources/keystone_health/sources/Keystone_Health_downloadable_files/scripts",
+    ROOT
+    / "folded_sources/keystone_health/sources/pennsylvania-health-insurance-audit-2026",
+    ROOT
+    / "folded_sources/keystone_health/sources/Keystone_Health_downloadable_files/scripts",
     ROOT / "folded_sources/keystone_health/tests",
 ]
 

@@ -48,22 +48,20 @@ from src.audit_types import (
     get_pa_py2027_multiplier,
     money,
 )
+from src.carc_rule_layer import (
+    evaluate_record_carc_findings,
+)
 from src.fceua_rules import FCEUACreditorRule
 from src.mpfs_fmv import (
     MPFSItem,
     PARatingAreaRegistry,
-    calculate_fmv as calculate_mpfs_fmv,
 )
+from src.mpfs_fmv import calculate_fmv as calculate_mpfs_fmv
 from src.sb1071_ncci_rules import (
     DEFAULT_PA_SB1071_MAX_COINSURANCE,
     NCCIPEPEdit,
     NCCIPTPModifierRule,
     PASB1071OutpatientCoinsuranceRule,
-)
-from src.carc_rule_layer import (
-    CarcAdjustment,
-    audit_carc_adjustments,
-    evaluate_record_carc_findings,
 )
 
 __all__ = [
@@ -79,9 +77,9 @@ __all__ = [
     "ClaimStatus",
     "CollectorType",
     "MPFSHeuristicRule",
+    "NSACostSharingRule",
     "NetworkStatus",
     "NonProfit501rRule",
-    "NSACostSharingRule",
     "PASOLRule",
     "add_years_clamped",
     "calculate_fmv",
@@ -112,9 +110,9 @@ def calculate_record_fmv(
         item = MPFSItem(
             hcpcs_code=record.claim_id,
             work_rvu=record.work_rvu,
-            non_facility_pe_rvu=record.pe_rvu_non_facility or Decimal("0"),
-            facility_pe_rvu=record.pe_rvu_facility or Decimal("0"),
-            mp_rvu=record.mp_rvu or Decimal("0"),
+            non_facility_pe_rvu=record.pe_rvu_non_facility or Decimal(0),
+            facility_pe_rvu=record.pe_rvu_facility or Decimal(0),
+            mp_rvu=record.mp_rvu or Decimal(0),
         )
         result = calculate_mpfs_fmv(
             item,
@@ -130,9 +128,7 @@ def calculate_record_fmv(
     # work/PE/MP GPCI triple from src.mpfs_fmv.py.
     multiplier = PA_PY2027_GPCI_MULTIPLIERS[resolved_area]
     return money(
-        Decimal(str(record.mpfs_base_rate))
-        * multiplier
-        * Decimal(str(record.modifier))
+        Decimal(str(record.mpfs_base_rate)) * multiplier * Decimal(str(record.modifier))
     )
 
 
@@ -214,7 +210,7 @@ class MPFSHeuristicRule:
         ratio = (Decimal(record.billed_amount) / fmv_amount).quantize(
             Decimal("0.0001"), rounding=ROUND_HALF_UP
         )
-        variance_pct = ((ratio - Decimal("1.0000")) * Decimal("100")).quantize(
+        variance_pct = ((ratio - Decimal("1.0000")) * Decimal(100)).quantize(
             TWO_PLACES, rounding=ROUND_HALF_UP
         )
         if ratio >= PRICE_VARIANCE_RATIO or variance_pct > Decimal("40.00"):
@@ -253,9 +249,7 @@ class AuditEngine:
             PASB1071OutpatientCoinsuranceRule(
                 max_coinsurance_rate=max_coinsurance_rate
             ),
-            NCCIPTPModifierRule(
-                edits=ncci_edits, allowed_modifiers=allowed_modifiers
-            ),
+            NCCIPTPModifierRule(edits=ncci_edits, allowed_modifiers=allowed_modifiers),
             FCEUACreditorRule(),
         ]
 
@@ -266,7 +260,7 @@ class AuditEngine:
             ratio = (Decimal(record.billed_amount) / fmv).quantize(
                 Decimal("0.0001"), rounding=ROUND_HALF_UP
             )
-            variance_pct = ((ratio - Decimal("1.0000")) * Decimal("100")).quantize(
+            variance_pct = ((ratio - Decimal("1.0000")) * Decimal(100)).quantize(
                 TWO_PLACES, rounding=ROUND_HALF_UP
             )
         else:

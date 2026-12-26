@@ -78,7 +78,7 @@ def is_valid_npi(value: str) -> bool:
 
 
 def _token(prefix: str, value: str, salt: str) -> str:
-    message = f"{prefix}:{value}".encode("utf-8")
+    message = f"{prefix}:{value}".encode()
     digest = hmac.new(
         salt.encode("utf-8"),
         message,
@@ -94,7 +94,9 @@ def scrub_pii_line(text: str, salt: str) -> str:
     out = SSN_RE.sub(lambda m: _token("SSN", m.group(0), salt), text)
     out = EMAIL_RE.sub(lambda m: _token("EMAIL", m.group(0), salt), out)
     out = NPI_RE.sub(
-        lambda m: _token("NPI", m.group(0), salt) if is_valid_npi(m.group(0)) else m.group(0),
+        lambda m: (
+            _token("NPI", m.group(0), salt) if is_valid_npi(m.group(0)) else m.group(0)
+        ),
         out,
     )
     return out

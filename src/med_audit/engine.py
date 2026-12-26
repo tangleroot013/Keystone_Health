@@ -5,11 +5,17 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from . import rules as _loaded_rules  # noqa: F401 - registers default rule handlers
 from .config_loader import load_audit_config
-from .models import AuditFinding, AuditReport, LetterIdentityContext, RawClaimInput, ZERO
+from .models import (
+    ZERO,
+    AuditFinding,
+    AuditReport,
+    LetterIdentityContext,
+    RawClaimInput,
+)
 from .reference_data import lookup_mpfs_benchmark
 from .registry import RuleRegistry, default_registry
-from . import rules as _loaded_rules  # noqa: F401 - registers default rule handlers
 from .sanitizer import PiiSanitizer
 from .templates import render_letter
 
@@ -93,7 +99,10 @@ class ForensicAuditEngine:
             Decimal("0.00"),
         )
         # Do not double-count if multiple findings flag overlapping portions above demanded amount
-        if raw_claim.demanded_amount > ZERO and total_flagged_overcharge > raw_claim.demanded_amount:
+        if (
+            raw_claim.demanded_amount > ZERO
+            and total_flagged_overcharge > raw_claim.demanded_amount
+        ):
             capped_overcharge = raw_claim.demanded_amount
         else:
             capped_overcharge = total_flagged_overcharge
@@ -108,7 +117,9 @@ class ForensicAuditEngine:
             "in_network_cost_share": str(raw_claim.in_network_cost_share),
             "agb_cap_amount": str(raw_claim.agb_cap_amount),
             "demanded_amount": str(raw_claim.demanded_amount),
-            "duplicate_or_unbundled_charges": str(raw_claim.duplicate_or_unbundled_charges),
+            "duplicate_or_unbundled_charges": str(
+                raw_claim.duplicate_or_unbundled_charges
+            ),
             "sum_rule_overcharges": str(total_flagged_overcharge),
             "estimated_disputable_overcharge": str(capped_overcharge),
         }
@@ -146,10 +157,7 @@ class ForensicAuditEngine:
         """Run audit and generate requested (or auto-routed) dispute letters."""
         report, identity = self.audit(raw_claim)
         chosen = template_ids if template_ids else report.recommended_templates
-        letters = [
-            render_letter(tid, raw_claim, identity, report)
-            for tid in chosen
-        ]
+        letters = [render_letter(tid, raw_claim, identity, report) for tid in chosen]
         return report, letters
 
 
@@ -174,7 +182,11 @@ def format_report_markdown(report: AuditReport) -> str:
         lines.append("- No statutory violations or billing variances flagged.")
     else:
         for f in report.findings:
-            tpl = f" -> Template `{f.recommended_template}`" if f.recommended_template else ""
+            tpl = (
+                f" -> Template `{f.recommended_template}`"
+                if f.recommended_template
+                else ""
+            )
             lines.append(
                 f"- **[{f.severity.upper()}] {f.title}** ({f.citation}){tpl}\n"
                 f"  {f.description}"

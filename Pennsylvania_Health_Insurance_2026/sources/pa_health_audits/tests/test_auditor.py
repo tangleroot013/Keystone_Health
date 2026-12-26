@@ -7,7 +7,6 @@ import hmac
 import re
 
 import pytest
-
 from pa_health_audits.auditor import (
     AuditFinding,
     audit_claim_line,
@@ -152,12 +151,12 @@ def test_hmac_token_stability_and_salt_isolation():
 
     expected_ssn_digest = hmac.new(
         salt_a.encode("utf-8"),
-        f"SSN:{ssn}".encode("utf-8"),
+        f"SSN:{ssn}".encode(),
         hashlib.sha256,
     ).hexdigest()[:16]
     expected_email_digest = hmac.new(
         salt_a.encode("utf-8"),
-        f"EMAIL:{email}".encode("utf-8"),
+        f"EMAIL:{email}".encode(),
         hashlib.sha256,
     ).hexdigest()[:16]
 
@@ -169,4 +168,7 @@ def test_hmac_token_stability_and_salt_isolation():
 def test_scrub_pii_line_requires_salt_and_handles_clean_text():
     with pytest.raises(ValueError, match="salt is required"):
         scrub_pii_line("user@example.com", salt="")
-    assert scrub_pii_line("Plain line with no PII", salt="any-salt") == "Plain line with no PII"
+    assert (
+        scrub_pii_line("Plain line with no PII", salt="any-salt")
+        == "Plain line with no PII"
+    )

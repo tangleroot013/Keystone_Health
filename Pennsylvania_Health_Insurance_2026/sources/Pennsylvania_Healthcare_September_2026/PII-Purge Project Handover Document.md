@@ -94,11 +94,12 @@ import os
 from pathlib import Path
 from purge import scrub_dir
 
+
 class TestScrub(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path('tmp_test')
+        self.tmp = Path("tmp_test")
         self.tmp.mkdir(exist_ok=True)
-        (self.tmp / 'secret.txt').write_text('my-email@example.com')
+        (self.tmp / "secret.txt").write_text("my-email@example.com")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -106,14 +107,16 @@ class TestScrub(unittest.TestCase):
     def test_interactive_scrub(self):
         # Simulate user confirmation prompt typing 'SCRUB'
         from unittest.mock import patch
-        with patch('builtins.input', return_value='SCRUB'):
-            rc = scrub_dir(str(self.tmp))
-        
-        self.assertEqual(rc, 0)
-        self.assertTrue((self.tmp / 'secret.txt.bak').exists())
-        self.assertIn('<REDACTED>', (self.tmp / 'secret.txt').read_text())
 
-if __name__ == '__main__':
+        with patch("builtins.input", return_value="SCRUB"):
+            rc = scrub_dir(str(self.tmp))
+
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.tmp / "secret.txt.bak").exists())
+        self.assertIn("<REDACTED>", (self.tmp / "secret.txt").read_text())
+
+
+if __name__ == "__main__":
     unittest.main()
 ```
 

@@ -13,8 +13,8 @@ import re
 import sys
 import tempfile
 import unicodedata
-from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +71,9 @@ def _load_serializer_module(root: Path) -> Any:
     for candidate in candidates:
         if candidate.is_file():
             _reject_symlink(candidate)
-            spec = importlib.util.spec_from_file_location("curated_ledger_serializer", str(candidate))
+            spec = importlib.util.spec_from_file_location(
+                "curated_ledger_serializer", str(candidate)
+            )
             if spec and spec.loader:
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
@@ -105,10 +107,10 @@ def parse_decimal(value: Any) -> Decimal | None:
 
 
 def variance_tier(billed: Decimal, benchmark: Decimal) -> tuple[str, str]:
-    if benchmark <= Decimal("0"):
+    if benchmark <= Decimal(0):
         return ("unscored", "0.00")
     ratio = (billed - benchmark) / benchmark
-    pct = (ratio * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    pct = (ratio * Decimal(100)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if ratio < Decimal("0.15"):
         tier = "pass"
     elif ratio <= Decimal("0.40"):
@@ -142,7 +144,9 @@ def scaffold_zones(root: Path) -> None:
     )
 
 
-def _build_typed_candidate(obj: dict[str, Any], src_stem: str, line_no: int, salt: bytes) -> dict[str, Any]:
+def _build_typed_candidate(
+    obj: dict[str, Any], src_stem: str, line_no: int, salt: bytes
+) -> dict[str, Any]:
     billed = parse_decimal(obj.get("billed_amount"))
     benchmark = parse_decimal(obj.get("benchmark_amount"))
     if billed is None or benchmark is None:
@@ -154,11 +158,17 @@ def _build_typed_candidate(obj: dict[str, Any], src_stem: str, line_no: int, sal
     statute = str(obj.get("statute_ref", "UNSPECIFIED")).strip() or "UNSPECIFIED"
 
     patient_ref = str(obj.get("patient_id", obj.get("subject_pseudonym", "unknown")))
-    record_id = str(obj.get("claim_id", obj.get("record_hash_id", f"{src_stem}:{line_no}")))
+    record_id = str(
+        obj.get("claim_id", obj.get("record_hash_id", f"{src_stem}:{line_no}"))
+    )
 
     candidate: dict[str, Any] = {
-        "record_hash_id": record_id if record_id.startswith("hmac256:") else hmac_pseudonymize(record_id, salt),
-        "subject_pseudonym": patient_ref if patient_ref.startswith("hmac256:") else hmac_pseudonymize(patient_ref, salt),
+        "record_hash_id": record_id
+        if record_id.startswith("hmac256:")
+        else hmac_pseudonymize(record_id, salt),
+        "subject_pseudonym": patient_ref
+        if patient_ref.startswith("hmac256:")
+        else hmac_pseudonymize(patient_ref, salt),
         "statute_domain": domain,
         "statute_ref": statute,
         "billed_decimal": format(billed, "f"),
@@ -170,11 +180,31 @@ def _build_typed_candidate(obj: dict[str, Any], src_stem: str, line_no: int, sal
     }
 
     passthrough_keys = {
-        "FDCPA": ("collector_role", "validation_notice_sent", "dispute_window_flag", "representation_flags"),
-        "NSA": ("service_category", "qpa_decimal", "idr_eligible", "balance_bill_prohibited_flag"),
-        "PA_5525A": ("service_date_iso", "accrual_date_iso", "limitations_window_years", "tolling_indicator"),
+        "FDCPA": (
+            "collector_role",
+            "validation_notice_sent",
+            "dispute_window_flag",
+            "representation_flags",
+        ),
+        "NSA": (
+            "service_category",
+            "qpa_decimal",
+            "idr_eligible",
+            "balance_bill_prohibited_flag",
+        ),
+        "PA_5525A": (
+            "service_date_iso",
+            "accrual_date_iso",
+            "limitations_window_years",
+            "tolling_indicator",
+        ),
         "FCEUA": ("incorporates_fdcpa", "unfair_practice_codes", "state_action_ref"),
-        "IRC_501R": ("hospital_org_hash", "fap_screening_status", "eca_flag", "agb_cap_decimal"),
+        "IRC_501R": (
+            "hospital_org_hash",
+            "fap_screening_status",
+            "eca_flag",
+            "agb_cap_decimal",
+        ),
     }[domain]
 
     for key in passthrough_keys:
@@ -213,7 +243,7 @@ def build_curated_and_marts(root: Path, salt: bytes) -> None:
                 except Exception as exc:
                     quarantine_records.append(
                         {
-                            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                            "timestamp_utc": datetime.now(UTC).isoformat(),
                             "source": src.name,
                             "line": line_no,
                             "reason": str(exc),
@@ -232,7 +262,13 @@ def build_curated_and_marts(root: Path, salt: bytes) -> None:
         if quarantine_path.exists():
             _reject_symlink(quarantine_path)
             existing_q = quarantine_path.read_text(encoding="utf-8")
-        q_lines = "\n".join(json.dumps(r, sort_keys=True, allow_nan=False) for r in quarantine_records) + "\n"
+        q_lines = (
+            "\n".join(
+                json.dumps(r, sort_keys=True, allow_nan=False)
+                for r in quarantine_records
+            )
+            + "\n"
+        )
         atomic_write_text(quarantine_path, existing_q + q_lines)
 
     counts = serializer.serialize_ledger_batch(
@@ -242,7 +278,12 @@ def build_curated_and_marts(root: Path, salt: bytes) -> None:
         source_label=",".join(source_labels[:5]) if source_labels else "raw_batch",
     )
 
-    tier_counts = {"pass": 0, "potential_audit": 0, "critical_overcharge": 0, "unscored": 0}
+    tier_counts = {
+        "pass": 0,
+        "potential_audit": 0,
+        "critical_overcharge": 0,
+        "unscored": 0,
+    }
     statute_counts: dict[str, int] = {}
     curated_count = 0
 
@@ -265,13 +306,18 @@ def build_curated_and_marts(root: Path, salt: bytes) -> None:
         "tier_counts": {} if suppressed_small_cells else tier_counts,
         "disclaimer": "Pricing variance bands do not constitute legal or statutory adjudication.",
     }
-    atomic_write_text(pond_dir / "variance_summary.json", json.dumps(variance_summary, indent=2, sort_keys=True) + "\n")
+    atomic_write_text(
+        pond_dir / "variance_summary.json",
+        json.dumps(variance_summary, indent=2, sort_keys=True) + "\n",
+    )
     atomic_write_text(
         pond_dir / "statutory_counts.json",
         json.dumps(
             {
                 "small_cell_suppressed": suppressed_small_cells,
-                "counts": {} if suppressed_small_cells else dict(sorted(statute_counts.items())),
+                "counts": {}
+                if suppressed_small_cells
+                else dict(sorted(statute_counts.items())),
             },
             indent=2,
             sort_keys=True,
@@ -280,14 +326,16 @@ def build_curated_and_marts(root: Path, salt: bytes) -> None:
     )
 
     prov_entry = {
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "timestamp_utc": datetime.now(UTC).isoformat(),
         "curated_count": curated_count,
         "quarantined_count": len(quarantine_records) + counts.get("quarantined", 0),
         "small_cell_suppressed": suppressed_small_cells,
     }
     prov_path = manifests_dir / "provenance.jsonl"
     existing_prov = prov_path.read_text(encoding="utf-8") if prov_path.exists() else ""
-    atomic_write_text(prov_path, existing_prov + json.dumps(prov_entry, sort_keys=True) + "\n")
+    atomic_write_text(
+        prov_path, existing_prov + json.dumps(prov_entry, sort_keys=True) + "\n"
+    )
 
 
 def write_manifest(root: Path) -> Path:
@@ -335,15 +383,23 @@ def verify_manifest(root: Path) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Scaffold and verify Keystone Data Pond.")
-    parser.add_argument("--root", required=True, type=Path, help="Target data pond directory")
-    parser.add_argument("--salt-env", default="KEYSTONE_HMAC_SALT", help="Env var holding HMAC salt")
-    parser.add_argument("--verify", action="store_true", help="Verify MANIFEST.sha256 after writing")
+    parser = argparse.ArgumentParser(
+        description="Scaffold and verify Keystone Data Pond."
+    )
+    parser.add_argument(
+        "--root", required=True, type=Path, help="Target data pond directory"
+    )
+    parser.add_argument(
+        "--salt-env", default="KEYSTONE_HMAC_SALT", help="Env var holding HMAC salt"
+    )
+    parser.add_argument(
+        "--verify", action="store_true", help="Verify MANIFEST.sha256 after writing"
+    )
     args = parser.parse_args()
 
     salt_str = os.environ.get(args.salt_env, "")
     if not salt_str:
-        salt = hashlib.sha256(f"ephemeral:{args.root.resolve()}".encode("utf-8")).digest()
+        salt = hashlib.sha256(f"ephemeral:{args.root.resolve()}".encode()).digest()
     else:
         salt = salt_str.encode("utf-8")
 
