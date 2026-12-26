@@ -1,4 +1,4 @@
-"""PA Health Audits package exports."""
+"""PA Health Audits top-level package exports."""
 
 from __future__ import annotations
 

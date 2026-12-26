@@ -1,4 +1,4 @@
-"""CMS payload parser utilities for animated-umbrella tests."""
+"""CMS payload parser utilities."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass
 class CmsRecord:
-    """Parsed CMS record entry."""
+    """Parsed CMS record."""
 
     record_id: str
     code: str = ""

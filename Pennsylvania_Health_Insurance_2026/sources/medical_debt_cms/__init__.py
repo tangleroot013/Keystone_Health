@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass
 class WorkOrder:
-    """Represents a medical debt work order dispatched to a collector or queue."""
+    """Work order dispatched for medical debt review or collection."""
 
     work_order_id: str
     claim_id: str
@@ -17,7 +17,7 @@ class WorkOrder:
 
 
 def dispatch_work_orders(orders: list[dict[str, Any] | WorkOrder] | None = None) -> list[WorkOrder]:
-    """Normalize and dispatch work orders into structured WorkOrder records."""
+    """Normalize and dispatch work orders."""
     dispatched: list[WorkOrder] = []
     for idx, item in enumerate(orders or []):
         if isinstance(item, WorkOrder):
@@ -42,8 +42,7 @@ def dispatch_work_orders(orders: list[dict[str, Any] | WorkOrder] | None = None)
 
 
 def fetch_cms_records(limit: int = 10) -> list[dict[str, Any]]:
-    """Return mock CMS medical debt records for unit tests."""
-    count = max(0, int(limit))
+    """Return mock CMS records for tests."""
     return [
         {
             "record_id": f"cms-{i + 1}",
@@ -51,5 +50,5 @@ def fetch_cms_records(limit: int = 10) -> list[dict[str, Any]]:
             "amount_cents": 15000 * (i + 1),
             "status": "open",
         }
-        for i in range(count)
+        for i in range(max(0, int(limit)))
     ]

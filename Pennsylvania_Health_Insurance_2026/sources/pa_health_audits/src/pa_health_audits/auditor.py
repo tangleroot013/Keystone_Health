@@ -1,4 +1,4 @@
-"""Core claim audit helpers for pa_health_audits."""
+"""Claim audit logic for pa_health_audits."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass
 class AuditResult:
-    """Result of auditing a claim record."""
+    """Audit result for a single claim."""
 
     claim_id: str
     passed: bool = True
@@ -16,7 +16,7 @@ class AuditResult:
 
 
 def run_audit(claims: list[dict[str, Any]] | None = None) -> list[AuditResult]:
-    """Evaluate claim dictionaries and return AuditResult entries."""
+    """Audit claim records and return AuditResult list."""
     results: list[AuditResult] = []
     for idx, claim in enumerate(claims or []):
         cid = str(claim.get("claim_id") or claim.get("id") or f"c-{idx + 1}")

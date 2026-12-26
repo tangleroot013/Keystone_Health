@@ -1,4 +1,4 @@
-"""Sync dashboard helpers for keystone-sync tests."""
+"""Sync dashboard utilities for keystone-sync tests."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass
 class DashboardSummary:
-    """Summary state for repository synchronization dashboards."""
+    """Summary of repository sync state."""
 
     synced_repos: int
     pending_repos: int
@@ -16,7 +16,7 @@ class DashboardSummary:
 
 
 def build_dashboard_state(repos: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Build a serializable dashboard state dictionary from repository status records."""
+    """Build dashboard state dictionary from repository status records."""
     items = list(repos or [])
     synced = sum(1 for r in items if r.get("synced", True))
     pending = max(0, len(items) - synced)
@@ -30,7 +30,7 @@ def build_dashboard_state(repos: list[dict[str, Any]] | None = None) -> dict[str
 
 
 def render_dashboard_text(state: dict[str, Any] | None = None) -> str:
-    """Render a plain-text dashboard report."""
+    """Render plain-text summary of sync dashboard."""
     st = state or build_dashboard_state([])
     return (
         f"Keystone Sync Dashboard: healthy={st.get('healthy', True)} "
