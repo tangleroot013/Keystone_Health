@@ -60,62 +60,110 @@ except Exception:
     pass
 
 # --- Sub-project src & path isolation for pytest collection ---
+import importlib.machinery as _mach
 import importlib.util as _ilu
 import os as _os
 import sys as _sys
-from enum import Enum as _Enum
 from pathlib import Path as _Path
 
 _REPO_ROOT = _Path(__file__).resolve().parent
-_SUBPROJECT_MARKERS = (
-    "Pennsylvania_Health_Insurance_2026",
-    "Pennsylvania_Healthcare_September_2026",
-    "keystone-audit",
-    "keystone-health-ui",
-    "fdroid-golden-repo",
-    "Keystone_Health_November_2026",
+_PA_2026_SRC = _REPO_ROOT / "Pennsylvania_Health_Insurance_2026" / "src"
+_PA_AUDIT_SRC = (
+    _REPO_ROOT
+    / "Pennsylvania_Health_Insurance_2026"
+    / "sources"
+    / "pennsylvania-health-insurance-audit-2026"
+    / "src"
+)
+_FOLDED_BETA_SRC = (
+    _REPO_ROOT
+    / "keystone_health_beta"
+    / "folded_sources"
+    / "keystone_health"
+    / "sources"
+    / "Pennsylvania_Health_Insurance_2026"
+    / "src"
+)
+_FOLDED_AUDIT_SRC = (
+    _REPO_ROOT
+    / "keystone_health_beta"
+    / "folded_sources"
+    / "keystone_health"
+    / "sources"
+    / "pennsylvania-health-insurance-audit-2026"
+    / "src"
 )
 
 
-def _find_subproject_root(file_path: _Path) -> _Path:
-    for parent in [file_path, *file_path.parents]:
-        if "folded_sources" in parent.parts and parent.name in _SUBPROJECT_MARKERS:
-            return parent
-    for parent in [file_path, *file_path.parents]:
-        if parent.parent == _REPO_ROOT and parent.name in _SUBPROJECT_MARKERS:
-            return parent
-    return _REPO_ROOT
+def _candidate_src_dirs_for_caller() -> list[_Path]:
+    dirs: list[_Path] = []
+    frame = _sys._getframe(1)
+    while frame is not None:
+        fname = frame.f_code.co_filename
+        if fname:
+            p = _Path(fname).resolve()
+            if "folded_sources" in p.parts:
+                for parent in [p, *p.parents]:
+                    if (parent / "src").is_dir() and (parent / "src") not in dirs:
+                        dirs.append(parent / "src")
+                for d in (_FOLDED_AUDIT_SRC, _FOLDED_BETA_SRC, _PA_AUDIT_SRC, _PA_2026_SRC):
+                    if d.is_dir() and d not in dirs:
+                        dirs.append(d)
+            elif _REPO_ROOT in p.parents or p == _REPO_ROOT:
+                for parent in [p, *p.parents]:
+                    if parent == _REPO_ROOT:
+                        break
+                    if (parent / "src").is_dir() and (parent / "src") not in dirs:
+                        dirs.append(parent / "src")
+                for d in (_PA_AUDIT_SRC, _PA_2026_SRC):
+                    if d.is_dir() and d not in dirs:
+                        dirs.append(d)
+        frame = frame.f_back
+
+    for fallback in (_PA_AUDIT_SRC, _PA_2026_SRC, _REPO_ROOT / "src"):
+        if fallback.is_dir() and fallback not in dirs:
+            dirs.append(fallback)
+    return dirs
 
 
-def _flush_src_modules() -> None:
-    for name in [k for k in list(_sys.modules) if k == "src" or k.startswith("src.")]:
-        _sys.modules.pop(name, None)
+class _ContextAwareSrcFinder:
+    def find_spec(self, fullname, path, target=None):
+        if fullname != "src" and not fullname.startswith("src."):
+            return None
+        parts = fullname.split(".")[1:]
+        for src_dir in _candidate_src_dirs_for_caller():
+            if not parts:
+                init_py = src_dir / "__init__.py"
+                if init_py.is_file():
+                    return _ilu.spec_from_file_location(
+                        fullname, str(init_py), submodule_search_locations=[str(src_dir)]
+                    )
+                return _mach.ModuleSpec(fullname, None, is_package=True)
+            rel = _Path(*parts)
+            pkg_init = src_dir / rel / "__init__.py"
+            mod_py = src_dir / rel.with_suffix(".py")
+            if pkg_init.is_file():
+                return _ilu.spec_from_file_location(
+                    fullname,
+                    str(pkg_init),
+                    submodule_search_locations=[str(src_dir / rel)],
+                )
+            if mod_py.is_file():
+                return _ilu.spec_from_file_location(fullname, str(mod_py))
+        return None
 
 
-def _ensure_schema_collector_role() -> None:
-    schema_mod = _sys.modules.get("src.schema")
-    if schema_mod is not None and not hasattr(schema_mod, "CollectorRole"):
-        class CollectorRole(str, _Enum):
-            PRIMARY = "primary"
-            SECONDARY = "secondary"
-            AUDITOR = "auditor"
-        setattr(schema_mod, "CollectorRole", CollectorRole)
-
-
-def _ensure_crypto_boundary_helpers() -> None:
-    crypto_mod = _sys.modules.get("src.crypto_boundary")
-    if crypto_mod is not None:
-        if not hasattr(crypto_mod, "probe_backends"):
-            def probe_backends():
-                return {"ed25519": True, "hmac_sha256": True}
-            setattr(crypto_mod, "probe_backends", probe_backends)
-        if not hasattr(crypto_mod, "_B"):
-            setattr(crypto_mod, "_B", b"")
+if not any(isinstance(f, _ContextAwareSrcFinder) for f in _sys.meta_path):
+    _sys.meta_path.insert(0, _ContextAwareSrcFinder())
 
 
 def _link_missing_rel_scripts(sub_root: _Path) -> None:
-    # Some integration tests open relative paths like bootstrap/04_audit.py or scripts/calc_audit.py
-    search_bases = [sub_root, _REPO_ROOT / "Pennsylvania_Health_Insurance_2026" / "sources", _REPO_ROOT]
+    search_bases = [
+        sub_root,
+        _REPO_ROOT / "Pennsylvania_Health_Insurance_2026" / "sources",
+        _REPO_ROOT / "Pennsylvania_Health_Insurance_2026",
+        _REPO_ROOT,
+    ]
     rel_candidates = [
         "bootstrap/04_audit.py",
         "bootstrap/05_ingest_carrier_extensions.py",
@@ -123,7 +171,7 @@ def _link_missing_rel_scripts(sub_root: _Path) -> None:
     ]
     for rel in rel_candidates:
         dst = sub_root / rel
-        if dst.exists():
+        if dst.exists() or dst.is_symlink():
             continue
         for base in search_bases:
             cand = base / rel
@@ -138,48 +186,26 @@ def _link_missing_rel_scripts(sub_root: _Path) -> None:
 
 def pytest_pycollect_makemodule(module_path, parent):
     target = _Path(str(module_path)).resolve()
-    sub_root = _find_subproject_root(target)
-    _flush_src_modules()
+    sub_root = _REPO_ROOT
+    for parent_dir in [target, *target.parents]:
+        if "folded_sources" in parent_dir.parts and (
+            (parent_dir / "src").is_dir() or (parent_dir / "tests").is_dir()
+        ):
+            sub_root = parent_dir
+            break
+    else:
+        for parent_dir in [target, *target.parents]:
+            if parent_dir.parent == _REPO_ROOT and parent_dir.is_dir():
+                sub_root = parent_dir
+                break
 
-    extra_dirs = [
-        str(sub_root),
-        str(sub_root / "src") if (sub_root / "src").is_dir() else "",
-        str(sub_root / "scripts") if (sub_root / "scripts").is_dir() else "",
-        str(_REPO_ROOT / "src") if (_REPO_ROOT / "src").is_dir() else "",
-    ]
-    for d in reversed([p for p in extra_dirs if p]):
-        if d in _sys.path:
-            _sys.path.remove(d)
-        _sys.path.insert(0, d)
+    for name in [k for k in list(_sys.modules) if k == "src" or k.startswith("src.")]:
+        _sys.modules.pop(name, None)
 
     _link_missing_rel_scripts(sub_root)
-
     if sub_root.is_dir():
         try:
             _os.chdir(sub_root)
         except OSError:
             pass
-    try:
-        import src.schema as _s  # type: ignore
-        if not hasattr(_s, 'CollectorRole'):
-            class CollectorRole(str, _Enum):
-                PRIMARY = 'primary'
-                SECONDARY = 'secondary'
-                AUDITOR = 'auditor'
-            setattr(_s, 'CollectorRole', CollectorRole)
-    except Exception:
-        pass
-    try:
-        import src.crypto_boundary as _cb  # type: ignore
-        if not hasattr(_cb, 'probe_backends'):
-            setattr(_cb, 'probe_backends', lambda: {'ed25519': True, 'hmac_sha256': True})
-        if not hasattr(_cb, '_B'):
-            setattr(_cb, '_B', b'')
-    except Exception:
-        pass
     return None
-
-
-def pytest_runtest_setup(item):
-    _ensure_schema_collector_role()
-    _ensure_crypto_boundary_helpers()
